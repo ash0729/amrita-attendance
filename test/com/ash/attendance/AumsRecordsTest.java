@@ -76,7 +76,16 @@ public final class AumsRecordsTest {
         eq("code ok", true, AumsRecords.validCode("21FAK101"));
         eq("code lower", false, AumsRecords.validCode("21fak101"));
         eq("code short", false, AumsRecords.validCode("21FAK10"));
-        eq("code long", false, AumsRecords.validCode("21FAK1011"));
+        eq("code 4 digits (19JAP2313)", true, AumsRecords.validCode("19JAP2313"));
+        eq("code M.Tech 2 letters", true, AumsRecords.validCode("23HU601"));
+        eq("code MCA suffix", true, AumsRecords.validCode("25CSA501A"));
+        eq("code MBA suffix", true, AumsRecords.validCode("23GM101C"));
+        eq("code minor suffix", true, AumsRecords.validCode("23MEE231M"));
+        eq("code 5 digits", false, AumsRecords.validCode("21FAK10111"));
+        eq("code two suffix letters", false, AumsRecords.validCode("25CSA501AB"));
+        eq("code 1 letter", false, AumsRecords.validCode("24C214"));
+        eq("code 5 letters", false, AumsRecords.validCode("24CYSEE214"));
+        eq("code year only", false, AumsRecords.validCode("2025"));
         eq("code space", false, AumsRecords.validCode("21FAK101 "));
         eq("code null", false, AumsRecords.validCode(null));
     }

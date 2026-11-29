@@ -79,6 +79,21 @@ eq('marks: exams trimmed, empty cells omitted, NP kept', [
 
 eq('marks: no header means no data', { kind: 'marks', courses: [], exams: [] }, parseMarks([['Quiz 1', '18']]));
 
+// ---------------------------------------------------------------- other programmes' codes
+const otherReg = parseRegistration([
+  ['Course Code', 'Course Name', 'Type', 'Registration Category', 'Add To Class', 'Credits'],
+  ['23HU601', 'Fake M.Tech Humanities', 'Regular', 'Regular', 'Yes', '2.0'],
+  ['25CSA501A', 'Fake MCA Course', 'Regular', 'Regular', 'Yes', '4.0'],
+  ['19JAP2313', 'Fake Japanese', 'Regular', 'Regular', 'Yes', '3.0'],
+  ['', '', '', 'Total Credits', '', '9.0']
+]);
+eq('registration: M.Tech, MCA and 4-digit codes kept', ['23HU601', '25CSA501A', '19JAP2313'], otherReg.courses.map(c => c.code));
+const otherMarks = parseMarks([
+  ['Exam Name', 'Academic Period', 'Exam Type', '23HU601', '23GM101C'],
+  ['Quiz 1', '2026-2027', 'Regular', '8.5', 'NP']
+]);
+eq('marks: M.Tech and MBA code columns', ['23HU601', '23GM101C'], otherMarks.courses);
+
 // ---------------------------------------------------------------- registration
 const regRows = [
   ['Course Code', 'Course Name', 'Type', 'Registration Category', 'Add To Class', 'Credits'],

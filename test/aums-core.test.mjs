@@ -31,6 +31,17 @@ test('parseClassId reads program, year, section and code', () => {
     { program: 'B.Tech', year: 2025, section: 'R.Com.16', code: '22ADM211' });
 });
 
+test('course codes from other programmes are recognised; years, numbers and elective labels are not', () => {
+  for (const c of ['24CYS214', '23HU601', '25MT601', '25CSA501A', '23GM101C', '23FI408E', '23MEE231M', '19JAP2313', '23BRP001C'])
+    assert.equal(Core.isCourseCode(c), true, c);
+  for (const c of ['2025', '2026-2027', '123456', '21fak101', '2CYS214', '24C214', '24CYSEE214', '24CYS21', 'Elective I', '', null, '24CYS214AB'])
+    assert.equal(Core.isCourseCode(c), false, String(c));
+  assert.deepEqual(Core.parseClassId('M.Tech..2025.R.CSE.1.23HU601'),
+    { program: 'M.Tech', year: 2025, section: 'R.CSE.1', code: '23HU601' });
+  assert.deepEqual(Core.parseClassId('MCA..2025.R.CA.2.25CSA501A'),
+    { program: 'MCA', year: 2025, section: 'R.CA.2', code: '25CSA501A' });
+});
+
 test('parseClassId rejects labels without a course code', () => {
   assert.equal(Core.parseClassId('B.Tech..2025.R. ...'), null);
   assert.equal(Core.parseClassId('Workspace'), null);
@@ -67,6 +78,16 @@ test('buildCourses uses curriculum titles and the full secondary line', () => {
   assert.equal(item.code, '22ADM211');
   assert.equal(item.section, 'R.CYS.1');
   assert.equal(item.titleSource, 'CYS24,AIDS23');
+});
+
+test('buildCourses makes cards for other programmes: code fallback first, the Registration title once saved', () => {
+  const sites = [site('31', 'M.Tech..2025.R.CSE.1.23HU601', '2026-2027 Odd Semester'),
+    site('32', 'MCA..2025.R.CA.2.25CSA501A', '2026-2027 Odd Semester')];
+  const plain = Core.buildCourses(sites);
+  assert.deepEqual(plain.map((c) => c.display), ['23HU601 · R.CSE.1', '25CSA501A · R.CA.2']);
+  const named = Core.buildCourses(sites, { '23HU601': { title: 'Fake Research Methods', sem: '1' } });
+  assert.equal(named[0].display, 'Fake Research Methods');
+  assert.equal(named[1].display, '25CSA501A · R.CA.2');
 });
 
 test('buildCourses lets the portal title beat the curriculum table', () => {

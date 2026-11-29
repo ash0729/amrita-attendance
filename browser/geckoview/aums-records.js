@@ -14,7 +14,9 @@
   const SEL_ID = 'htmlPageTopContainer_selectStep';
   const MAX_JSON = 60000;
   const MAX_NAME = 120;
-  const CODE = /^\d{2}[A-Z]{3}\d{3}$/;
+  // Amrita course codes: 2 digits, 2-4 letters, 3-4 digits, optional letter suffix (24CYS214, M.Tech 23HU601,
+  // MCA 25CSA501A, MBA 23GM101C, minor 23MEE231M, 19JAP2313), from the official curriculum PDFs of 2019-2026.
+  const CODE = /^\d{2}[A-Z]{2,4}\d{3,4}[A-Z]?$/;
   const NUM = /^\d{1,3}(\.\d{1,2})?$/;
   const MARK = /^(\d{1,3}(\.\d{1,2})?|NP)$/;
   const GRADE = /^[A-Z][+-]?$|^(P|F|AB|I|W|NP)$/;
@@ -252,8 +254,8 @@ html.aamr-phone #htmlPageTopContainer_selectStep { display: block !important; bo
   margin: 0; padding: 10px 12px; font: 16px system-ui, -apple-system, "Segoe UI", sans-serif; color: #1d1f2b; background: #ffffff;
   border: 1px solid #e6e8f0; border-radius: 16px; box-shadow: 0 1px 4px rgba(30,40,90,.07); color-scheme: light; }
 #aamr-view { box-sizing: border-box; max-width: 100%; margin: 0; padding: 0 0 16px; font: 16px/1.4 system-ui, -apple-system, "Segoe UI", sans-serif;
-  color: #1d1f2b; color-scheme: light; overflow-wrap: anywhere; }
-#aamr-view * { box-sizing: border-box; max-width: 100%; overflow-wrap: anywhere; }
+  color: #1d1f2b; color-scheme: light; overflow-wrap: break-word; }
+#aamr-view * { box-sizing: border-box; max-width: 100%; overflow-wrap: break-word; hyphens: auto; }
 #aamr-view p { margin: 0; }
 #aamr-view .aamr-h { margin: 16px 0 10px; font-size: 20px; font-weight: 600; color: #b0103f; }
 #aamr-view .aamr-box { margin: 0 0 10px; padding: 14px 16px; border-radius: 16px; background: #ffffff; color: #1d1f2b;
@@ -385,6 +387,7 @@ html.aamr-phone #htmlPageTopContainer_selectStep { display: block !important; bo
     if (table) table.classList.add('aamr-hide');
     const view = el('section', null);
     view.id = 'aamr-view';
+    view.lang = 'en';
     view.setAttribute('aria-live', 'polite');
     (field || sel).insertAdjacentElement('afterend', view);
     renderView(view).catch(() => { view.textContent = ''; view.appendChild(note('Could not show this page.')[0]); });

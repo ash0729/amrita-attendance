@@ -171,7 +171,7 @@ test('portal panel lists 6 sites in 2 terms with full titles that wrap, no sidew
   assert(info.titles.includes('Leadership from Ramayana'), 'curriculum title: ' + info.titles);
   assert(info.titles.includes('Fake Foundations of Testing'), 'portal title: ' + info.titles);
   assert(info.titles.includes('21FAK102 · R.FAK.1'), 'code-only fallback: ' + info.titles);
-  assert(info.overflow !== 'ellipsis' && info.wrap === 'anywhere', 'titles wrap: ' + info.overflow + ' ' + info.wrap);
+  assert(info.overflow !== 'ellipsis' && info.wrap === 'break-word', 'titles wrap: ' + info.overflow + ' ' + info.wrap);
   assert(info.sw <= info.iw, `no sideways scroll: ${info.sw} > ${info.iw}`);
   await shot('courses-360.png');
 });
@@ -249,7 +249,7 @@ test('Resources list shows folder, file, link, empty and hidden rows; no self ro
   assert(indent[2] === '16px' && indent[3] === '32px', 'nested indent: ' + JSON.stringify(indent));
   assert(await inSakai(`return d.querySelector('table.aamx-hide') !== null`), 'original table hidden');
   assert(await inSakai(`return getComputedStyle(d.querySelector('table.aamx-hide')).display === 'none'`), 'original table display none');
-  assert(await inSakai(`return getComputedStyle(d.querySelector('#aamx-list .aamx-row-name')).overflowWrap === 'anywhere'`), 'names wrap');
+  assert(await inSakai(`return getComputedStyle(d.querySelector('#aamx-list .aamx-row-name')).overflowWrap === 'break-word'`), 'names wrap');
   // Live Sakai nests its tree panel in the first crumb: the top folder has no Up and no panel text in the path.
   assert(!(await inSakai(`return !!d.querySelector('#aamx-crumbs .aamx-up')`)), 'no Up at the top folder');
   const trail = await inSakai(`return d.querySelector('#aamx-crumbs .aamx-trail').textContent`);

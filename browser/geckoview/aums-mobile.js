@@ -244,7 +244,7 @@
     const entries = readCourseEntries();
     if (!target || (!entries.length && document.readyState !== 'complete')) return;
 
-    const panel = mk('section', { id: 'aamx-courses', class: 'aamx-el', 'aria-label': 'Courses' });
+    const panel = mk('section', { id: 'aamx-courses', class: 'aamx-el', 'aria-label': 'Courses', lang: 'en' });
     panel.appendChild(mk('h2', { class: 'aamx-el' }, 'Courses'));
     const input = mk('input', { id: 'aamx-search', class: 'aamx-el', type: 'search', 'aria-label': 'Search by title or code', placeholder: 'Search by title or code' });
     panel.appendChild(input);
@@ -294,7 +294,7 @@
 
   function readClassId() {
     const info = document.querySelector('.Mrphs-classInfo');
-    const m = /\S+\.\.\d{4}\.\S*?\d{2}[A-Z]{3}\d{3}/.exec(txt(info));
+    const m = /\S+\.\.\d{4}\.\S*?\d{2}[A-Z]{2,4}\d{3,4}[A-Z]?\b/.exec(txt(info));
     return m ? m[0] : '';
   }
 
@@ -306,7 +306,7 @@
     if (!links.length) return;
     const info = Core.parseClassId(readClassId());
     const t = info ? Core.courseTitle(info.code, portalTitles) : null;
-    const head = mk('section', { id: 'aamx-course', class: 'aamx-el', 'aria-label': 'Course' });
+    const head = mk('section', { id: 'aamx-course', class: 'aamx-el', 'aria-label': 'Course', lang: 'en' });
     const title = t ? t.title : (info ? info.code + (info.section ? ' · ' + info.section : '') : 'Course');
     head.appendChild(mk('h2', { class: 'aamx-el' }, title));
     if (info) head.appendChild(mk('p', { class: 'aamx-card-meta aamx-el' }, [info.code, info.section].filter(Boolean).join(' · ')));
@@ -371,7 +371,7 @@
     const origCrumbs = document.querySelector('ol.breadcrumb');
     if (origCrumbs) origCrumbs.classList.add('aamx-hide');
 
-    const res = mk('section', { id: 'aamx-res', class: 'aamx-el', 'aria-label': 'Resources' });
+    const res = mk('section', { id: 'aamx-res', class: 'aamx-el', 'aria-label': 'Resources', lang: 'en' });
     // Live Sakai nests its "All site files" tree panel (Collapse All, Expand All, Search) inside the first crumb, so a
     // crumb counts only through its doNavigate link (an ancestor folder) or, for the current folder, its own text.
     const navLink = (li) => Array.from(li.querySelectorAll(':scope > a')).find((a) =>
@@ -525,19 +525,20 @@
 .grid-stack, .grid-stack-item, .grid-stack-item-content { position: static !important; left: auto !important; top: auto !important; width: auto !important; height: auto !important; min-height: 0 !important; }
 fieldset#fieldset-Iframe1 { margin: 0 !important; padding: 0 !important; border: 0 !important; }
 body { margin: 0 !important; background-color: #eef0f7 !important; }
+.Mrphs-portalWrapper, .Mrphs-mainContent, .Mrphs-pageColumns, .Mrphs-pagebody, .Mrphs-container--main, #content, .Mrphs-toolBody { background: transparent !important; }
 #aamx-bar { position: sticky; top: 0; z-index: 2147483000; margin: 8px 8px 0; padding: 8px; box-sizing: border-box; border-radius: 16px; background: #ffffff; box-shadow: 0 1px 4px rgba(30,40,90,.07); color-scheme: light; font: 14px/1.3 system-ui, -apple-system, "Segoe UI", sans-serif; }
 #aamx-bar-row { display: grid; grid-template-columns: repeat(auto-fill, minmax(96px, 1fr)); gap: 8px; }
 #aamx-courses, #aamx-course, #aamx-res, #aamx-expired, #aamx-bar { font-family: system-ui, -apple-system, "Segoe UI", sans-serif; font-size: 16px; line-height: 1.4; color-scheme: light; }
 #aamx-courses, #aamx-res { box-sizing: border-box; margin: 0; padding: 16px; color: #1d1f2b; background: transparent; }
 #aamx-course, #aamx-expired { box-sizing: border-box; margin: 0 0 12px; padding: 16px; border-radius: 16px; background: #ffffff; color: #1d1f2b; box-shadow: 0 1px 4px rgba(30,40,90,.07); }
-#aamx-courses *, #aamx-course *, #aamx-res *, #aamx-expired *, #aamx-bar * { box-sizing: border-box; max-width: 100%; overflow-wrap: anywhere; }
+#aamx-courses *, #aamx-course *, #aamx-res *, #aamx-expired *, #aamx-bar * { box-sizing: border-box; max-width: 100%; overflow-wrap: break-word; word-break: normal; hyphens: auto; }
 #aamx-courses h2, #aamx-course h2, #aamx-expired h2 { font-size: 22px; font-weight: 500; color: #a50e3c; margin: 0 0 8px; }
 #aamx-courses p, #aamx-course p, #aamx-res p, #aamx-expired p { margin: 0; }
 #aamx-courses h2 { margin-bottom: 12px; }
 .aamx-term-h { font-size: 12px; font-weight: 600; text-transform: uppercase; letter-spacing: .06em; color: #6b6f80; margin: 16px 0 8px; }
 .aamx-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(104px, 1fr)); gap: 8px; }
-.aamx-tile { display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 4px; width: 100%; min-width: 0; min-height: 56px; padding: 12px 8px; margin: 0; border: 0; border-radius: 16px; background: #ffffff; box-shadow: 0 1px 4px rgba(30,40,90,.07); color: #b0103f; font: 14px/1.3 system-ui, -apple-system, "Segoe UI", sans-serif; letter-spacing: .02em; text-align: center; cursor: pointer; color-scheme: light; }
-.aamx-tile:active { background: #f7f0f3; }
+.aamx-tile { display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 4px; width: 100%; min-width: 0; min-height: 56px; padding: 12px 6px !important; margin: 0 !important; border: 0 !important; border-radius: 16px !important; background: #ffffff !important; box-shadow: 0 1px 4px rgba(30,40,90,.07) !important; color: #b0103f !important; font: 14px/1.3 system-ui, -apple-system, "Segoe UI", sans-serif !important; text-transform: none !important; letter-spacing: .02em; text-align: center; cursor: pointer; color-scheme: light; }
+.aamx-tile:active { background: #f7f0f3 !important; }
 .aamx-tile-title { display: block; color: #b0103f; font-size: 14px; }
 .aamx-tile-meta { display: block; color: #6b6f80; font-size: 12px; }
 .aamx-card-meta, .aamx-row-meta, .aamx-trail { color: #6b6f80; font-size: 14px; margin: 2px 0 8px !important; }

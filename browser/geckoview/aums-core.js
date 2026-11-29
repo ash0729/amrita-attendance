@@ -45,7 +45,10 @@
     '24PHY105': { title: 'Modern Physics', source: 'CYS24' }
   };
 
-  const CLASS_RE = /^(.+?)\.\.(\d{4})(?:\.(.+?))?\.(\d{2}[A-Z]{3}\d{3})$/;
+  // Amrita course codes: 2 digits, 2-4 letters, 3-4 digits, optional letter suffix (24CYS214, M.Tech 23HU601,
+  // MCA 25CSA501A, MBA 23GM101C, minor 23MEE231M, 19JAP2313), from the official curriculum PDFs of 2019-2026.
+  const CODE_RE = /^\d{2}[A-Z]{2,4}\d{3,4}[A-Z]?$/;
+  const CLASS_RE = /^(.+?)\.\.(\d{4})(?:\.(.+?))?\.(\d{2}[A-Z]{2,4}\d{3,4}[A-Z]?)$/;
 
   // "B.Tech..2025.R.CYS.1.22ADM211" -> program "B.Tech", year 2025, section "R.CYS.1", code "22ADM211".
   function parseClassId(str) {
@@ -185,6 +188,7 @@
   const AumsCore = {
     VERIFIED_TITLES,
     parseClassId,
+    isCourseCode: (s) => CODE_RE.test(String(s || '')),
     courseTitle,
     buildCourses,
     filterCourses,
