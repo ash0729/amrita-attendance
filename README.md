@@ -10,7 +10,7 @@ An Android app for the Amrita student portal. It shows your attendance without t
 | **Portal home in the app browser** | **Hide parts of a page** | **Portal attendance, phone layout** |
 | ![Portal home](docs/screenshots/1.6/4-portal-home.png) | ![Hide parts of a page](docs/screenshots/1.6/6-hide.png) | ![Portal attendance](docs/screenshots/1.6/7-portal-attendance.png) |
 
-**[Download the APK](https://github.com/ash0729/amrita-attendance/releases/latest)** (version 2.0, Android 8.0 or newer, arm64, about 90 MB because it carries its own Firefox engine for the app browser).
+**[Download the APK](https://github.com/ash0729/amrita-attendance/releases/latest)** (Android 8.0 or newer, arm64, about 90 MB because it carries its own Firefox engine for the app browser).
 
 ## Why I built this
 
@@ -40,7 +40,7 @@ The in-app browser uses GeckoView, Mozilla's Firefox engine, with a Chrome for A
 
 ## Browser inside the app
 
-The **Open in app browser** button opens a browser screen powered by [Mozilla GeckoView](https://mozilla.github.io/geckoview/consumer/), the Firefox browser engine. It has an address bar, Back, Forward and Reload controls. You can sign in and open the portal without switching to Firefox or Chrome.
+The **Open in app browser** button opens a browser screen powered by [Mozilla GeckoView](https://mozilla.github.io/geckoview/consumer/), the Firefox browser engine. It has an address bar, Back, Forward and Reload controls. If Microsoft’s passkey prompt stalls, choose another sign-in method or use **Open in Chrome or Edge**.
 
 The browser keeps its cookies inside the app. They are separate from Android WebView, Firefox, and Chrome, so a sign-in saved by one of those will not carry over. Since 23 November 2026 students.amrita.edu has shown Firefox a "Please use Chrome or Safari browser" page. The app browser sends a Chrome for Android User-Agent. The portal may still block the embedded browser in other ways.
 
@@ -59,9 +59,8 @@ Attendance
 - A ring for overall attendance, and a tick at 75% on every bar.
 - Tells you "Can miss 5 more classes" or "Attend next 3 classes to reach 75%". It uses present plus duty leave over total, which is how the portal gets its own percentage (I checked every course).
 - The in-app browser selects the current semester when it is available. The semester picker opens another term in the browser.
-- Keeps the last saved attendance table on the phone, so it opens instantly with that data.
-- Keeps the last numbers on the phone, so you can still see them when you're offline.
-- The refresh button opens the in-app Firefox browser to fetch the current page again.
+- Keeps the last attendance table available offline. When you open the app or return from myAmrita, it tries to refresh the current term in the background.
+- Tap Refresh to open the in-app browser when the portal needs you to sign in again.
 - The Campus tab can open the official myAmrita app.
 
 App browser
@@ -69,7 +68,7 @@ App browser
 - Opens the whole student portal, laid out for a phone: the section buttons sit in a grid that fits one screen, the breadcrumb, footer and empty header band are gone, and tables wider than the screen turn into one card per row.
 - If the portal has signed you out but Microsoft still remembers you, it presses LOGIN for you (once every 30 seconds at most). It never types anything.
 - The ⋮ menu jumps straight to any portal section, and has **Hide parts of this page**: tap anything to hide it on every portal page, like Brave's element blocker. **Show everything I hid** brings it all back, and **Phone layout** switches the restyle off.
-- Dropdowns (the Academic Term picker), date and time pickers, alerts, file uploads and downloads all work. Downloads are saved to the phone's Downloads folder.
+- Use Android’s file picker to choose where to save portal downloads. Open the Bus Pass from Downloads, then tap **Save bus pass as PDF**.
 - The Absent Report under Class Attendance can be kept in the Campus tab: every missed class by date and period.
 
 Feedback
@@ -89,7 +88,7 @@ Look and feel
 Privacy
 
 - The app does not store your password. Microsoft sign-in for Attendance and Feedback opens in GeckoView, which keeps its cookies inside the app.
-- No server of mine, analytics, or ads. The app browser accepts HTTP and HTTPS addresses. Amrita HTTP links are upgraded to HTTPS. The feedback helper makes no network requests of its own.
+- No server of mine, analytics, or ads. The app browser opens HTTPS addresses and upgrades Amrita HTTP links to HTTPS. The feedback helper makes no network requests of its own.
 - Saved numbers stay in the app's private storage on your phone.
 - Plain http is blocked. The portal's http redirects are upgraded to https.
 
@@ -130,7 +129,7 @@ For 1.5, a synthetic attendance table passed from GeckoView back to the attendan
 
 For 2.0, the in-app browser replaced the WebView on both tabs. On the A059 over USB ADB, GeckoView booted and loaded students.amrita.edu. The page opened on 2025-26 Even Sem, and the app moved itself to the current semester, 2026-27 Odd Sem. **Use attendance** then saved 388 of 419 classes (92.6%), and every course card matched the portal's own table: Leadership from Ramayana 14/16, Advanced Programming 62/68, Database Management System 60/61. The saved numbers were still there after a cold start. The feedback list opens in the same browser with the helper's panel on the page. Not tested: filling a real pending form, because every course on the list already read Completed.
 
-For the browser helper: `./browser-test.sh` runs seven end-to-end checks in headless Chromium against `test/mock-portal.py`, a local copy of the page shapes the app was written against (userscript and bookmarklet modes, auto finish, end-of-form OTP, the loop guard, TLP, and a blocked frame). On the phone I ran a whole course in Brave against that mock with real taps, from Send OTP to Finish and back to the list. Not tested: the real portal (its markup may have moved since the block), Firefox with Violentmonkey, and whether students.amrita.edu allows itself to be framed. If it doesn't, the bookmarklet says so and points you to Firefox.
+For the browser helper: `./browser-test.sh` runs eight end-to-end checks in headless Chromium against `test/mock-portal.py`, a local copy of the page shapes the app was written against (userscript and bookmarklet modes, auto finish, end-of-form OTP, the loop guard, TLP, and a blocked frame). On the phone I ran a whole course in Brave against that mock with real taps, from Send OTP to Finish and back to the list. Not tested: the real portal (its markup may have moved since the block), Firefox with Violentmonkey, and whether students.amrita.edu allows itself to be framed. If it doesn't, the bookmarklet says so and points you to Firefox.
 
 ## A note on answers
 
@@ -145,6 +144,12 @@ adb install -r dist/amrita-attendance.apk
 ```
 
 It's signed with my own key, so Play Protect may complain. That's expected for an app outside the Play Store.
+
+### Update from the app
+
+Starting with 2.0.1, open **⋮ → Check for updates → Download update**. On the first update, Android may ask you to allow installs from Amrita Attendance in Settings. Then confirm the update in Android’s installer. Your saved attendance stays in the app.
+
+For each release, increase `versionCode`, set `versionName` to match the GitHub tag (for example, `2.0.2` and `v2.0.2`), and attach the signed `dist/amrita-attendance.apk` to the latest stable release. Use the same signing key for each release.
 
 ## Build
 

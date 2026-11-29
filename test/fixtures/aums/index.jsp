@@ -1,0 +1,1 @@
+<!doctype html><html><head><meta charset="utf-8"><title>Fake frame</title></head><body style="margin:0"><iframe id="sakaiframeId" name="sakaiframe" src="/portal" style="width:100%;height:1000px" scrolling="no"></iframe></body></html>

@@ -459,6 +459,7 @@ final class Glass {
         }
 
         /** API 31+ part, kept apart so older runtimes never load it. */
+        @android.annotation.TargetApi(31)
         private static final class Live {
             private RenderNode node;
             private RenderEffect effect;
@@ -512,6 +513,7 @@ final class Glass {
         }
 
         /** API 33+: bends the blurred content inward near the rounded edge, with a hint of colour fringing. */
+        @android.annotation.TargetApi(33)
         private static final class Lens {
             static final String SRC = "uniform shader content; uniform float2 size; uniform float2 origin;"
                     + "uniform float rad; uniform float edge; uniform float amt;"

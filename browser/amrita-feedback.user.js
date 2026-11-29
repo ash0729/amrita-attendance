@@ -39,7 +39,10 @@
   // ---- state ----
   var frame = null, frameLoaded = false, blocked = false, clicked = false, otpTries = 0;
   var stepTimer = 0, watchTimer = 0, tickTimer = 0, blockTimer = 0, statusMsg = '', gone = false, savedOverflow = '';
-  var ui = load('localStorage', KEY_U);
+  // A new in-app tab starts with the panel open. Within the tab, remember Hide across form navigation.
+  var uiStore = typeof browser !== 'undefined' && typeof browser.runtime?.sendNativeMessage === 'function'
+    ? 'sessionStorage' : 'localStorage';
+  var ui = load(uiStore, KEY_U);
 
   // ---- target page (the document the step logic works on) ----
   function target() {
@@ -351,7 +354,7 @@
     if (settings.auto && t && pageInfo(t).type === 'question' && !run.running) startRun(pageInfo(t).kind);
     else render();
   });
-  function setMin(v) { ui.min = v; save('localStorage', KEY_U, ui); render(); }
+  function setMin(v) { ui.min = v; save(uiStore, KEY_U, ui); render(); }
   $('.min').addEventListener('click', function () { setMin(true); });
   pill.addEventListener('click', function () { setMin(false); });
   $('.close').addEventListener('click', destroy);

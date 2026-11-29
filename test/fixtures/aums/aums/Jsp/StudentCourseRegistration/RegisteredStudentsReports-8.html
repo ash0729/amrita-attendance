@@ -1,0 +1,11 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Fake registration</title>
+<style>body{font-family:sans-serif;margin:12px} table{border-collapse:collapse} td,th{padding:4px 6px}</style>
+<script>function formSubmit(a){ document.forms[0].submit(); }</script>
+</head><body>
+<form name="MarksForm" method="post">
+<fieldset><div class="grid-stack-item-content" style="position:absolute;top:0;left:0;width:280px;height:44px"><label>Semester <select id="htmlPageTopContainer_selectStep" name="htmlPageTopContainer_selectStep" onchange="formSubmit('UMS-EVAL_REGSTUD_STEPCHANGE_SCREEN')"><option value="0">Select</option><option value="7">1</option><option value="8" selected>2</option><option value="231">Vacation</option></select></label></div></fieldset>
+<table border="1" width="75%"><tr><th>Course Code</th><th>Course Name</th><th>Type</th><th>Registration Category</th><th>Add To Class</th><th>Credits</th></tr><tr><td>21FAK201</td><td>Sample Theory</td><td>Regular</td><td>Regular</td><td>Yes</td><td>4.0</td></tr><tr><td></td><td></td><td></td><td>Total Credits</td><td></td><td>4.0</td></tr></table><input type="button" value="Print Report" onclick="sessionStorage.setItem('printClicked', '1')">
+</form>
+</body></html>

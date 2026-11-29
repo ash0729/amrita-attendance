@@ -259,6 +259,16 @@ test('7 360x780 dark screenshot and touch-target sizes', async () => {
   await S('Emulation.setDeviceMetricsOverride', { width: 0, height: 0, deviceScaleFactor: 0, mobile: false });
 });
 
+test('8 in-app feedback opens despite an older saved Hide setting', async () => {
+  await freshStart(null, { inject: false });
+  await ev(`window.browser = { runtime: { sendNativeMessage() {} } };
+    localStorage.setItem('afh-ui', '{"min":true}');`);
+  await ev(USERSCRIPT);
+  assert(await ev(`!${R}.querySelector('.card').hidden`), 'panel starts open');
+  await ev(`${R}.querySelector('.min').click()`);
+  assert(await ev(`JSON.parse(sessionStorage.getItem('afh-ui')).min`), 'Hide applies within the current tab');
+});
+
 let failed = 0;
 for (const t of tests) {
   try { await t.fn(); console.log('PASS', t.name); }

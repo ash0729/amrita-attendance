@@ -1,13 +1,20 @@
 package com.ash.attendance;
 
+import android.app.AlertDialog;
+import android.content.ActivityNotFoundException;
 import android.content.Intent;
 import android.content.SharedPreferences;
 import android.graphics.Typeface;
+import android.net.Uri;
+import android.text.SpannableString;
+import android.text.Spanned;
+import android.text.style.ForegroundColorSpan;
 import android.view.Gravity;
 import android.view.View;
 import android.widget.HorizontalScrollView;
 import android.widget.LinearLayout;
 import android.widget.TextView;
+import android.widget.Toast;
 
 import org.json.JSONArray;
 import org.json.JSONObject;
@@ -17,7 +24,9 @@ import java.util.ArrayList;
 import java.util.Collections;
 import java.util.Comparator;
 import java.util.Date;
+import java.util.HashMap;
 import java.util.HashSet;
+import java.util.Iterator;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Locale;
@@ -29,6 +38,8 @@ import java.util.TreeSet;
 /** The Campus tab: imported day attendance, hostel details, passes and other saved pages, drawn as glass cards. */
 final class CampusTab {
     static final String PORTAL = "https://" + MainActivity.HOST + "/";
+    static final String AUMS_ENTRY = "https://aumscb.amrita.edu/aums/Jsp/Core_Common/index.jsp?task=off";
+    static final String AUMS_DIRECTORY = "https://www.amrita.edu/aums/";
     private static final int SHOWN = 8;
 
     private final MainActivity a;
@@ -36,36 +47,256 @@ final class CampusTab {
     private String month;                       // picked class-attendance month, yyyy-MM
     private final Set<String> open = new HashSet<>();   // expanded generic tables
     private final Set<String> all = new HashSet<>();    // sections showing every row
+    private final Set<String> openSems = new HashSet<>(); // AUMS semesters with their details expanded
+    private boolean aumsView;                   // the title switch: AUMS instead of Campus
 
     CampusTab(MainActivity a) {
         this.a = a;
         this.p = a.prefs;
+        aumsView = "aums".equals(p.getString("campusView", "campus"));
     }
 
     void render(boolean animate) {
         LinearLayout list = a.list;
         list.removeAllViews();
-        top(list);
-        classAttendance(list);
-        hostel(list);
-        generic(list);
-        filePass(list);
-        a.status.setText("Read-only copies of pages you opened");
+        applyTitle();
+        if (aumsView) {
+            aums(list);
+            a.status.setText("Coimbatore courses, grades and marks");
+        } else {
+            top(list);
+            classAttendance(list);
+            hostel(list);
+            generic(list);
+            filePass(list);
+            a.status.setText("Portal pages you saved");
+        }
         if (animate) Glass.enter(list);
+    }
+
+    /** The big title is the Campus ⇄ AUMS switch while the Campus tab is open. */
+    private void applyTitle() {
+        final String name = aumsView ? "AUMS" : "Campus";
+        SpannableString s = new SpannableString(name + " \u25BE");
+        s.setSpan(new ForegroundColorSpan(MainActivity.DIM), name.length(), s.length(), Spanned.SPAN_EXCLUSIVE_EXCLUSIVE);
+        TextView title = a.titleView;
+        title.setText(s, TextView.BufferType.SPANNABLE);
+        title.setMinHeight(a.dp(48));
+        title.setContentDescription(aumsView ? "AUMS. Double-tap to switch to Campus"
+                : "Campus. Double-tap to switch to AUMS");
+        Glass.pressable(title);
+        title.setOnClickListener(v -> toggleView());
+    }
+
+    private void toggleView() {
+        aumsView = !aumsView;
+        p.edit().putString("campusView", aumsView ? "aums" : "campus").apply();
+        render(true);
     }
 
     // ------------------------------------------------------------------------------------------ cards
 
     private void top(LinearLayout list) {
+        List<TextView> actions = new ArrayList<>();
+        actions.add(button("Open portal in app browser", true, v -> a.openCampusBrowser(PORTAL)));
+        if (officialInstalled()) actions.add(button("Open myAmrita", false, v -> a.openOfficial()));
+        list.addView(a.introCard("Campus", "Open a portal page in the app browser, then tap “Use this page” to keep a copy "
+                + "here. Nothing is sent anywhere.", actions.toArray(new TextView[0])));
+    }
+
+    private void aums(LinearLayout list) {
+        list.addView(header("AUMS", null));
+        TextView open = button("Open Coimbatore AUMS", true, v -> a.openCampusBrowser(AUMS_ENTRY));
+        TextView browser = button("Open in browser", false, v -> openInBrowser(AUMS_ENTRY));
+        LinearLayout c = a.introCard("Courses and resources", "Coimbatore AUMS with a phone layout for your courses and "
+                + "their Resources. Sign in with your Amrita account.", open, browser);
+        TextView other = a.text("Other campuses", 13, MainActivity.ACCENT, true);
+        other.setGravity(Gravity.CENTER);
+        other.setMinHeight(a.dp(48));
+        other.setPadding(a.dp(12), a.dp(12), a.dp(12), a.dp(12));
+        other.setOnClickListener(v -> a.openCampusBrowser(AUMS_DIRECTORY));
+        Glass.pressable(other);
+        c.addView(other, new LinearLayout.LayoutParams(-1, -2));
+        list.addView(c);
+        aumsRecords(list);
+        if (LoginVault.has(a)) list.addView(forgetLogin());
+    }
+
+    private View forgetLogin() {
         LinearLayout c = a.card();
-        c.addView(a.text("Campus", 16, MainActivity.TXT, true));
-        TextView t = a.text("Open a portal page in the app browser, then tap “Use this page” to keep a copy "
-                + "here. Nothing is sent anywhere.", 13, MainActivity.DIM, false);
+        c.addView(a.text("Saved AUMS sign-in is on this phone, encrypted. It is filled in when you sign in to Coimbatore AUMS.", 13,
+                MainActivity.DIM, false));
+        TextView forget = a.text("Forget saved AUMS sign-in", 13, MainActivity.BAD, true);
+        forget.setGravity(Gravity.CENTER);
+        forget.setMinHeight(a.dp(48));
+        forget.setPadding(a.dp(12), a.dp(12), a.dp(12), a.dp(12));
+        Glass.pressable(forget);
+        forget.setOnClickListener(v -> confirmForgetLogin());
+        c.addView(forget, new LinearLayout.LayoutParams(-1, -2));
+        return c;
+    }
+
+    private void confirmForgetLogin() {
+        GlassDialog.show(a, new AlertDialog.Builder(a)
+                .setTitle("Forget AUMS sign-in?")
+                .setMessage("The saved username and password are removed from this phone.")
+                .setPositiveButton("Forget", (d, w) -> { LoginVault.clear(a); render(false); })
+                .setNegativeButton("Cancel", null));
+    }
+
+    // ------------------------------------------------------------------------------------------ AUMS records
+
+    /** Private copies of the AUMS grades, marks and registration the user saved from the app browser. */
+    private void aumsRecords(LinearLayout list) {
+        JSONObject root = AumsStore.load(a);
+        JSONObject sems = root.optJSONObject("sems");
+        List<String> keys = new ArrayList<>();
+        if (sems != null) {
+            Iterator<String> it = sems.keys();
+            while (it.hasNext()) keys.add(it.next());
+        }
+        Collections.sort(keys, (x, y) -> Integer.compare(order(y), order(x)));   // newest semester first
+        if (keys.isEmpty()) {
+            list.addView(hint("No AUMS records saved yet."));
+        } else {
+            list.addView(aumsCgpa(root));
+            for (String k : keys) {
+                JSONObject sem = sems.optJSONObject(k);
+                if (sem != null) list.addView(aumsSemester(k, sem));
+            }
+        }
+        list.addView(aumsUpdate(!keys.isEmpty()));
+    }
+
+    private View aumsCgpa(JSONObject root) {
+        LinearLayout c = a.card();
+        c.addView(a.text("Current CGPA", 16, MainActivity.TXT, true));
+        String cgpa = root.isNull("cgpa") ? "" : root.optString("cgpa");
+        if (cgpa.isEmpty()) {
+            TextView t = a.text("CGPA not published yet", 14, MainActivity.DIM, false);
+            t.setPadding(0, a.dp(5), 0, 0);
+            c.addView(t);
+        } else {
+            TextView big = a.text(cgpa, 30, MainActivity.TXT, true);
+            big.setTypeface(Typeface.create("sans-serif", Typeface.BOLD));
+            c.addView(big);
+        }
+        long at = root.optLong("cgpaAt", 0);
+        if (at > 0) {
+            TextView t = a.text("Saved " + ago(at), 12, MainActivity.TER, false);
+            t.setPadding(0, a.dp(8), 0, 0);
+            c.addView(t);
+        }
+        return c;
+    }
+
+    private View aumsSemester(String key, JSONObject sem) {
+        String label = sem.optString("label", key);
+        JSONObject grades = sem.optJSONObject("grades");
+        JSONObject marks = sem.optJSONObject("marks");
+        JSONObject registration = sem.optJSONObject("registration");
+        LinearLayout c = a.card();
+        c.addView(a.text("Semester " + label, 16, MainActivity.TXT, true));
+        List<String> facts = new ArrayList<>();
+        if (grades != null && !grades.isNull("sgpa")) facts.add("SGPA " + grades.optString("sgpa"));
+        if (registration != null && !registration.isNull("totalCredits")) facts.add(registration.optString("totalCredits") + " credits");
+        if (!facts.isEmpty()) {
+            TextView t = a.text(String.join(" · ", facts), 13, MainActivity.DIM, false);
+            t.setPadding(0, a.dp(5), 0, 0);
+            c.addView(t);
+        }
+        boolean open = openSems.contains(key);
+        TextView toggle = a.text(open ? "Hide details" : "Show details", 13, MainActivity.ACCENT, true);
+        toggle.setPadding(0, a.dp(12), 0, 0);
+        toggle.setOnClickListener(v -> { if (!openSems.remove(key)) openSems.add(key); render(false); });
+        c.addView(toggle);
+        if (!open) return c;
+
+        Map<String, String> gradeOf = new HashMap<>();
+        if (grades != null) {
+            JSONArray gc = grades.optJSONArray("courses");
+            for (int i = 0; gc != null && i < gc.length(); i++) {
+                JSONObject g = gc.optJSONObject(i);
+                if (g != null && !g.optString("grade").isEmpty()) gradeOf.put(g.optString("code"), g.optString("grade"));
+            }
+        }
+        Map<String, String> nameOf = new HashMap<>();
+        if (registration != null) {
+            JSONArray rc = registration.optJSONArray("courses");
+            for (int i = 0; rc != null && i < rc.length(); i++) {
+                JSONObject r = rc.optJSONObject(i);
+                if (r == null) continue;
+                nameOf.put(r.optString("code"), r.optString("name"));
+                LinearLayout row = new LinearLayout(a);
+                row.setOrientation(LinearLayout.VERTICAL);
+                row.setPadding(0, a.dp(10), 0, 0);
+                String name = r.optString("name");
+                row.addView(a.text(name.isEmpty() ? r.optString("code") : name, 14, MainActivity.TXT, false));
+                StringBuilder sub = new StringBuilder(r.optString("code"));
+                if (!r.optString("credits").isEmpty()) sub.append(" · ").append(r.optString("credits")).append(" credits");
+                if (gradeOf.containsKey(r.optString("code"))) sub.append(" · grade ").append(gradeOf.get(r.optString("code")));
+                row.addView(a.text(sub.toString(), 12, MainActivity.DIM, false));
+                c.addView(row);
+            }
+        }
+        if (marks != null) {
+            JSONArray mc = marks.optJSONArray("courses");
+            JSONArray exams = marks.optJSONArray("exams");
+            for (int i = 0; mc != null && i < mc.length(); i++) {
+                String code = mc.optString(i);
+                String name = nameOf.get(code);
+                TextView h = a.text(name == null || name.isEmpty() ? code : code + " · " + name, 14, MainActivity.TXT, true);
+                h.setPadding(0, a.dp(14), 0, a.dp(2));
+                c.addView(h);
+                for (int j = 0; exams != null && j < exams.length(); j++) {
+                    JSONObject e = exams.optJSONObject(j);
+                    JSONObject values = e == null ? null : e.optJSONObject("marks");
+                    if (values == null || !values.has(code)) continue;
+                    LinearLayout row = new LinearLayout(a);
+                    row.setGravity(Gravity.CENTER_VERTICAL);
+                    row.addView(a.text(e.optString("name"), 14, MainActivity.DIM, false), new LinearLayout.LayoutParams(0, -2, 1));
+                    row.addView(a.text(values.optString(code), 14, MainActivity.TXT, true));
+                    c.addView(row, gap(6));
+                }
+            }
+        }
+        return c;
+    }
+
+    private View aumsUpdate(boolean any) {
+        LinearLayout c = a.card();
+        TextView t = a.text("Open Grades, Marks or Registration, pick a semester, or tap Save all semesters.", 13,
+                MainActivity.DIM, false);
         t.setPadding(0, a.dp(5), 0, 0);
         c.addView(t);
-        c.addView(button("Open portal in app browser", true, v -> a.openCampusBrowser(PORTAL)), gap(13));
-        if (officialInstalled()) c.addView(button("Open myAmrita", false, v -> a.openOfficial()), gap(8));
-        list.addView(c);
+        c.addView(button("Update records", false, v -> a.openCampusBrowser(AUMS_ENTRY)), gap(13));
+        if (any) {
+            TextView del = a.text("Delete saved AUMS records", 13, MainActivity.BAD, true);
+            del.setGravity(Gravity.CENTER);
+            del.setMinHeight(a.dp(48));
+            del.setPadding(a.dp(12), a.dp(12), a.dp(12), a.dp(12));
+            Glass.pressable(del);
+            del.setOnClickListener(v -> confirmDelete());
+            c.addView(del, new LinearLayout.LayoutParams(-1, -2));
+        }
+        return c;
+    }
+
+    private void confirmDelete() {
+        GlassDialog.show(a, new AlertDialog.Builder(a)
+                .setTitle("Delete AUMS records?")
+                .setMessage("The grades, marks and registration saved from AUMS are removed from this phone.")
+                .setPositiveButton("Delete", (d, w) -> { AumsStore.clear(a); render(false); })
+                .setNegativeButton("Cancel", null));
+    }
+
+    private void openInBrowser(String url) {
+        Intent i = new Intent(Intent.ACTION_VIEW, Uri.parse(url)).addCategory(Intent.CATEGORY_BROWSABLE);
+        try {
+            a.startActivity(Intent.createChooser(i, "Open AUMS"));
+        } catch (ActivityNotFoundException e) {
+            Toast.makeText(a, "No browser found", Toast.LENGTH_SHORT).show();
+        }
     }
 
     private void filePass(LinearLayout list) {

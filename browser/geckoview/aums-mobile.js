@@ -1,0 +1,585 @@
+// Phone layout for Coimbatore AUMS (https://aumscb.amrita.edu). Runs in every frame. Injected DOM uses
+// ids/classes prefixed aamx-; all CSS lives in <style id="aamx-style">, so removing it restores the page.
+(function () {
+  'use strict';
+  function boot() {
+  const Core = globalThis.AumsCore;
+  if (!Core || !Core.isAumsHost(location)) return false;
+  if (globalThis.__aamxRunning) return true;
+  globalThis.__aamxRunning = true;
+
+  const IS_TOP = window.top === window;
+  // The bar, viewport and restore pill belong to the AUMS page itself, not the CAS sign-in page.
+  const isShell = () => IS_TOP && location.pathname.startsWith('/aums/');
+  const PATH = location.pathname;
+  const HAS_EXT = typeof browser !== 'undefined' && !!browser && !!browser.storage;
+  const LOGIN_BASE = globalThis.__AUMS_TEST_HOSTS ? location.origin : 'https://aumscb.amrita.edu';
+  const LOGIN_URL = LOGIN_BASE + '/aums/Jsp/Core_Common/index.jsp?task=off';
+  const GLYPH = { folder: '\u{1F4C1}', 'empty-folder': '\u{1F4C1}', file: '\u{1F4C4}', link: '\u{1F517}' };
+  const KIND_LABEL = { folder: 'Folder', 'empty-folder': 'Empty folder', file: 'File', link: 'Web link' };
+
+  let mode = null;            // 'mobile' | 'original'
+  let observer = null;
+  let timer = null;
+  let frameTimer = null;      // runs in both layouts: it repairs Document Expired frames, which the phone layout does not own
+  const frameState = new WeakMap(); // iframe -> {lastReloadAt, reloadCount}
+  let scheduled = 0;
+  let mainSrc0 = null;        // original src of #maincontentframe, used when the Sakai frame is gone
+  let portalTitles = {};
+  const saved = new Map();    // element -> {property: [value, priority]}
+
+  // ---------- small helpers ----------
+  function mk(tag, attrs, text) {
+    const e = document.createElement(tag);
+    for (const k of Object.keys(attrs || {})) e.setAttribute(k, attrs[k]);
+    if (text != null) e.textContent = text;
+    return e;
+  }
+  function txt(e) { return e ? e.textContent.replace(/\s+/g, ' ').trim() : ''; }
+  function siteIdFromHref(href) {
+    try {
+      const m = /^\/portal\/site\/([^/]+)\/?$/.exec(new URL(href, location.href).pathname);
+      if (!m) return null;
+      const id = decodeURIComponent(m[1]);
+      return id.startsWith('~') ? null : id;
+    } catch (e) { return null; }
+  }
+  function frameDoc(parentDoc, id) {
+    try {
+      const f = parentDoc && parentDoc.getElementById(id);
+      return f && f.tagName === 'IFRAME' ? f.contentDocument : null;
+    } catch (e) { return null; }
+  }
+  function sakaiDoc() { return frameDoc(frameDoc(frameDoc(document, 'maincontentframe'), 'Iframe1'), 'sakaiframeId'); }
+
+  // ---------- storage (browser.storage.local, or localStorage when the page runs outside the extension) ----------
+  function storeGet(key) {
+    try {
+      if (HAS_EXT) return Promise.resolve(browser.storage.local.get(key)).then((r) => (r ? r[key] : undefined)).catch(() => undefined);
+      return Promise.resolve(JSON.parse(localStorage.getItem(key) || 'null') || undefined);
+    } catch (e) { return Promise.resolve(undefined); }
+  }
+  function storeSet(key, value) {
+    try {
+      if (HAS_EXT) return Promise.resolve(browser.storage.local.set({ [key]: value })).catch(() => {});
+      localStorage.setItem(key, JSON.stringify(value));
+    } catch (e) { /* storage blocked: keep the in-memory mode */ }
+    return Promise.resolve();
+  }
+  function storeWatch(key, fn) {
+    if (HAS_EXT && browser.storage.onChanged) {
+      browser.storage.onChanged.addListener((changes, area) => {
+        if (area === 'local' && changes[key]) fn(changes[key].newValue);
+      });
+    } else {
+      addEventListener('storage', (e) => {
+        if (e.key !== key) return;
+        try { fn(JSON.parse(e.newValue)); } catch (err) { fn(undefined); }
+      });
+    }
+  }
+
+  // ---------- layout switch ----------
+  function setMode(m) {
+    const next = m === 'original' ? 'original' : 'mobile';
+    if (next === mode) return;
+    mode = next;
+    if (mode === 'original') teardown();
+    else build();
+  }
+
+  function build() {
+    const restore = document.getElementById('aamx-restore');
+    if (restore) restore.remove();
+    ensureStyle();
+    if (isShell()) { ensureViewport(); ensureBar(); }
+    if (!observer && document.body) {
+      observer = new MutationObserver(() => schedule());
+      observer.observe(document.body, { childList: true, subtree: true });
+    }
+    if (!timer) timer = setInterval(run, 1000);
+    run();
+  }
+
+  function teardown() {
+    if (observer) { observer.disconnect(); observer = null; }
+    if (timer) { clearInterval(timer); timer = null; }
+    for (const [el, props] of saved) {
+      for (const p of Object.keys(props)) {
+        el.style.removeProperty(p);
+        if (props[p][0]) el.style.setProperty(p, props[p][0], props[p][1]);
+      }
+    }
+    saved.clear();
+    document.querySelectorAll('.aamx-hide').forEach((n) => n.classList.remove('aamx-hide'));
+    document.querySelectorAll('[id^="aamx-"], .aamx-el').forEach((n) => n.remove());
+    if (isShell()) ensureRestore();
+  }
+
+  // The only thing left in the original layout: a small pill that brings the phone layout back. Inline styles,
+  // because the injected stylesheet is gone in this mode.
+  function ensureRestore() {
+    if (document.getElementById('aamx-restore') || !document.body) return;
+    const b = mk('button', { id: 'aamx-restore', type: 'button' }, 'Phone layout');
+    b.setAttribute('style', 'position:fixed;right:12px;bottom:12px;z-index:2147483647;min-height:44px;padding:0 18px;'
+      + 'border-radius:16px;border:0;font:500 15px system-ui,sans-serif;color-scheme:light;'
+      + 'background:#ffffff;color:#b0103f;box-shadow:0 1px 4px rgba(30,40,90,.07)');
+    b.addEventListener('click', () => { setMode('mobile'); storeSet('aumsLayout', 'mobile'); });
+    document.body.appendChild(b);
+  }
+
+  function schedule() {
+    if (scheduled) return;
+    scheduled = setTimeout(() => { scheduled = 0; run(); }, 30);
+  }
+
+  function ensureStyle() {
+    if (document.getElementById('aamx-style')) return;
+    const s = mk('style', { id: 'aamx-style' }, CSS);
+    (document.head || document.documentElement).appendChild(s);
+  }
+
+  function ensureViewport() {
+    if (document.querySelector('meta[name="viewport"]')) return;
+    const m = mk('meta', { id: 'aamx-viewport', name: 'viewport', content: 'width=device-width, initial-scale=1' });
+    (document.head || document.documentElement).appendChild(m);
+  }
+
+  // ---------- top frame: app bar ----------
+  function clickSidebar(label) {
+    const a = Array.from(document.querySelectorAll('a')).find((x) => txt(x) === label);
+    if (a) a.click();
+  }
+
+  function goCourses() {
+    const home = sakaiDoc() && sakaiDoc().querySelector('li.Mrphs-sitesNav__menuitem--myworkspace a.link-container');
+    if (home) { home.click(); return; }
+    const main = document.getElementById('maincontentframe');
+    if (main && mainSrc0) main.setAttribute('src', mainSrc0);
+  }
+
+  function ensureBar() {
+    if (document.getElementById('aamx-bar') || !document.body) return;
+    const bar = mk('nav', { id: 'aamx-bar', class: 'aamx-el', 'aria-label': 'AUMS phone layout' });
+    const row = mk('div', { id: 'aamx-bar-row', class: 'aamx-el' });
+    const buttons = [
+      ['aamx-btn-courses', 'Courses', goCourses],
+      ['aamx-btn-grades', 'Grades', () => clickSidebar('View Grades')],
+      ['aamx-btn-marks', 'Marks', () => clickSidebar('View Marks')],
+      ['aamx-btn-registration', 'Registration', () => clickSidebar('View Course Registration')]
+    ];
+    for (const [id, label, fn] of buttons) {
+      const b = mk('button', { id, type: 'button', class: 'aamx-el' }, label);
+      b.addEventListener('click', fn);
+      row.appendChild(b);
+    }
+    const toggle = mk('button', { id: 'aamx-toggle', type: 'button', class: 'aamx-el' }, 'Original layout');
+    toggle.addEventListener('click', () => { setMode('original'); storeSet('aumsLayout', 'original'); });
+    row.appendChild(toggle);
+    bar.appendChild(row);
+    document.body.insertBefore(bar, document.body.firstChild);
+  }
+
+  // ---------- AUMS frames: let every nested frame use the full width and its real height ----------
+  function saveStyle(el, prop) {
+    if (!saved.has(el)) saved.set(el, {});
+    const rec = saved.get(el);
+    if (!rec[prop]) rec[prop] = [el.style.getPropertyValue(prop), el.style.getPropertyPriority(prop)];
+  }
+  function setStyle(el, prop, value) {
+    saveStyle(el, prop);
+    el.style.setProperty(prop, value, 'important');
+  }
+
+  function sizeFrames() {
+    for (const id of ['maincontentframe', 'Iframe1', 'sakaiframeId']) {
+      const f = document.getElementById(id);
+      if (!f || f.tagName !== 'IFRAME') continue;
+      let doc = null;
+      try { doc = f.contentDocument; } catch (e) { doc = null; }
+      if (!doc || !doc.documentElement) continue;
+      setStyle(f, 'width', '100%');
+      const h = Math.max(doc.documentElement.scrollHeight, doc.body ? doc.body.scrollHeight : 0);
+      if (h > 0) setStyle(f, 'height', h + 'px');
+      if (!f.dataset.aamxLoad) {
+        f.dataset.aamxLoad = '1';
+        f.addEventListener('load', () => schedule());
+      }
+    }
+  }
+
+  // ---------- portal home: course panel ----------
+  function readCourseEntries() {
+    const out = [];
+    document.querySelectorAll('#selectSiteModal .fav-sites-term').forEach((t) => {
+      const term = txt(t.querySelector('h3.favorites-term-header'));
+      t.querySelectorAll('li.fav-sites-entry a[title]').forEach((a) => {
+        const siteId = siteIdFromHref(a.getAttribute('href'));
+        if (!siteId) return;
+        out.push({ siteId, classId: a.getAttribute('title'), label: txt(a.querySelector('span.fullTitle')) || a.getAttribute('title'), term });
+      });
+    });
+    if (!out.length) {
+      document.querySelectorAll('ul#topnav li.Mrphs-sitesNav__menuitem a.link-container[title]').forEach((a) => {
+        const siteId = siteIdFromHref(a.getAttribute('href'));
+        if (siteId) out.push({ siteId, classId: a.getAttribute('title'), label: txt(a) || a.getAttribute('title'), term: 'Favourites' });
+      });
+    }
+    return out;
+  }
+
+  function findSiteAnchor(siteId) {
+    const cands = document.querySelectorAll('#selectSiteModal li.fav-sites-entry a[href], ul#topnav a[href]');
+    return Array.from(cands).find((a) => siteIdFromHref(a.getAttribute('href')) === siteId) || null;
+  }
+
+  function openSite(siteId) {
+    const a = findSiteAnchor(siteId);
+    if (a) a.click();
+  }
+
+  function renderPortal() {
+    if (document.getElementById('aamx-courses')) return;
+    const target = document.getElementById('content') || document.querySelector('main') || document.body;
+    const entries = readCourseEntries();
+    if (!target || (!entries.length && document.readyState !== 'complete')) return;
+
+    const panel = mk('section', { id: 'aamx-courses', class: 'aamx-el', 'aria-label': 'Courses' });
+    panel.appendChild(mk('h2', { class: 'aamx-el' }, 'Courses'));
+    const input = mk('input', { id: 'aamx-search', class: 'aamx-el', type: 'search', 'aria-label': 'Search by title or code', placeholder: 'Search by title or code' });
+    panel.appendChild(input);
+    const list = mk('div', { id: 'aamx-course-list', class: 'aamx-el' });
+    panel.appendChild(list);
+    target.insertBefore(panel, target.firstChild);
+
+    let courses = [];
+    // One tile per course: tapping it opens the course in the Sakai frame.
+    function courseTile(c) {
+      // Without a known title the tile already shows "code · section"; don't repeat it underneath.
+      const meta = [c.code, c.section].filter(Boolean).join(' · ');
+      const sub = meta === c.display ? '' : meta;
+      const tile = mk('button', { type: 'button', class: 'aamx-tile aamx-el', 'data-site': c.siteId,
+        'aria-label': sub ? c.display + ', ' + sub : c.display });
+      tile.appendChild(mk('span', { class: 'aamx-tile-title aamx-el' }, c.display));
+      if (sub) tile.appendChild(mk('span', { class: 'aamx-tile-meta aamx-el' }, sub));
+      tile.addEventListener('click', () => openSite(c.siteId));
+      return tile;
+    }
+    function draw() {
+      list.textContent = '';
+      if (!courses.length) { list.appendChild(mk('p', { class: 'aamx-empty aamx-el' }, 'No courses found.')); return; }
+      const shown = Core.filterCourses(courses, input.value);
+      if (!shown.length) { list.appendChild(mk('p', { class: 'aamx-empty aamx-el' }, 'No courses match')); return; }
+      const groups = new Map();
+      for (const c of shown) {
+        if (!groups.has(c.term)) groups.set(c.term, []);
+        groups.get(c.term).push(c);
+      }
+      for (const [term, items] of groups) {
+        const sec = mk('div', { class: 'aamx-term aamx-el' });
+        sec.appendChild(mk('h3', { class: 'aamx-term-h aamx-el' }, term || 'Courses'));
+        const grid = mk('div', { class: 'aamx-grid aamx-el' });
+        items.forEach((c) => grid.appendChild(courseTile(c)));
+        sec.appendChild(grid);
+        list.appendChild(sec);
+      }
+    }
+    input.addEventListener('input', draw);
+    courses = Core.buildCourses(entries, portalTitles);
+    draw();
+  }
+
+  // ---------- course home: header card, chips, pending Resources hop ----------
+  function toolLinks() { return Array.from(document.querySelectorAll('a.Mrphs-toolsNav__menuitem--link')); }
+
+  function readClassId() {
+    const info = document.querySelector('.Mrphs-classInfo');
+    const m = /\S+\.\.\d{4}\.\S*?\d{2}[A-Z]{3}\d{3}/.exec(txt(info));
+    return m ? m[0] : '';
+  }
+
+  function renderCourse() {
+    if (document.getElementById('aamx-course')) return;
+    const nav = document.querySelector('.Mrphs-toolsNav');
+    if (nav) nav.classList.add('aamx-hide');
+    const links = toolLinks();
+    if (!links.length) return;
+    const info = Core.parseClassId(readClassId());
+    const t = info ? Core.courseTitle(info.code, portalTitles) : null;
+    const head = mk('section', { id: 'aamx-course', class: 'aamx-el', 'aria-label': 'Course' });
+    const title = t ? t.title : (info ? info.code + (info.section ? ' · ' + info.section : '') : 'Course');
+    head.appendChild(mk('h2', { class: 'aamx-el' }, title));
+    if (info) head.appendChild(mk('p', { class: 'aamx-card-meta aamx-el' }, [info.code, info.section].filter(Boolean).join(' · ')));
+    const chips = mk('div', { id: 'aamx-chips', class: 'aamx-el' });
+    // Resources goes first and is the crimson-filled chip; the other tools are white boxes.
+    const ordered = links.slice().sort((a, b) => (txt(b) === 'Resources') - (txt(a) === 'Resources'));
+    for (const a of ordered) {
+      const isRes = txt(a) === 'Resources';
+      const chip = mk('button', { type: 'button', class: 'aamx-el aamx-chip' + (isRes ? ' aamx-primary' : '') }, txt(a));
+      chip.addEventListener('click', () => a.click());
+      chips.appendChild(chip);
+    }
+    head.appendChild(chips);
+    const target = document.getElementById('content') || document.body;
+    target.insertBefore(head, target.firstChild);
+  }
+
+  // ---------- Resources page: cards above the original table ----------
+  function rowInfo(tr) {
+    const td = tr.querySelector('td.specialLink');
+    const icon = td.querySelector('span[class*="fa-"], a:empty');
+    const anchors = Array.from(td.querySelectorAll('a')).filter((a) => txt(a) || a.getAttribute('onclick'));
+    const nameA = anchors.find((a) => txt(a)) || anchors[0] || null;
+    const sr = td.querySelector('.sr-only');
+    const nameEl = td.querySelector('.resource-name');
+    const ti = parseFloat(td.style.textIndent);
+    return {
+      info: {
+        iconClasses: icon ? (icon.getAttribute('class') || '') : '',
+        srText: txt(sr),
+        anchorHref: nameA ? nameA.getAttribute('href') : null,
+        anchorOnclick: nameA ? (nameA.getAttribute('onclick') || '') : '',
+        anchorTitle: nameA ? (nameA.getAttribute('title') || '') : '',
+        indentEm: Number.isFinite(ti) ? ti : 0,
+        hasPs3: td.classList.contains('ps-3') || !!tr.querySelector('.ps-3'),
+        emptyTitle: !!td.querySelector('[title="Empty folder"]'),
+        inactive: tr.classList.contains('inactive'),
+        name: txt(nameEl) || txt(nameA) || txt(td)
+      },
+      nameA
+    };
+  }
+
+  function saveFile(href, name) {
+    const a = document.createElement('a');
+    a.href = href;
+    a.setAttribute('download', name || '');
+    a.style.display = 'none';
+    document.body.appendChild(a);
+    a.click();
+    setTimeout(() => a.remove(), 0);
+  }
+
+  function renderResources() {
+    if (document.getElementById('aamx-res')) return;
+    const form = document.getElementById('showForm') || document.querySelector('form#showForm');
+    const table = form && form.querySelector('table.table') || document.querySelector('table.table.table-striped');
+    if (!table) return; // nothing to replace; the original page stays visible
+    const current = form.querySelector('input[name="collectionId"]');
+    const currentId = current ? current.value : null;
+    table.classList.add('aamx-hide');
+    const origCrumbs = document.querySelector('ol.breadcrumb');
+    if (origCrumbs) origCrumbs.classList.add('aamx-hide');
+
+    const res = mk('section', { id: 'aamx-res', class: 'aamx-el', 'aria-label': 'Resources' });
+    // Live Sakai nests its "All site files" tree panel (Collapse All, Expand All, Search) inside the first crumb, so a
+    // crumb counts only through its doNavigate link (an ancestor folder) or, for the current folder, its own text.
+    const navLink = (li) => Array.from(li.querySelectorAll(':scope > a')).find((a) =>
+      /doNavigate/.test(a.getAttribute('onclick') || '')) || null;
+    const crumbItems = origCrumbs ? Array.from(origCrumbs.querySelectorAll(':scope > li')) : [];
+    const crumbs = crumbItems.map((li) => {
+      const a = navLink(li);
+      if (a) return { a, label: txt(a) };
+      const own = Array.from(li.childNodes).filter((n) => n.nodeType === 3).map((n) => n.textContent).join(' ').trim();
+      return li.classList.contains('active') && own ? { a: null, label: own } : null;
+    }).filter(Boolean);
+    const parent = crumbs.map((c) => c.a).filter(Boolean).pop() || null;
+    const trail = mk('nav', { id: 'aamx-crumbs', class: 'aamx-el', 'aria-label': 'Folder path' });
+    if (parent) {
+      const up = mk('button', { type: 'button', class: 'aamx-el aamx-up' }, 'Up');
+      up.addEventListener('click', () => parent.click());
+      trail.appendChild(up);
+    }
+    trail.appendChild(mk('span', { class: 'aamx-el aamx-trail' }, crumbs.map((c) => c.label).filter(Boolean).join(' › ')));
+    res.appendChild(trail);
+
+    const list = mk('ul', { id: 'aamx-list', class: 'aamx-el' });
+    const rows = [];
+    table.querySelectorAll('tr').forEach((tr) => {
+      if (!tr.querySelector('td.specialLink')) return;
+      const { info, nameA } = rowInfo(tr);
+      const r = Core.classifyResourceRow(info);
+      if (!r) return;
+      if ((r.kind === 'folder' || r.kind === 'empty-folder') && currentId && r.collectionId === currentId) return;
+      rows.push({ r, nameA });
+    });
+    if (!rows.length) {
+      res.appendChild(mk('p', { class: 'aamx-empty aamx-el' }, 'This folder is empty.'));
+    }
+    for (const { r, nameA } of rows) {
+      const card = mk('li', { class: 'aamx-row aamx-el', 'data-kind': r.kind });
+      if (r.depth) card.style.marginInlineStart = Math.min(r.depth, 3) * 16 + 'px';
+      card.appendChild(mk('span', { class: 'aamx-glyph aamx-el', 'aria-hidden': 'true' }, GLYPH[r.kind]));
+      const body = mk('div', { class: 'aamx-row-body aamx-el' });
+      body.appendChild(mk('p', { class: 'aamx-row-name aamx-el' }, r.name || '(unnamed)'));
+      const label = KIND_LABEL[r.kind] + (r.hidden ? ' (hidden)' : '');
+      body.appendChild(mk('p', { class: 'aamx-row-meta aamx-el' }, label));
+      const actions = mk('div', { class: 'aamx-actions aamx-el' });
+      const open = (text, fn) => {
+        const b = mk('button', { type: 'button', class: 'aamx-el' }, text);
+        b.addEventListener('click', fn);
+        actions.appendChild(b);
+      };
+      if (r.kind === 'folder' || r.kind === 'empty-folder') {
+        if (nameA) open(r.kind === 'folder' ? 'Open folder' : 'Open', () => nameA.click());
+      } else if (r.kind === 'file') {
+        if (nameA) open('Open', () => nameA.click());
+        if (r.href) open('Save', () => saveFile(r.href, r.name));
+      } else if (r.kind === 'link') {
+        if (nameA) open('Open link', () => nameA.click());
+      }
+      body.appendChild(actions);
+      card.appendChild(body);
+      list.appendChild(card);
+    }
+    if (rows.length) res.appendChild(list);
+    table.parentNode.insertBefore(res, table);
+  }
+
+  // ---------- session expiry ----------
+  function renderExpired(kind) {
+    const loginLink = document.getElementById('loginLink1');
+    const portalOut = !!loginLink && (loginLink.getAttribute('href') || '').includes('/portal/login');
+    const casOut = !IS_TOP && kind === 'cas';
+    const existing = document.getElementById('aamx-expired');
+    if (!(portalOut || casOut)) { if (existing) existing.remove(); return; }
+    if (existing) return;
+    const box = mk('section', { id: 'aamx-expired', class: 'aamx-el', role: 'alert' });
+    box.appendChild(mk('h2', { class: 'aamx-el' }, 'Your AUMS session has ended.'));
+    box.appendChild(mk('p', { class: 'aamx-el' }, 'Sign in again to continue.'));
+    const b = mk('button', { type: 'button', class: 'aamx-el' }, 'Sign in again');
+    b.addEventListener('click', () => { window.top.location.href = LOGIN_URL; });
+    box.appendChild(b);
+    (document.getElementById('content') || document.body).insertBefore(box, (document.getElementById('content') || document.body).firstChild);
+  }
+
+  // ---------- main loop ----------
+  // Reloads a same-origin iframe that Back left showing "Document Expired" or that the page can no longer read.
+  function guardFrames() {
+    const pageOrigin = location.origin;
+    for (const f of document.querySelectorAll('iframe')) {
+      const srcAttr = f.getAttribute('src');
+      if (!srcAttr) continue;
+      let accessible = true;
+      let documentURI = null;
+      try {
+        const d = f.contentDocument;
+        if (!d) accessible = false;
+        else documentURI = d.documentURI;
+      } catch (e) { accessible = false; }
+      const st = frameState.get(f) || { lastReloadAt: null, reloadCount: 0 };
+      const now = Date.now();
+      if (!Core.shouldReloadFrame({ srcAttr, pageOrigin, accessible, documentURI,
+        lastReloadAt: st.lastReloadAt, reloadCount: st.reloadCount, now })) continue;
+      st.lastReloadAt = now;
+      st.reloadCount += 1;
+      frameState.set(f, st);
+      f.src = new URL(srcAttr, location.href).href;
+    }
+  }
+
+  function run() {
+    if (mode !== 'mobile' || !document.body) return;
+    sizeFrames();
+    const f = { hasShowForm: !!document.querySelector('form#showForm'), hasCollectionInput: !!document.querySelector('form#showForm input[name="collectionId"]') };
+    const kind = Core.pageKind(location, f);
+    if (kind === 'portal-home') renderPortal();
+    else if (kind === 'course') renderCourse();
+    else if (kind === 'resources') renderResources();
+    renderExpired(kind);
+  }
+
+  function start() {
+    if (IS_TOP) {
+      const m = document.getElementById('maincontentframe');
+      mainSrc0 = m ? m.getAttribute('src') : null;
+    }
+    if (!frameTimer) frameTimer = setInterval(guardFrames, 1000);
+    // The site-home Calendar's "Full details..." is a GET link (target=_parent) to the Schedule tool, but the calendar
+    // frame's own history is no-store JSF postbacks: coming back through it shows "Document Expired". Open the full
+    // details as their own page instead (the app gives it a new page with its own Back), leaving this page as it was.
+    document.addEventListener('click', (e) => {
+      const a = e.target && e.target.closest && e.target.closest('a[href*="/directtool/"][href*="sakai_action=doDescription"]');
+      if (!a || !Core.isAumsHost(new URL(a.href, location.href))) return;
+      e.preventDefault();
+      e.stopPropagation();
+      window.open(a.href, '_blank');
+    }, true);
+    storeWatch('aumsLayout', (v) => setMode(v === 'original' ? 'original' : 'mobile'));
+    storeGet('aumsTitles').then((t) => {
+      portalTitles = t && typeof t === 'object' ? t : {};
+      if (mode === 'mobile') {
+        document.querySelectorAll('#aamx-courses, #aamx-course').forEach((n) => n.remove());
+        run();
+      }
+    });
+    storeGet('aumsLayout').then((v) => setMode(v === 'original' ? 'original' : 'mobile'));
+  }
+
+  const CSS = `
+.aamx-hide { display: none !important; }
+.page-header, .page-sidebar-wrapper, .page-sidebar { display: none !important; }
+#maincontentframe, #Iframe1, #sakaiframeId { display: block !important; width: 100% !important; max-width: 100% !important; min-width: 0 !important; min-height: 0 !important; border: 0 !important; }
+.page-content { padding: 0 !important; margin: 0 !important; }
+.page-container, .page-content-wrapper { margin-left: 0 !important; min-width: 0 !important; }
+.grid-stack, .grid-stack-item, .grid-stack-item-content { position: static !important; left: auto !important; top: auto !important; width: auto !important; height: auto !important; min-height: 0 !important; }
+fieldset#fieldset-Iframe1 { margin: 0 !important; padding: 0 !important; border: 0 !important; }
+body { margin: 0 !important; background-color: #eef0f7 !important; }
+#aamx-bar { position: sticky; top: 0; z-index: 2147483000; margin: 8px 8px 0; padding: 8px; box-sizing: border-box; border-radius: 16px; background: #ffffff; box-shadow: 0 1px 4px rgba(30,40,90,.07); color-scheme: light; font: 14px/1.3 system-ui, -apple-system, "Segoe UI", sans-serif; }
+#aamx-bar-row { display: grid; grid-template-columns: repeat(auto-fill, minmax(96px, 1fr)); gap: 8px; }
+#aamx-courses, #aamx-course, #aamx-res, #aamx-expired, #aamx-bar { font-family: system-ui, -apple-system, "Segoe UI", sans-serif; font-size: 16px; line-height: 1.4; color-scheme: light; }
+#aamx-courses, #aamx-res { box-sizing: border-box; margin: 0; padding: 16px; color: #1d1f2b; background: transparent; }
+#aamx-course, #aamx-expired { box-sizing: border-box; margin: 0 0 12px; padding: 16px; border-radius: 16px; background: #ffffff; color: #1d1f2b; box-shadow: 0 1px 4px rgba(30,40,90,.07); }
+#aamx-courses *, #aamx-course *, #aamx-res *, #aamx-expired *, #aamx-bar * { box-sizing: border-box; max-width: 100%; overflow-wrap: anywhere; }
+#aamx-courses h2, #aamx-course h2, #aamx-expired h2 { font-size: 22px; font-weight: 500; color: #a50e3c; margin: 0 0 8px; }
+#aamx-courses p, #aamx-course p, #aamx-res p, #aamx-expired p { margin: 0; }
+#aamx-courses h2 { margin-bottom: 12px; }
+.aamx-term-h { font-size: 12px; font-weight: 600; text-transform: uppercase; letter-spacing: .06em; color: #6b6f80; margin: 16px 0 8px; }
+.aamx-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(104px, 1fr)); gap: 8px; }
+.aamx-tile { display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 4px; width: 100%; min-width: 0; min-height: 56px; padding: 12px 8px; margin: 0; border: 0; border-radius: 16px; background: #ffffff; box-shadow: 0 1px 4px rgba(30,40,90,.07); color: #b0103f; font: 14px/1.3 system-ui, -apple-system, "Segoe UI", sans-serif; letter-spacing: .02em; text-align: center; cursor: pointer; color-scheme: light; }
+.aamx-tile:active { background: #f7f0f3; }
+.aamx-tile-title { display: block; color: #b0103f; font-size: 14px; }
+.aamx-tile-meta { display: block; color: #6b6f80; font-size: 12px; }
+.aamx-card-meta, .aamx-row-meta, .aamx-trail { color: #6b6f80; font-size: 14px; margin: 2px 0 8px !important; }
+.aamx-empty { color: #6b6f80; padding: 8px 0; }
+#aamx-search { display: block; width: 100%; min-height: 44px; margin: 0; border: 0; border-radius: 12px; padding: 10px 14px; font: 16px system-ui, sans-serif; background: #ffffff; color: #1d1f2b; box-shadow: 0 1px 4px rgba(30,40,90,.07); color-scheme: light; }
+#aamx-search::placeholder { color: #6b6f80; opacity: 1; }
+#aamx-course-list p { padding: 8px 0; }
+#aamx-course .aamx-card-meta { margin-bottom: 0 !important; }
+#aamx-chips { display: grid; grid-template-columns: repeat(auto-fill, minmax(104px, 1fr)); gap: 8px; margin-top: 12px; }
+#aamx-chips .aamx-chip { font-size: 13px; padding: 8px 6px; overflow-wrap: normal; }
+#aamx-course button, #aamx-expired button, #aamx-res button, #aamx-bar button {
+  min-height: 44px; min-width: 44px; padding: 8px 12px; margin: 0; border: 1px solid #e6e8f0; border-radius: 16px;
+  background: #ffffff; color: #b0103f; box-shadow: 0 1px 4px rgba(30,40,90,.07); font: 500 14px system-ui, -apple-system, sans-serif; cursor: pointer; color-scheme: light; }
+#aamx-bar button { min-height: 44px; font-size: 13px; }
+#aamx-course button:active, #aamx-expired button:active, #aamx-res button:active, #aamx-bar button:active { background: #f7f0f3; }
+.aamx-primary, #aamx-course .aamx-primary { background: #b0103f !important; color: #ffffff !important; border-color: transparent !important; }
+#aamx-res ul { list-style: none; padding: 0; margin: 0; display: flex; flex-direction: column; gap: 8px; }
+#aamx-crumbs { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; margin: 0 0 12px; }
+#aamx-crumbs .aamx-up { min-height: 44px; }
+.aamx-row { display: flex; gap: 12px; align-items: flex-start; list-style: none; padding: 12px; border-radius: 16px; background: #ffffff; box-shadow: 0 1px 4px rgba(30,40,90,.07); color: #1d1f2b; }
+.aamx-glyph { font-size: 20px; line-height: 1.4; flex: 0 0 auto; }
+.aamx-row-body { min-width: 0; flex: 1 1 auto; }
+.aamx-row-name { font-size: 16px; color: #1d1f2b; font-weight: 500; }
+.aamx-row-meta { margin: 2px 0 0 !important; }
+.aamx-row .aamx-actions button { min-height: 44px; }
+.aamx-actions { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 8px; }
+`;
+
+  if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', start, { once: true });
+  else start();
+  return true;
+  }
+
+  // A frame created as about:blank can keep its script realm when it navigates to the AUMS page, so a script
+  // that started on about:blank waits for the real URL before it boots.
+  if (!boot() && location.href === 'about:blank') {
+    const started = Date.now();
+    const timer = setInterval(() => {
+      if (location.href !== 'about:blank' || Date.now() - started > 10000) {
+        clearInterval(timer);
+        boot();
+      }
+    }, 50);
+  }
+})();

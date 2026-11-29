@@ -1,9 +1,13 @@
 #!/usr/bin/env bash
-# Compiles the pure-Java Campus parser with its test runner and runs it on the host JVM.
+# Runs the pure-Java campus and update checks on the host JVM.
 set -euo pipefail
 cd "$(dirname "$0")"
 out=build/campus-test
 rm -rf "$out"
 mkdir -p "$out"
-javac -d "$out" src/com/ash/attendance/Campus.java test/com/ash/attendance/CampusTest.java
+javac -d "$out" src/com/ash/attendance/{Campus,UpdateRelease,AumsRecords,AumsLogin}.java test/com/ash/attendance/{CampusTest,UpdateReleaseTest,AumsRecordsTest,AumsLoginTest}.java
 java -cp "$out" com.ash.attendance.CampusTest
+java -ea -cp "$out" com.ash.attendance.UpdateReleaseTest
+java -ea -cp "$out" com.ash.attendance.AumsRecordsTest
+java -ea -cp "$out" com.ash.attendance.AumsLoginTest
+node test/aums-records.test.mjs

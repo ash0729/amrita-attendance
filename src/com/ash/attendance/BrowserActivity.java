@@ -1,6 +1,7 @@
 package com.ash.attendance;
 
 import android.app.Activity;
+import android.content.ActivityNotFoundException;
 import android.content.Context;
 import android.content.Intent;
 import android.net.Uri;
@@ -22,11 +23,15 @@ import android.widget.Toast;
 import org.mozilla.geckoview.AllowOrDeny;
 import org.mozilla.geckoview.GeckoResult;
 import org.mozilla.geckoview.GeckoRuntime;
+import org.mozilla.geckoview.GeckoRuntimeSettings;
 import org.mozilla.geckoview.GeckoSession;
 import org.mozilla.geckoview.GeckoSessionSettings;
 import org.mozilla.geckoview.GeckoView;
 import org.mozilla.geckoview.WebExtension;
 import org.json.JSONObject;
+
+import java.util.ArrayDeque;
+import java.util.Locale;
 
 /** A small in-app Firefox browser for portal pages. */
 public final class BrowserActivity extends Activity {
@@ -38,16 +43,29 @@ public final class BrowserActivity extends Activity {
     /** students.amrita.edu answers any Firefox/Gecko User-Agent with "Please use Chrome or Safari browser". */
     static final String CHROME_UA = "Mozilla/5.0 (Linux; Android 10; K) AppleWebKit/537.36 "
             + "(KHTML, like Gecko) Chrome/143.0.0.0 Mobile Safari/537.36";
+    /** AUMS sends phone browsers to its app's Play Store page after sign-in, so AUMS gets the desktop site. The
+     *  phone layout there comes from aums-mobile.js, not from the User-Agent. */
+    static final String DESKTOP_UA = "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 "
+            + "(KHTML, like Gecko) Chrome/143.0.0.0 Safari/537.36";
+
+    static String userAgentFor(String url) {
+        return isAumsPage(url) ? DESKTOP_UA : CHROME_UA;
+    }
 
     private static GeckoRuntime runtime;
     private GeckoView browser;
     private final BrowserPrompts prompts = new BrowserPrompts(this);
+    private final BrowserDownloads downloads = new BrowserDownloads(this);
+    private final ArrayDeque<Opener> openers = new ArrayDeque<>();
     private GeckoSession session;
     private WebExtension extension;
     private EditText address;
     private Button back;
     private Button useAttendance;
     private Button usePage;
+    private Button external;
+    private Button saveBusPass;
+    private TextView externalHint;
     private ProgressBar progress;
     private JSONObject attendanceData;
     private JSONObject pageData;
@@ -58,25 +76,48 @@ public final class BrowserActivity extends Activity {
     private WebExtension.Port tidyPort;
     private int hiddenCount;
     private boolean picking;
+    private String requestedAttendanceUrl;
+    private String pageUrl = "";
+    private boolean downloadDenied;
+    private boolean busPassReady;
+
+    private record Opener(GeckoSession session, String url, boolean back, boolean forward,
+                          WebExtension.Port port, JSONObject attendance, JSONObject page) { }
 
     public static Intent intent(Context context, String url) {
         return new Intent(context, BrowserActivity.class).putExtra(EXTRA_URL, url);
     }
 
+    static GeckoRuntime runtime(Context context) {
+        if (runtime == null) {
+            Context app = context.getApplicationContext();
+            runtime = GeckoRuntime.create(app, new GeckoRuntimeSettings.Builder().loginAutofillEnabled(true).build());
+            runtime.setAutocompleteStorageDelegate(new AumsAutofill(app));
+        }
+        return runtime;
+    }
+
+    static GeckoSession newSession() {
+        return new GeckoSession(new GeckoSessionSettings.Builder().userAgentOverride(CHROME_UA).build());
+    }
+
     @Override public void onCreate(Bundle state) {
         super.onCreate(state);
         getWindow().setSoftInputMode(WindowManager.LayoutParams.SOFT_INPUT_ADJUST_RESIZE);
-        if (runtime == null) runtime = GeckoRuntime.create(this);
         buildUi();
         String initialUrl = getIntent().getStringExtra(EXTRA_URL);
         if (initialUrl == null) initialUrl = MainActivity.URL;
-        final String firstUrl = normalize(initialUrl);
+        String normalized = normalize(initialUrl);
+        String firstUrl = normalized == null ? MainActivity.URL : normalized;
         attendanceRouteRequested = isAttendancePage(firstUrl);
-        runtime.getWebExtensionController().ensureBuiltIn(FEEDBACK_EXTENSION, FEEDBACK_EXTENSION_ID)
+        requestedAttendanceUrl = attendanceRouteRequested ? firstUrl : null;
+        runtime(this).getWebExtensionController().ensureBuiltIn(FEEDBACK_EXTENSION, FEEDBACK_EXTENSION_ID)
                 .accept(builtIn -> {
+                    if (isDestroyed() || isFinishing()) return;
                     extension = builtIn;
                     openPage(firstUrl);
                 }, error -> {
+                    if (isDestroyed() || isFinishing()) return;
                     Toast.makeText(this, "Feedback helper could not be loaded", Toast.LENGTH_LONG).show();
                     openPage(firstUrl);
                 });
@@ -155,6 +196,19 @@ public final class BrowserActivity extends Activity {
         });
         root.addView(usePage, pickParams);
 
+        externalHint = new TextView(this);
+        externalHint.setTextColor(MainActivity.DIM);
+        externalHint.setTextSize(13);
+        externalHint.setPadding(dp(20), dp(4), dp(20), 0);
+        externalHint.setVisibility(View.GONE);
+        root.addView(externalHint);
+        external = accentButton("Open in Chrome or Edge", "Open in Chrome or Edge");
+        external.setOnClickListener(v -> openInSupportedBrowser());
+        root.addView(external, pickParams);
+        saveBusPass = accentButton("Save bus pass as PDF", "Save bus pass as PDF");
+        saveBusPass.setOnClickListener(v -> saveBusPass());
+        root.addView(saveBusPass, pickParams);
+
         progress = new ProgressBar(this, null, android.R.attr.progressBarStyleHorizontal);
         progress.setMax(100);
         progress.setProgressTintList(android.content.res.ColorStateList.valueOf(MainActivity.ACCENT));
@@ -195,53 +249,72 @@ public final class BrowserActivity extends Activity {
     }
 
     private void openPage(String url) {
-        session = new GeckoSession(new GeckoSessionSettings.Builder()
-                .userAgentOverride(CHROME_UA)
-                .build());
-        session.setContentDelegate(new GeckoSession.ContentDelegate() {
+        GeckoSession next = createSession();
+        next.open(runtime);
+        activate(next, url);
+        next.loadUri(url);
+    }
+
+    private GeckoSession createSession() {
+        GeckoSession configured = newSession();
+        configured.setContentDelegate(new GeckoSession.ContentDelegate() {
             @Override public void onExternalResponse(GeckoSession current, org.mozilla.geckoview.WebResponse response) {
-                BrowserDownloads.save(BrowserActivity.this, response);
+                if (current == session) downloads.receive(response);
+                else if (response.body != null) BrowserDownloads.discard(response.body);
             }
 
-            @Override public void onCloseRequest(GeckoSession current) { goBack(); }
+            @Override public void onCloseRequest(GeckoSession current) {
+                if (current == session) closeCurrentPage();
+            }
 
             @Override public void onCrash(GeckoSession current) { restart(current); }
 
             @Override public void onKill(GeckoSession current) { restart(current); }
         });
-        session.setProgressDelegate(new GeckoSession.ProgressDelegate() {
+        configured.setProgressDelegate(new GeckoSession.ProgressDelegate() {
             @Override public void onPageStart(GeckoSession current, String uri) {
-                if (!isAttendancePage(uri)) attendanceTermResolved = false;
+                if (current != session) return;
+                pageUrl = uri;
                 progress.setProgress(0);
                 progress.setVisibility(View.VISIBLE);
                 pageData = null;
                 usePage.setVisibility(View.GONE);
                 attendanceData = null;
                 useAttendance.setVisibility(View.GONE);
+                tidyPort = null;
+                picking = false;
+                downloadDenied = false;
+                busPassReady = false;
+                updateExternal();
                 setAddress(uri);
             }
 
             @Override public void onProgressChange(GeckoSession current, int value) {
-                progress.setProgress(value);
+                if (current == session) progress.setProgress(value);
             }
 
             @Override public void onPageStop(GeckoSession current, boolean success) {
-                progress.setVisibility(View.GONE);
+                if (current == session) progress.setVisibility(View.GONE);
             }
         });
-        session.setNavigationDelegate(new GeckoSession.NavigationDelegate() {
+        configured.setNavigationDelegate(new GeckoSession.NavigationDelegate() {
             @Override public void onLocationChange(GeckoSession current, String uri,
                     java.util.List<GeckoSession.PermissionDelegate.ContentPermission> permissions,
                     Boolean hasUserGesture) {
+                if (current != session) return;
+                pageUrl = uri;
+                updateExternal();
                 setAddress(uri);
             }
 
             @Override public void onCanGoBack(GeckoSession current, boolean value) {
+                if (current != session) return;
                 canGoBack = value;
                 updateNavigationButtons();
             }
 
             @Override public void onCanGoForward(GeckoSession current, boolean value) {
+                if (current != session) return;
                 canGoForward = value;
                 updateNavigationButtons();
             }
@@ -249,30 +322,55 @@ public final class BrowserActivity extends Activity {
             @Override public GeckoResult<AllowOrDeny> onLoadRequest(GeckoSession current,
                     GeckoSession.NavigationDelegate.LoadRequest request) {
                 Uri uri = Uri.parse(request.uri);
-                if ("http".equalsIgnoreCase(uri.getScheme()) && isAmritaHost(uri.getHost())) {
-                    current.loadUri(uri.buildUpon().scheme("https").build().toString());
-                    return GeckoResult.deny();
-                }
+                if (upgradeAmrita(current, uri)) return GeckoResult.deny();
                 String scheme = uri.getScheme();
-                if (scheme != null && !"http".equalsIgnoreCase(scheme)
-                        && !"https".equalsIgnoreCase(scheme)) {
-                    try { startActivity(new Intent(Intent.ACTION_VIEW, uri)); }
-                    catch (Exception ignored) { }
-                    return GeckoResult.deny();
+                if (scheme == null) return GeckoResult.deny();
+                // Switching between AUMS and the other portals swaps the User-Agent, then loads the page again with it.
+                if ("https".equalsIgnoreCase(scheme)) {
+                    String ua = userAgentFor(request.uri);
+                    if (!ua.equals(current.getSettings().getUserAgentOverride())) {
+                        current.getSettings().setUserAgentOverride(ua);
+                        current.load(new GeckoSession.Loader().uri(request.uri).referrer(current));
+                        return GeckoResult.deny();
+                    }
                 }
-                if (request.target == GeckoSession.NavigationDelegate.TARGET_WINDOW_NEW) {
-                    current.loadUri(request.uri);
-                    return GeckoResult.deny();
+                switch (scheme.toLowerCase(Locale.ROOT)) {
+                    case "https", "blob" -> { return null; }
+                    case "about" -> { return "about:blank".equals(request.uri) ? null : GeckoResult.deny(); }
+                    case "http" -> {
+                        if (isDebugLoopback(uri)) return null;
+                        return GeckoResult.deny();
+                    }
+                    case "mailto", "tel" -> {
+                        if (current == session && request.hasUserGesture && !request.isRedirect) {
+                            try {
+                                startActivity(new Intent(Intent.ACTION_VIEW, uri).addCategory(Intent.CATEGORY_BROWSABLE));
+                            } catch (ActivityNotFoundException ignored) { }
+                        }
+                        return GeckoResult.deny();
+                    }
+                    default -> { return GeckoResult.deny(); }
                 }
-                return null;
+            }
+
+            @Override public GeckoResult<GeckoSession> onNewSession(GeckoSession current, String uri) {
+                if (current != session || isFinishing()) return null;
+                openers.push(new Opener(current, pageUrl, canGoBack, canGoForward, tidyPort, attendanceData, pageData));
+                GeckoSession popup = createSession();
+                activate(popup, uri);
+                return GeckoResult.fromValue(popup);
             }
         });
-        session.setPromptDelegate(prompts);
-        session.open(runtime);
+        configured.setPromptDelegate(prompts);
         if (extension != null) {
-            session.getWebExtensionController().setMessageDelegate(extension, new WebExtension.MessageDelegate() {
+            configured.getWebExtensionController().setMessageDelegate(extension, new WebExtension.MessageDelegate() {
                 @Override public GeckoResult<Object> onMessage(String nativeApp, Object message,
                         WebExtension.MessageSender sender) {
+                    // AUMS result pages sit in a child frame, so this branch does not require a top-level sender.
+                    if ("browser".equals(nativeApp) && sender.session == session && message instanceof JSONObject
+                            && "aumsRecord".equals(((JSONObject) message).optString("type"))) {
+                        return GeckoResult.fromValue(saveAumsRecord((JSONObject) message, sender.url));
+                    }
                     if (!"browser".equals(nativeApp) || sender.session != session || !sender.isTopLevel()
                             || !(message instanceof JSONObject)) return null;
                     JSONObject envelope = (JSONObject) message;
@@ -281,46 +379,43 @@ public final class BrowserActivity extends Activity {
                         onPageData(envelope, isAttendancePage(sender.url));
                         return null;
                     }
-                    if (!"attendance".equals(type) || !isAttendancePage(sender.url)) return null;
+                    if ("busPass".equals(type) && isBusPass(sender.url)) {
+                        busPassReady = true;
+                        updateExternal();
+                        return null;
+                    }
+                    if ("downloadDenied".equals(type) && isPortalPage(sender.url)
+                            && (isDownloads(pageUrl) || hasDownloadsOpener())) {
+                        downloadDenied = true;
+                        updateExternal();
+                        return null;
+                    }
+                    JSONObject data = AttendanceRefresh.readAttendance(envelope, sender.url);
+                    if (data == null) return null;
                     attendanceRouteRequested = false;
-                    try {
-                        String json = envelope.optString("dataJson", null);
-                        JSONObject data = json == null ? null : new JSONObject(json);
-                        if (data == null || data.toString().length() > 200000
-                                || MainActivity.parse(data.getJSONArray("rows")).length() == 0) return null;
-                        if (!attendanceTermResolved) {
-                            attendanceTermResolved = true;
-                            org.json.JSONArray terms = data.optJSONArray("terms");
-                            org.json.JSONArray ids = data.optJSONArray("ids");
-                            if (terms != null && ids != null) {
-                                String currentTerm = MainActivity.currentTermName();
-                                for (int i = 0; i < terms.length() && i < ids.length(); i++) {
-                                    if (!currentTerm.equals(terms.optString(i)) || data.optInt("sel", -1) == i) continue;
-                                    String id = ids.optString(i);
-                                    if (!id.isEmpty()) {
-                                        session.loadUri("https://" + MainActivity.HOST + "/client/class-attendance?academic_term_id="
-                                                + Uri.encode(id));
-                                        return null;
-                                    }
-                                }
+                    if (!attendanceTermResolved) {
+                        attendanceTermResolved = true;
+                        if (!hasTerm(sender.url) && !hasTerm(requestedAttendanceUrl)) {
+                            String target = AttendanceRefresh.currentTermUrl(data);
+                            if (target != null) {
+                                session.loadUri(target);
+                                return null;
                             }
                         }
-                        attendanceData = data;
-                        String term = data.optString("term", "");
-                        useAttendance.setText(term.isEmpty() ? "Use attendance from Firefox"
-                                : "Use attendance \u00B7 " + term);
-                        useAttendance.setVisibility(View.VISIBLE);
-                    } catch (Exception ignored) { }
+                    }
+                    attendanceData = data;
+                    showAttendanceAction();
                     return null;
                 }
 
                 /** The tidy script on each portal page connects a port; keep the top-level one for menu commands. */
                 @Override public void onConnect(WebExtension.Port port) {
-                    if (port.sender.session != session || !port.sender.isTopLevel()) { port.disconnect(); return; }
+                    if (port.sender.session != session || !port.sender.isTopLevel()
+                            || !isPortalPage(port.sender.url)) { port.disconnect(); return; }
                     tidyPort = port;
                     port.setDelegate(new WebExtension.PortDelegate() {
                         @Override public void onPortMessage(Object m, WebExtension.Port p) {
-                            if (m instanceof JSONObject && "tidy".equals(((JSONObject) m).optString("type"))) {
+                            if (tidyPort == p && m instanceof JSONObject && "tidy".equals(((JSONObject) m).optString("type"))) {
                                 hiddenCount = ((JSONObject) m).optInt("count", hiddenCount);
                                 picking = ((JSONObject) m).optBoolean("picking", false);
                             }
@@ -331,16 +426,68 @@ public final class BrowserActivity extends Activity {
                     tidy("phone", getPreferences(MODE_PRIVATE).getBoolean("phone_layout", true));
                     if (attendanceRouteRequested && isPortalHome(port.sender.url)) {
                         attendanceRouteRequested = false;
-                        tidy("attendance", null);
+                        if (hasTerm(requestedAttendanceUrl)) {
+                            session.load(new GeckoSession.Loader().uri(requestedAttendanceUrl).referrer(session));
+                        } else tidy("attendance", null);
                     }
                 }
             }, "browser");
         }
-        browser.setSession(session);
-        session.setActive(true);
-        session.setFocused(true);
-        address.setText(url);
-        session.loadUri(url);
+        return configured;
+    }
+
+    private void activate(GeckoSession next, String url) {
+        if (session != null && session != next) {
+            session.setFocused(false);
+            session.setActive(false);
+        }
+        session = next;
+        pageUrl = url == null ? "" : url;
+        attendanceData = null;
+        pageData = null;
+        tidyPort = null;
+        hiddenCount = 0;
+        picking = false;
+        downloadDenied = false;
+        busPassReady = false;
+        canGoBack = canGoForward = false;
+        progress.setVisibility(View.GONE);
+        usePage.setVisibility(View.GONE);
+        useAttendance.setVisibility(View.GONE);
+        browser.setSession(next);
+        next.setActive(true);
+        next.setFocused(true);
+        address.setText(pageUrl);
+        updateNavigationButtons();
+        updateExternal();
+    }
+
+    private void showAttendanceAction() {
+        String term = attendanceData.optString("term");
+        useAttendance.setText(term.isEmpty() ? "Use attendance from Firefox" : "Use attendance · " + term);
+        useAttendance.setVisibility(View.VISIBLE);
+    }
+
+    private void closeCurrentPage() {
+        if (openers.isEmpty()) { finish(); return; }
+        GeckoSession previous = session;
+        Opener opener = openers.pop();
+        activate(opener.session(), opener.url());
+        if (previous.isOpen()) previous.close();
+        canGoBack = opener.back();
+        canGoForward = opener.forward();
+        tidyPort = opener.port();
+        attendanceData = opener.attendance();
+        if (attendanceData != null) showAttendanceAction();
+        if (opener.page() != null) {
+            pageData = opener.page();
+            Campus.Kind kind = Campus.classify(CampusStore.toPage(pageData)).kind;
+            if (kind != Campus.Kind.GENERIC && kind != Campus.Kind.NONE) {
+                usePage.setText("Use this page · " + Campus.label(kind));
+                usePage.setVisibility(View.VISIBLE);
+            }
+        }
+        updateNavigationButtons();
     }
 
     /** A table/pair dump of a portal page: offer it when the Campus parser finds something in it. */
@@ -412,6 +559,7 @@ public final class BrowserActivity extends Activity {
         java.util.List<Runnable> actions = new java.util.ArrayList<>();
         labels.add("Portal sections\u2026"); actions.add(this::showSections);
         if (canGoForward) { labels.add("Forward"); actions.add(() -> session.goForward()); }
+        if (isAumsPage(pageUrl)) { labels.add("Open AUMS in your browser"); actions.add(this::openInSupportedBrowser); }
         if (portal) {
             labels.add("Hide parts of this page"); actions.add(() -> tidy("pick", null));
             if (hiddenCount > 0) {
@@ -454,14 +602,17 @@ public final class BrowserActivity extends Activity {
             d.getWindow().setBackgroundDrawable(new android.graphics.drawable.InsetDrawable(Glass.sheet(this), dp(13)));
             d.getWindow().setGravity(Gravity.TOP | Gravity.END);
         }
+        GlassDialog.style(this, d);
+        if (d.getWindow() != null) d.getWindow().setGravity(Gravity.TOP | Gravity.END);
     }
 
     private void loadAddress() {
         String url = normalize(address.getText().toString());
-        if (url == null) {
-            Toast.makeText(this, "Enter an http or https address", Toast.LENGTH_SHORT).show();
+        if (url == null || ("http".equalsIgnoreCase(Uri.parse(url).getScheme()) && !isDebugLoopback(Uri.parse(url)))) {
+            Toast.makeText(this, "Enter an HTTPS address", Toast.LENGTH_SHORT).show();
             return;
         }
+        if (session == null) return;
         address.clearFocus();
         ((InputMethodManager) getSystemService(INPUT_METHOD_SERVICE))
                 .hideSoftInputFromWindow(address.getWindowToken(), 0);
@@ -475,7 +626,8 @@ public final class BrowserActivity extends Activity {
         if (!input.matches("(?i)^https?://.*")) input = "https://" + input;
         Uri uri = Uri.parse(input);
         String scheme = uri.getScheme();
-        if (!"http".equalsIgnoreCase(scheme) && !"https".equalsIgnoreCase(scheme)) return null;
+        if ((!"http".equalsIgnoreCase(scheme) && !"https".equalsIgnoreCase(scheme))
+                || uri.getHost() == null || uri.getUserInfo() != null) return null;
         if ("http".equalsIgnoreCase(scheme) && isAmritaHost(uri.getHost())) {
             uri = uri.buildUpon().scheme("https").build();
         }
@@ -487,19 +639,142 @@ public final class BrowserActivity extends Activity {
                 || host.toLowerCase(java.util.Locale.ROOT).endsWith(".amrita.edu"));
     }
 
-    private static boolean isPortalPage(String url) {
+    static boolean isPortalPage(String url) {
+        if (url == null) return false;
         Uri uri = Uri.parse(url);
-        return "https".equalsIgnoreCase(uri.getScheme()) && MainActivity.HOST.equalsIgnoreCase(uri.getHost());
+        return isStandardHttps(uri) && MainActivity.HOST.equalsIgnoreCase(uri.getHost());
     }
 
-    private static boolean isAttendancePage(String url) {
-        Uri uri = Uri.parse(url);
-        return "https".equalsIgnoreCase(uri.getScheme())
-                && MainActivity.HOST.equalsIgnoreCase(uri.getHost())
-                && "/client/class-attendance".equals(uri.getPath());
+    static boolean isAttendancePage(String url) {
+        return isPortalPage(url) && "/client/class-attendance".equals(Uri.parse(url).getPath());
     }
 
-    private static boolean isPortalHome(String url) {
+    private static boolean hasTerm(String url) {
+        return isAttendancePage(url) && Uri.parse(url).getQueryParameter("academic_term_id") != null;
+    }
+
+    static boolean upgradeAmrita(GeckoSession session, Uri uri) {
+        if (!"http".equalsIgnoreCase(uri.getScheme()) || !isAmritaHost(uri.getHost())) return false;
+        session.load(new GeckoSession.Loader().uri(uri.buildUpon().scheme("https").build()).referrer(session));
+        return true;
+    }
+
+    private boolean isDebugLoopback(Uri uri) {
+        return (getApplicationInfo().flags & android.content.pm.ApplicationInfo.FLAG_DEBUGGABLE) != 0
+                && "127.0.0.1".equals(uri.getHost());
+    }
+
+    private static boolean isStandardHttps(Uri uri) {
+        return "https".equalsIgnoreCase(uri.getScheme()) && uri.getUserInfo() == null
+                && (uri.getPort() == -1 || uri.getPort() == 443);
+    }
+
+    static boolean isMicrosoftSignIn(Uri uri) {
+        String host = uri.getHost();
+        return isStandardHttps(uri) && ("login.microsoft.com".equalsIgnoreCase(host)
+                || "login.microsoftonline.com".equalsIgnoreCase(host));
+    }
+
+    static boolean isAumsPage(String url) {
+        if (url == null) return false;
+        Uri uri = Uri.parse(url);
+        return isStandardHttps(uri) && "aumscb.amrita.edu".equalsIgnoreCase(uri.getHost());
+    }
+
+    /** Stores one semester result from an AUMS result page. Returns the reply the page shows: "saved" or a reason. */
+    private String saveAumsRecord(JSONObject envelope, String url) {
+        if (!isAumsPage(url) || !AumsRecords.isRecordPath(Uri.parse(url).getPath())
+                || envelope.toString().length() > AumsRecords.MAX_MESSAGE) return "not allowed here";
+        return AumsStore.save(this, envelope.optString("kind"), envelope.optString("semValue"),
+                envelope.optString("semLabel"), envelope.optJSONObject("data")) ? "saved" : "invalid record";
+    }
+
+    private static boolean isDownloads(String url) {
+        return isPortalPage(url) && "/client/downloads".equals(Uri.parse(url).getPath());
+    }
+
+    private static boolean isBusPass(String url) {
+        return isPortalPage(url) && "bus_application.php".equals(Uri.parse(url).getLastPathSegment());
+    }
+
+    private boolean hasDownloadsOpener() {
+        return openers.stream().anyMatch(opener -> isDownloads(opener.url()));
+    }
+
+    private void updateExternal() {
+        Uri uri = Uri.parse(pageUrl);
+        boolean signIn = isMicrosoftSignIn(uri);
+        boolean downloadPage = isDownloads(pageUrl) || hasDownloadsOpener();
+        boolean canSavePass = busPassReady && isBusPass(pageUrl);
+        // On AUMS the hint and button only take space on the sign-in page; afterwards the ⋮ menu has the same action.
+        boolean aums = !canSavePass && isAumsPage(pageUrl) && "/cas/login".equals(uri.getPath());
+        saveBusPass.setVisibility(canSavePass ? View.VISIBLE : View.GONE);
+        externalHint.setVisibility(signIn || downloadDenied || aums ? View.VISIBLE : View.GONE);
+        external.setVisibility(!canSavePass && (signIn || downloadDenied || downloadPage || aums) ? View.VISIBLE : View.GONE);
+        external.setText(aums ? "Open in browser" : "Open in Chrome or Edge");
+        external.setContentDescription(external.getText());
+        if (signIn) externalHint.setText("If the passkey prompt doesn’t open, choose another sign-in method or open the portal in Chrome or Edge. That browser uses its own sign-in session.");
+        else if (downloadDenied) externalHint.setText("Amrita rejected this download session. Try signing in to the portal in Chrome or Edge.");
+        else if (aums) externalHint.setText("If sign-in or a page doesn’t work here, open AUMS in your browser. It signs in separately.");
+    }
+
+    private void saveBusPass() {
+        GeckoSession source = session;
+        String url = pageUrl;
+        if (source == null || !busPassReady || !isBusPass(url)) return;
+        saveBusPass.setEnabled(false);
+        source.saveAsPdf().accept(stream -> runOnUiThread(() -> {
+            saveBusPass.setEnabled(true);
+            if (source == session && pageUrl.equals(url)) {
+                downloads.receive(stream, "Amrita Bus Pass.pdf", "application/pdf");
+            } else if (stream != null) BrowserDownloads.discard(stream);
+        }), error -> runOnUiThread(() -> {
+            saveBusPass.setEnabled(true);
+            if (!isFinishing() && !isDestroyed()) {
+                Toast.makeText(this, "Couldn’t create the bus pass PDF", Toast.LENGTH_SHORT).show();
+            }
+        }));
+    }
+
+    private void openInSupportedBrowser() {
+        if (isAumsPage(pageUrl)) {
+            Intent view = new Intent(Intent.ACTION_VIEW, Uri.parse(CampusTab.AUMS_ENTRY)).addCategory(Intent.CATEGORY_BROWSABLE);
+            launchBrowser(Intent.createChooser(view, "Open AUMS"));
+            return;
+        }
+        boolean signIn = isMicrosoftSignIn(Uri.parse(pageUrl));
+        Uri target = Uri.parse(signIn ? "https://my.amrita.edu/" : "https://" + MainActivity.HOST + "/client/downloads");
+        java.util.ArrayList<Intent> browsers = new java.util.ArrayList<>();
+        for (String pkg : new String[]{"com.android.chrome", "com.microsoft.emmx"}) {
+            Intent intent = new Intent(Intent.ACTION_VIEW, target).addCategory(Intent.CATEGORY_BROWSABLE).setPackage(pkg);
+            if (intent.resolveActivity(getPackageManager()) != null) browsers.add(intent);
+        }
+        if (browsers.isEmpty()) {
+            new android.app.AlertDialog.Builder(this)
+                    .setTitle("Chrome or Edge unavailable")
+                    .setMessage("Open Amrita in your default browser. For passkey sign-in, use Chrome or Edge when available.")
+                    .setPositiveButton("Open browser", (dialog, which) ->
+                            launchBrowser(new Intent(Intent.ACTION_VIEW, target).addCategory(Intent.CATEGORY_BROWSABLE)))
+                    .setNegativeButton(android.R.string.cancel, null)
+                    .show();
+            return;
+        }
+        Intent intent = browsers.get(0);
+        if (browsers.size() > 1) {
+            intent = Intent.createChooser(intent, "Open Amrita");
+            intent.putExtra(Intent.EXTRA_INITIAL_INTENTS, new Intent[]{browsers.get(1)});
+        }
+        launchBrowser(intent);
+    }
+
+    private void launchBrowser(Intent intent) {
+        try { startActivity(intent); }
+        catch (ActivityNotFoundException ignored) {
+            Toast.makeText(this, "No browser available", Toast.LENGTH_SHORT).show();
+        }
+    }
+
+    static boolean isPortalHome(String url) {
         Uri uri = Uri.parse(url);
         return isPortalPage(url) && "/client/index".equals(uri.getPath());
     }
@@ -510,16 +785,18 @@ public final class BrowserActivity extends Activity {
 
     private void goBack() {
         if (canGoBack && session != null) session.goBack();
-        else finish();
+        else closeCurrentPage();
     }
 
     private void updateNavigationButtons() {
-        if (back != null) { back.setEnabled(canGoBack); back.setAlpha(canGoBack ? 1f : 0.35f); }
+        boolean backAvailable = canGoBack || !openers.isEmpty();
+        if (back != null) { back.setEnabled(backAvailable); back.setAlpha(backAvailable ? 1f : 0.35f); }
     }
 
     @Override protected void onActivityResult(int requestCode, int resultCode, Intent data) {
         super.onActivityResult(requestCode, resultCode, data);
         if (requestCode == BrowserPrompts.FILE_REQUEST) prompts.onFileResult(resultCode, data);
+        if (requestCode == BrowserDownloads.SAVE_REQUEST) downloads.onResult(resultCode, data);
     }
 
     @Override public void onResume() {
@@ -545,7 +822,10 @@ public final class BrowserActivity extends Activity {
 
     @Override public void onDestroy() {
         if (browser != null) browser.releaseSession();
-        if (session != null) session.close();
+        if (session != null && session.isOpen()) session.close();
+        for (Opener opener : openers) if (opener.session().isOpen()) opener.session().close();
+        openers.clear();
+        downloads.clear();
         super.onDestroy();
     }
 

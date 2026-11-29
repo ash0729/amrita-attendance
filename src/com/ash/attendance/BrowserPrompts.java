@@ -8,12 +8,11 @@ import android.app.TimePickerDialog;
 import android.content.Intent;
 import android.net.Uri;
 import android.text.InputType;
-import android.widget.Button;
 import android.widget.EditText;
 import android.widget.LinearLayout;
-import android.widget.TextView;
 
 import org.mozilla.geckoview.AllowOrDeny;
+import org.mozilla.geckoview.Autocomplete;
 import org.mozilla.geckoview.GeckoResult;
 import org.mozilla.geckoview.GeckoSession;
 import org.mozilla.geckoview.GeckoSession.PromptDelegate;
@@ -69,18 +68,8 @@ final class BrowserPrompts implements PromptDelegate {
         return d;
     }
 
-    /** Same glass sheet and colours as the app's own dialogs. */
-    private void style(AlertDialog d) {
-        if (d.getWindow() != null)
-            d.getWindow().setBackgroundDrawable(new android.graphics.drawable.InsetDrawable(Glass.sheet(activity),
-                    Glass.dp(activity, 13)));
-        TextView m = d.findViewById(android.R.id.message);
-        if (m != null) { m.setTextColor(MainActivity.TXT); m.setTextSize(16); }
-        for (int w : new int[]{AlertDialog.BUTTON_POSITIVE, AlertDialog.BUTTON_NEGATIVE, AlertDialog.BUTTON_NEUTRAL}) {
-            Button b = d.getButton(w);
-            if (b != null) b.setTextColor(w == AlertDialog.BUTTON_POSITIVE ? MainActivity.ACCENT : MainActivity.DIM);
-        }
-    }
+    /** Same glass sheet, type and colours as the app's other dialogs (see GlassDialog). */
+    private void style(AlertDialog d) { GlassDialog.style(activity, d); }
 
     private AlertDialog.Builder builder(String title, String message) {
         AlertDialog.Builder b = new AlertDialog.Builder(activity);
@@ -104,6 +93,34 @@ final class BrowserPrompts implements PromptDelegate {
                 .setNegativeButton(android.R.string.cancel, (d, w) -> r.send(p.confirm(ButtonPrompt.Type.NEGATIVE)))
                 .create(), r);
         return r.result;
+    }
+
+    /** Offers to keep the AUMS sign-in. Any other origin is dismissed without a question. */
+    @Override public GeckoResult<PromptResponse> onLoginSave(GeckoSession s, AutocompleteRequest<Autocomplete.LoginSaveOption> p) {
+        Autocomplete.LoginSaveOption offer = null;
+        for (Autocomplete.LoginSaveOption o : p.options) {
+            if (o.value != null && AumsLogin.isAllowedOrigin(o.value.origin)
+                    && AumsLogin.isAllowedFormAction(o.value.formActionOrigin)) { offer = o; break; }
+        }
+        if (offer == null) return GeckoResult.fromValue(p.dismiss());
+        Reply r = new Reply(p);
+        Autocomplete.LoginSaveOption chosen = offer;
+        show(builder("Save AUMS sign-in on this phone?", "Your username and password are encrypted on this phone "
+                + "and filled in next time you sign in to Coimbatore AUMS.")
+                .setPositiveButton("Save", (d, w) -> r.send(p.confirm(chosen)))
+                .setNegativeButton("Not now", null)
+                .create(), r);
+        return r.result;
+    }
+
+    /** Fills the saved AUMS sign-in when it is the only choice. Fill only: the form is never submitted here. */
+    @Override public GeckoResult<PromptResponse> onLoginSelect(GeckoSession s, AutocompleteRequest<Autocomplete.LoginSelectOption> p) {
+        Autocomplete.LoginSelectOption only = null;
+        int allowed = 0;
+        for (Autocomplete.LoginSelectOption o : p.options) {
+            if (o.value != null && AumsLogin.isAllowedOrigin(o.value.origin)) { only = o; allowed++; }
+        }
+        return GeckoResult.fromValue(allowed == 1 ? p.confirm(only) : p.dismiss());
     }
 
     @Override public GeckoResult<PromptResponse> onTextPrompt(GeckoSession s, TextPrompt p) {
