@@ -261,6 +261,7 @@ test('original layout: table visible and nothing of ours on the page; phone layo
   await sleep(200);
   assert(!(await ev(`document.documentElement.classList.contains('aamr-phone')`)), 'phone class in original mode');
   assert(await ev(`!document.getElementById('aamr-view') && !document.getElementById('aamr-style')`), 'view or style in original mode');
+  assert(await ev(`getComputedStyle(document.getElementById('htmlPageTopContainer_selectStep').nextElementSibling).display !== 'none'`), 'Select2 box hidden in original mode');
   const before = await sentCount();
   await choose('7');
   await waitFor('sent in original mode', async () => (await sentCount()) === before + 1);
@@ -291,6 +292,17 @@ test('phone layout: semester select is at least 48px tall and is not overlapped 
   assert(r.vt >= r.sb - 0.5, `view overlaps select: select bottom ${r.sb}, view top ${r.vt}`);
   assert(r.pos.every((p) => p === 'static'), 'container positions: ' + JSON.stringify(r.pos));
   assert(r.sw >= r.bodyW * 0.8, `select width ${r.sw} of ${r.bodyW}`);
+  // Live AUMS uses Select2: its own box must be hidden, and the floating label must sit above the select, not on it.
+  const s2 = await ev(`(function () {
+    const s = document.getElementById('htmlPageTopContainer_selectStep');
+    const box = s.nextElementSibling;
+    const l = document.querySelector('label[for="htmlPageTopContainer_selectStep"]').getBoundingClientRect();
+    const sr = s.getBoundingClientRect();
+    return { boxShown: !!box && box.classList.contains('select2-container') && getComputedStyle(box).display !== 'none',
+      labelBottom: l.bottom, selectTop: sr.top, labelPos: getComputedStyle(document.querySelector('label[for="htmlPageTopContainer_selectStep"]')).position };
+  })()`);
+  assert(!s2.boxShown, 'Select2 box still shown');
+  assert(s2.labelPos === 'static' && s2.labelBottom <= s2.selectTop + 0.5, 'label over select: ' + JSON.stringify(s2));
   assert(await noSideScroll(), 'horizontal scroll on grades page');
   await shot('grades-360.png');
 });

@@ -249,10 +249,18 @@ html.aamr-phone .aamr-chain { position: static !important; left: auto !important
   bottom: auto !important; width: 100% !important; max-width: 100% !important; height: auto !important; min-height: 0 !important;
   float: none !important; margin-left: 0 !important; }
 html.aamr-phone fieldset.aamr-chain { margin: 0 !important; padding: 0 !important; border: 0 !important; min-width: 0 !important; }
-html.aamr-phone .aamr-field { display: block !important; margin: 12px 0 6px !important; color: #6b6f80; font-size: 14px; }
-html.aamr-phone #htmlPageTopContainer_selectStep { display: block !important; box-sizing: border-box; width: 100% !important; min-height: 48px;
-  margin: 0; padding: 10px 12px; font: 16px system-ui, -apple-system, "Segoe UI", sans-serif; color: #1d1f2b; background: #ffffff;
-  border: 1px solid #e6e8f0; border-radius: 16px; box-shadow: 0 1px 4px rgba(30,40,90,.07); color-scheme: light; }
+html.aamr-phone .aamr-field { display: block !important; position: static !important; top: auto !important; left: auto !important;
+  margin: 12px 0 6px !important; padding: 0 !important; background: transparent !important; color: #6b6f80 !important; font-size: 14px !important; }
+/* AUMS draws this select with Select2: the real <select> is shrunk to ~1px (select2-hidden-accessible) and a span.select2-container
+   sits next to it. In the phone view the real select is shown as a full-width box (Android's own picker, and the page's
+   onchange="formSubmit(...)" still runs) and the Select2 box is hidden. The doubled id outranks Select2's !important rules. */
+html.aamr-phone #htmlPageTopContainer_selectStep#htmlPageTopContainer_selectStep { display: block !important; position: static !important;
+  box-sizing: border-box !important; width: 100% !important; height: 48px !important; min-height: 48px !important;
+  clip: auto !important; clip-path: none !important; overflow: visible !important; opacity: 1 !important;
+  margin: 0 !important; padding: 10px 12px !important; font: 16px system-ui, -apple-system, "Segoe UI", sans-serif !important;
+  color: #1d1f2b !important; background: #ffffff !important; border: 1px solid #e6e8f0 !important; border-radius: 16px !important;
+  box-shadow: 0 1px 4px rgba(30,40,90,.07) !important; color-scheme: light; }
+html.aamr-phone #htmlPageTopContainer_selectStep + .select2-container { display: none !important; }
 #aamr-view { box-sizing: border-box; max-width: 100%; margin: 0; padding: 0 0 16px; font: 16px/1.4 system-ui, -apple-system, "Segoe UI", sans-serif;
   color: #1d1f2b; color-scheme: light; overflow-wrap: break-word; }
 #aamr-view * { box-sizing: border-box; max-width: 100%; overflow-wrap: break-word; hyphens: auto; }
@@ -378,8 +386,10 @@ html.aamr-phone #htmlPageTopContainer_selectStep { display: block !important; bo
     document.documentElement.classList.add('aamr-phone');
     ensureStyle();
     // The live page absolutely positions the select inside AUMS grid items; the phone layout takes those out of flow.
-    const field = sel.parentElement;
-    if (field && field.tagName === 'LABEL') field.classList.add('aamr-field');
+    // The label wraps the select in simple pages; on live AUMS it is a sibling label[for] floated over the box's border.
+    const field = sel.parentElement && sel.parentElement.tagName === 'LABEL' ? sel.parentElement
+      : document.querySelector('label[for="' + SEL_ID + '"]');
+    if (field) field.classList.add('aamr-field');
     for (let e = sel.parentElement; e && e !== document.body && e !== document.documentElement; e = e.parentElement) {
       e.classList.add(CHAIN);
     }
@@ -389,7 +399,10 @@ html.aamr-phone #htmlPageTopContainer_selectStep { display: block !important; bo
     view.id = 'aamr-view';
     view.lang = 'en';
     view.setAttribute('aria-live', 'polite');
-    (field || sel).insertAdjacentElement('afterend', view);
+    // After the select (or the label wrapping it, or Select2's box that follows it), never between label and select.
+    const s2 = sel.nextElementSibling && sel.nextElementSibling.classList.contains('select2-container') ? sel.nextElementSibling : null;
+    const anchor = field && field.contains(sel) ? field : (s2 || sel);
+    anchor.insertAdjacentElement('afterend', view);
     renderView(view).catch(() => { view.textContent = ''; view.appendChild(note('Could not show this page.')[0]); });
   }
 
