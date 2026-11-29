@@ -26,6 +26,7 @@
   let scheduled = 0;
   let mainSrc0 = null;        // original src of #maincontentframe, used when the Sakai frame is gone
   let portalTitles = {};
+  let savedTerm = null;       // the semester chip the user picked last (storage key aumsTerm)
   const saved = new Map();    // element -> {property: [value, priority]}
 
   // ---------- small helpers ----------
@@ -92,6 +93,8 @@
     const restore = document.getElementById('aamx-restore');
     if (restore) restore.remove();
     ensureStyle();
+    // AUMS's own pages (not Sakai) get flat wrappers; the class scopes those rules away from Sakai's Bootstrap layouts.
+    if (location.pathname.startsWith('/aums/')) document.documentElement.classList.add('aamx-aums');
     if (isShell()) { ensureViewport(); ensureBar(); }
     if (!observer && document.body) {
       observer = new MutationObserver(() => schedule());
@@ -102,6 +105,7 @@
   }
 
   function teardown() {
+    document.documentElement.classList.remove('aamx-aums');
     if (observer) { observer.disconnect(); observer = null; }
     if (timer) { clearInterval(timer); timer = null; }
     for (const [el, props] of saved) {
@@ -123,7 +127,7 @@
     const b = mk('button', { id: 'aamx-restore', type: 'button' }, 'Phone layout');
     b.setAttribute('style', 'position:fixed;right:12px;bottom:12px;z-index:2147483647;min-height:44px;padding:0 18px;'
       + 'border-radius:16px;border:0;font:500 15px system-ui,sans-serif;color-scheme:light;'
-      + 'background:#ffffff;color:#b0103f;box-shadow:0 1px 4px rgba(30,40,90,.07)');
+      + 'background:#ffffff;color:var(--aamx-accent);box-shadow:0 1px 4px rgba(30,40,90,.07)');
     b.addEventListener('click', () => { setMode('mobile'); storeSet('aumsLayout', 'mobile'); });
     document.body.appendChild(b);
   }
@@ -248,11 +252,15 @@
     panel.appendChild(mk('h2', { class: 'aamx-el' }, 'Courses'));
     const input = mk('input', { id: 'aamx-search', class: 'aamx-el', type: 'search', 'aria-label': 'Search by title or code', placeholder: 'Search by title or code' });
     panel.appendChild(input);
+    const chips = mk('div', { id: 'aamx-terms', class: 'aamx-el', role: 'tablist', 'aria-label': 'Semester' });
+    panel.appendChild(chips);
     const list = mk('div', { id: 'aamx-course-list', class: 'aamx-el' });
     panel.appendChild(list);
     target.insertBefore(panel, target.firstChild);
 
     let courses = [];
+    let terms = [];
+    let selected = null;
     // One tile per course: tapping it opens the course in the Sakai frame.
     function courseTile(c) {
       // Without a known title the tile already shows "code · section"; don't repeat it underneath.
@@ -265,7 +273,23 @@
       tile.addEventListener('click', () => openSite(c.siteId));
       return tile;
     }
+    // One chip per semester, hidden when there is only one. A search ignores the selection: no chip is selected and
+    // every match shows under its term header.
+    function drawChips(searching) {
+      chips.textContent = '';
+      chips.hidden = terms.length < 2;
+      for (const term of terms) {
+        const on = !searching && term === selected;
+        const b = mk('button', { type: 'button', role: 'tab', class: 'aamx-chip-term aamx-el' + (searching ? ' aamx-chip-dim' : ''),
+          'aria-label': term || 'Courses', 'aria-selected': on ? 'true' : 'false' }, Core.termChipLabel(term) || 'Courses');
+        // Picking a semester ends a search, so the chip's courses show straight away.
+        b.addEventListener('click', () => { input.value = ''; selected = term; savedTerm = term; storeSet('aumsTerm', term); draw(); });
+        chips.appendChild(b);
+      }
+    }
     function draw() {
+      const searching = input.value.trim() !== '';
+      drawChips(searching);
       list.textContent = '';
       if (!courses.length) { list.appendChild(mk('p', { class: 'aamx-empty aamx-el' }, 'No courses found.')); return; }
       const shown = Core.filterCourses(courses, input.value);
@@ -277,6 +301,8 @@
       }
       for (const [term, items] of groups) {
         const sec = mk('div', { class: 'aamx-term aamx-el' });
+        // The other semesters stay in the DOM, hidden, so a chip tap only toggles them.
+        sec.hidden = !searching && term !== selected;
         sec.appendChild(mk('h3', { class: 'aamx-term-h aamx-el' }, term || 'Courses'));
         const grid = mk('div', { class: 'aamx-grid aamx-el' });
         items.forEach((c) => grid.appendChild(courseTile(c)));
@@ -286,6 +312,8 @@
     }
     input.addEventListener('input', draw);
     courses = Core.buildCourses(entries, portalTitles);
+    terms = [...new Set(courses.map((c) => c.term))];
+    selected = Core.pickDefaultTerm(courses, savedTerm);
     draw();
   }
 
@@ -311,7 +339,7 @@
     head.appendChild(mk('h2', { class: 'aamx-el' }, title));
     if (info) head.appendChild(mk('p', { class: 'aamx-card-meta aamx-el' }, [info.code, info.section].filter(Boolean).join(' · ')));
     const chips = mk('div', { id: 'aamx-chips', class: 'aamx-el' });
-    // Resources goes first and is the crimson-filled chip; the other tools are white boxes.
+    // Resources goes first and is the accent-filled chip; the other tools are white boxes.
     const ordered = links.slice().sort((a, b) => (txt(b) === 'Resources') - (txt(a) === 'Resources'));
     for (const a of ordered) {
       const isRes = txt(a) === 'Resources';
@@ -490,6 +518,7 @@
   }
 
   function start() {
+    Core.startAccent(globalThis, (hex) => Core.applyAccent(document.documentElement, hex));
     if (IS_TOP) {
       const m = document.getElementById('maincontentframe');
       mainSrc0 = m ? m.getAttribute('src') : null;
@@ -506,8 +535,9 @@
       window.open(a.href, '_blank');
     }, true);
     storeWatch('aumsLayout', (v) => setMode(v === 'original' ? 'original' : 'mobile'));
-    storeGet('aumsTitles').then((t) => {
+    Promise.all([storeGet('aumsTitles'), storeGet('aumsTerm')]).then(([t, term]) => {
       portalTitles = t && typeof t === 'object' ? t : {};
+      savedTerm = typeof term === 'string' ? term : null;
       if (mode === 'mobile') {
         document.querySelectorAll('#aamx-courses, #aamx-course').forEach((n) => n.remove());
         run();
@@ -520,11 +550,27 @@
 .aamx-hide { display: none !important; }
 .page-header, .page-sidebar-wrapper, .page-sidebar { display: none !important; }
 #maincontentframe, #Iframe1, #sakaiframeId { display: block !important; width: 100% !important; max-width: 100% !important; min-width: 0 !important; min-height: 0 !important; border: 0 !important; }
-.page-content { padding: 0 !important; margin: 0 !important; }
-.page-container, .page-content-wrapper { margin-left: 0 !important; min-width: 0 !important; }
+/* AUMS (Metronic) keeps 46px (92px under 480px wide, !important) above .page-container for its fixed header, which is hidden here, and pads .page-content with
+   a more specific !important rule; both left empty bands under the app bar. */
+html body .page-container .page-content-wrapper .page-content, .page-content { padding: 0 !important; margin: 0 !important; min-height: 0 !important; background: transparent !important; }
+html body .page-container, html body.page-header-fixed.page-header-fixed-mobile div.page-container, .page-content-wrapper { margin: 0 !important; padding: 0 !important; min-width: 0 !important; background: transparent !important; }
+/* The home page frame wraps the Sakai frame in .row > .col-md-12 > .reg > .portlet (padding, a bordered box). */
+html.aamx-aums .row, html.aamx-aums .col-md-12, html.aamx-aums .reg { padding: 0 !important; margin: 0 !important; }
+html.aamx-aums .portlet { padding: 0 !important; margin: 0 !important; border: 0 !important; background: transparent !important; box-shadow: none !important; }
+html.aamx-aums .portlet-body { margin: 0 !important; padding: 0 !important; }
+/* Sakai's own header (site tabs, favourites, user menu) is replaced by the app bar and the course tiles; its links stay in
+   the page, so Courses still works by clicking them. The breadcrumb and the phone-width skip bar ("Tools / Overview") go on
+   the home page only: course and tool pages keep Sakai's Tools button. */
+.Mrphs-mainHeader { display: none !important; }
+body.workspace .Mrphs-siteHierarchy, body.workspace .Mrphs-skipNav { display: none !important; }
+/* Resources: Sakai's Copy toolbar and the line break under it sit above the phone list; the list replaces them. */
+#showForm > .container-fluid, #showForm > br { display: none !important; }
 .grid-stack, .grid-stack-item, .grid-stack-item-content { position: static !important; left: auto !important; top: auto !important; width: auto !important; height: auto !important; min-height: 0 !important; }
 fieldset#fieldset-Iframe1 { margin: 0 !important; padding: 0 !important; border: 0 !important; }
 body { margin: 0 !important; background-color: #eef0f7 !important; }
+/* Sakai's main#content is a flex container: without this, Gecko can shrink our panels below their content and the next
+   portlet column draws over the last course tiles. */
+#aamx-courses, #aamx-course, #aamx-banner, #aamx-expired { flex: 0 0 auto !important; width: 100% !important; min-height: min-content !important; box-sizing: border-box; }
 .Mrphs-portalWrapper, .Mrphs-mainContent, .Mrphs-pageColumns, .Mrphs-pagebody, .Mrphs-container--main, #content, .Mrphs-toolBody { background: transparent !important; }
 #aamx-bar { position: sticky; top: 0; z-index: 2147483000; margin: 8px 8px 0; padding: 8px; box-sizing: border-box; border-radius: 16px; background: #ffffff; box-shadow: 0 1px 4px rgba(30,40,90,.07); color-scheme: light; font: 14px/1.3 system-ui, -apple-system, "Segoe UI", sans-serif; }
 #aamx-bar-row { display: grid; grid-template-columns: repeat(auto-fill, minmax(96px, 1fr)); gap: 8px; }
@@ -532,29 +578,36 @@ body { margin: 0 !important; background-color: #eef0f7 !important; }
 #aamx-courses, #aamx-res { box-sizing: border-box; margin: 0; padding: 16px; color: #1d1f2b; background: transparent; }
 #aamx-course, #aamx-expired { box-sizing: border-box; margin: 0 0 12px; padding: 16px; border-radius: 16px; background: #ffffff; color: #1d1f2b; box-shadow: 0 1px 4px rgba(30,40,90,.07); }
 #aamx-courses *, #aamx-course *, #aamx-res *, #aamx-expired *, #aamx-bar * { box-sizing: border-box; max-width: 100%; overflow-wrap: break-word; word-break: normal; hyphens: auto; }
-#aamx-courses h2, #aamx-course h2, #aamx-expired h2 { font-size: 22px; font-weight: 500; color: #a50e3c; margin: 0 0 8px; }
+#aamx-courses h2, #aamx-course h2, #aamx-expired h2 { font-size: 22px; font-weight: 500; color: var(--aamx-accent); margin: 0 0 8px; }
 #aamx-courses p, #aamx-course p, #aamx-res p, #aamx-expired p { margin: 0; }
 #aamx-courses h2 { margin-bottom: 12px; }
 .aamx-term-h { font-size: 12px; font-weight: 600; text-transform: uppercase; letter-spacing: .06em; color: #6b6f80; margin: 16px 0 8px; }
 .aamx-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(104px, 1fr)); gap: 8px; }
-.aamx-tile { display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 4px; width: 100%; min-width: 0; min-height: 56px; padding: 12px 6px !important; margin: 0 !important; border: 0 !important; border-radius: 16px !important; background: #ffffff !important; box-shadow: 0 1px 4px rgba(30,40,90,.07) !important; color: #b0103f !important; font: 14px/1.3 system-ui, -apple-system, "Segoe UI", sans-serif !important; text-transform: none !important; letter-spacing: .02em; text-align: center; cursor: pointer; color-scheme: light; }
-.aamx-tile:active { background: #f7f0f3 !important; }
-.aamx-tile-title { display: block; color: #b0103f; font-size: 14px; }
+.aamx-tile { display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 4px; width: 100%; min-width: 0; min-height: 56px; padding: 12px 6px !important; margin: 0 !important; border: 0 !important; border-radius: 16px !important; background: #ffffff !important; box-shadow: 0 1px 4px rgba(30,40,90,.07) !important; color: var(--aamx-accent) !important; font: 14px/1.3 system-ui, -apple-system, "Segoe UI", sans-serif !important; text-transform: none !important; letter-spacing: .02em; text-align: center; cursor: pointer; color-scheme: light; }
+.aamx-tile:active { background: var(--aamx-accent-press) !important; }
+.aamx-tile-title { display: block; color: var(--aamx-accent); font-size: 14px; }
 .aamx-tile-meta { display: block; color: #6b6f80; font-size: 12px; }
 .aamx-card-meta, .aamx-row-meta, .aamx-trail { color: #6b6f80; font-size: 14px; margin: 2px 0 8px !important; }
 .aamx-empty { color: #6b6f80; padding: 8px 0; }
 #aamx-search { display: block; width: 100%; min-height: 44px; margin: 0; border: 0; border-radius: 12px; padding: 10px 14px; font: 16px system-ui, sans-serif; background: #ffffff; color: #1d1f2b; box-shadow: 0 1px 4px rgba(30,40,90,.07); color-scheme: light; }
 #aamx-search::placeholder { color: #6b6f80; opacity: 1; }
+#aamx-terms { display: flex; flex-wrap: wrap; gap: 8px; margin: 12px 0 0; }
+#aamx-courses [hidden] { display: none !important; }
+.aamx-chip-term { min-height: 44px; padding: 8px 14px !important; margin: 0 !important; border: 0 !important; border-radius: 999px !important; background: #ffffff !important; color: var(--aamx-accent) !important; box-shadow: 0 1px 4px rgba(30,40,90,.07) !important; font: 14px/1.3 system-ui, -apple-system, "Segoe UI", sans-serif; cursor: pointer; color-scheme: light; }
+.aamx-chip-term:active { background: var(--aamx-accent-press) !important; }
+/* !important: Sakai's button styles otherwise put a teal border and white fill on the chips. */
+.aamx-chip-term[aria-selected="true"] { background: var(--aamx-accent) !important; color: var(--aamx-on-accent) !important; }
+.aamx-chip-term.aamx-chip-dim { opacity: .55; }
 #aamx-course-list p { padding: 8px 0; }
 #aamx-course .aamx-card-meta { margin-bottom: 0 !important; }
 #aamx-chips { display: grid; grid-template-columns: repeat(auto-fill, minmax(104px, 1fr)); gap: 8px; margin-top: 12px; }
 #aamx-chips .aamx-chip { font-size: 13px; padding: 8px 6px; overflow-wrap: normal; }
 #aamx-course button, #aamx-expired button, #aamx-res button, #aamx-bar button {
   min-height: 44px; min-width: 44px; padding: 8px 12px; margin: 0; border: 1px solid #e6e8f0; border-radius: 16px;
-  background: #ffffff; color: #b0103f; box-shadow: 0 1px 4px rgba(30,40,90,.07); font: 500 14px system-ui, -apple-system, sans-serif; cursor: pointer; color-scheme: light; }
+  background: #ffffff; color: var(--aamx-accent); box-shadow: 0 1px 4px rgba(30,40,90,.07); font: 500 14px system-ui, -apple-system, sans-serif; cursor: pointer; color-scheme: light; }
 #aamx-bar button { min-height: 44px; font-size: 13px; }
-#aamx-course button:active, #aamx-expired button:active, #aamx-res button:active, #aamx-bar button:active { background: #f7f0f3; }
-.aamx-primary, #aamx-course .aamx-primary { background: #b0103f !important; color: #ffffff !important; border-color: transparent !important; }
+#aamx-course button:active, #aamx-expired button:active, #aamx-res button:active, #aamx-bar button:active { background: var(--aamx-accent-press); }
+.aamx-primary, #aamx-course .aamx-primary { background: var(--aamx-accent) !important; color: var(--aamx-on-accent) !important; border-color: transparent !important; }
 #aamx-res ul { list-style: none; padding: 0; margin: 0; display: flex; flex-direction: column; gap: 8px; }
 #aamx-crumbs { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; margin: 0 0 12px; }
 #aamx-crumbs .aamx-up { min-height: 44px; }

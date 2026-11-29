@@ -38,7 +38,14 @@ globalThis.__AUMS_TEST_HOSTS = ['127.0.0.1:${PORT}'];
   addEventListener('storage', (e) => {
     if (e.key === KEY) fire(diff(JSON.parse(e.oldValue || '{}'), JSON.parse(e.newValue || '{}')));
   });
-  globalThis.browser = { storage: {
+  // The app's theme colour: 'aums-shim-theme' in localStorage holds the colour it answers with (absent = no answer).
+  globalThis.browser = { runtime: {
+    sendNativeMessage: async (app, msg) => {
+      if (!msg || msg.type !== 'aumsTheme') throw new Error('unexpected native message');
+      const t = localStorage.getItem('aums-shim-theme');
+      return t === null ? undefined : t;
+    }
+  }, storage: {
     local: {
       get: async (k) => {
         const o = read(); const keys = typeof k === 'string' ? [k] : Object.keys(k || {});
@@ -141,7 +148,17 @@ async function openTop(w = 360, h = 780) {
   await waitFor('top bar', () => inTop(`return !!document.getElementById('aamx-bar')`));
   await waitFor('course panel', () => inSakai(`return !!d.getElementById('aamx-courses')`));
 }
-const clickTile = (siteId) => inSakai(`var t=d.querySelector('#aamx-courses .aamx-tile[data-site="${siteId}"]'); t.click(); return true;`);
+// Taps a course tile the way a user would: if its semester is hidden, its chip is tapped first.
+const clickTile = async (siteId) => {
+  await inSakai(`var g=d.querySelector('#aamx-courses .aamx-tile[data-site="${siteId}"]').closest('.aamx-term');
+    if (g.hidden) [...d.querySelectorAll('#aamx-terms .aamx-chip-term')].find(function(x){return x.getAttribute('aria-label')===g.querySelector('.aamx-term-h').textContent}).click();
+    return true;`);
+  return inSakai(`d.querySelector('#aamx-courses .aamx-term:not([hidden]) .aamx-tile[data-site="${siteId}"]').click(); return true;`);
+};
+const chipState = () => inSakai(`return [...d.querySelectorAll('#aamx-terms .aamx-chip-term')].map(function(x){return {text:x.textContent, label:x.getAttribute('aria-label'), selected:x.getAttribute('aria-selected'), dim:x.classList.contains('aamx-chip-dim')}})`);
+const visibleTiles = () => inSakai(`return [...d.querySelectorAll('#aamx-courses .aamx-term:not([hidden]) .aamx-tile')].map(function(x){return x.dataset.site})`);
+const pickChip = (text) => inSakai(`[...d.querySelectorAll('#aamx-terms .aamx-chip-term')].find(function(x){return x.textContent===${JSON.stringify(text)}}).click(); return true;`);
+const searchFor = (q) => inSakai(`var i=d.getElementById('aamx-search'); i.value=${JSON.stringify(q)}; i.dispatchEvent(new d.defaultView.Event('input')); return true;`);
 // Opens a course from its tile, then the Resources chip on the course page.
 async function openResources(siteId) {
   await clickTile(siteId);
@@ -158,22 +175,91 @@ const tests = [];
 const test = (name, fn) => tests.push({ name, fn });
 function assert(c, m) { if (!c) throw new Error('assertion failed: ' + m); }
 
-test('portal panel lists 6 sites in 2 terms with full titles that wrap, no sideways scroll (360x780)', async () => {
+test('portal panel shows only the newest semester (by site id) with full titles that wrap, no sideways scroll (360x780)', async () => {
   await freshState(); await openTop(360, 780);
   const info = await inSakai(`var c=[...d.querySelectorAll('#aamx-courses .aamx-tile')];
-    var h=c.map(function(x){return x.querySelector('.aamx-tile-title')});
-    return {terms:[...d.querySelectorAll('#aamx-courses .aamx-term-h')].map(function(x){return x.textContent}),
-      titles:h.map(function(x){return x.textContent}), cards:c.length,
+    var v=[...d.querySelectorAll('#aamx-courses .aamx-term:not([hidden]) .aamx-tile')];
+    var h=v.map(function(x){return x.querySelector('.aamx-tile-title')});
+    return {terms:[...d.querySelectorAll('#aamx-courses .aamx-term:not([hidden]) .aamx-term-h')].map(function(x){return x.textContent}),
+      chips:[...d.querySelectorAll('#aamx-terms .aamx-chip-term')].map(function(x){return x.textContent}),
+      allTitles:c.map(function(x){return x.querySelector('.aamx-tile-title').textContent}),
+      titles:h.map(function(x){return x.textContent}), cards:v.length,
       overflow: h[0] ? getComputedStyle(h[0]).textOverflow : null, wrap: h[0] ? getComputedStyle(h[0]).overflowWrap : null,
       sw:d.documentElement.scrollWidth, iw:d.defaultView.innerWidth};`);
-  assert(info.cards === 6, 'six cards: ' + info.cards);
-  assert(JSON.stringify(info.terms) === JSON.stringify(['2026-2027 Odd Semester', '2025-2026 Even Semester']), 'terms: ' + info.terms);
-  assert(info.titles.includes('Leadership from Ramayana'), 'curriculum title: ' + info.titles);
-  assert(info.titles.includes('Fake Foundations of Testing'), 'portal title: ' + info.titles);
-  assert(info.titles.includes('21FAK102 · R.FAK.1'), 'code-only fallback: ' + info.titles);
+  // 1005 and 1006 are the Even term: its site ids are the largest, so it is the default although the Odd term is first.
+  assert(info.cards === 2, 'two visible cards: ' + info.cards);
+  assert(JSON.stringify(info.terms) === JSON.stringify(['2025-2026 Even Semester']), 'visible terms: ' + info.terms);
+  assert(JSON.stringify(info.chips) === JSON.stringify(['2026-27 Odd', '2025-26 Even']), 'chips: ' + info.chips);
+  assert(info.allTitles.length === 6, 'six tiles in the DOM (hidden term kept): ' + info.allTitles.length);
+  assert(info.allTitles.includes('Leadership from Ramayana'), 'curriculum title: ' + info.allTitles);
+  assert(info.allTitles.includes('Fake Foundations of Testing'), 'portal title: ' + info.allTitles);
+  assert(JSON.stringify(info.titles) === JSON.stringify(['21FAK102 · R.FAK.1', '21FAK103 · R.FAK.2']), 'visible titles: ' + info.titles);
+  // Live Sakai's main#content is a flex container: in a short flex parent the panel must keep its full height.
+  const fit = await inSakai(`var p=d.getElementById('aamx-courses'), m=p.parentElement, s=m.style.cssText;
+    m.style.cssText += ';display:flex;flex-direction:column;height:300px';
+    var r={shrink:getComputedStyle(p).flexShrink, h:p.offsetHeight, content:p.scrollHeight};
+    m.style.cssText = s; return r;`);
+  assert(fit.shrink === '0' && fit.h >= fit.content - 1, 'panel shrinks in a flex parent: ' + JSON.stringify(fit));
   assert(info.overflow !== 'ellipsis' && info.wrap === 'break-word', 'titles wrap: ' + info.overflow + ' ' + info.wrap);
   assert(info.sw <= info.iw, `no sideways scroll: ${info.sw} > ${info.iw}`);
   await shot('courses-360.png');
+});
+
+test('semester chips: one per term, shortened labels, newest term selected, its tiles only (360px)', async () => {
+  await freshState(); await openTop(360, 780);
+  await waitFor('default chip selected', async () => (await chipState()).some((c) => c.selected === 'true'));
+  const chips = await chipState();
+  assert(JSON.stringify(chips.map((c) => c.text)) === JSON.stringify(['2026-27 Odd', '2025-26 Even']), 'chip texts: ' + JSON.stringify(chips));
+  assert(JSON.stringify(chips.map((c) => c.label)) === JSON.stringify(['2026-2027 Odd Semester', '2025-2026 Even Semester']), 'chip labels: ' + JSON.stringify(chips));
+  assert(JSON.stringify(chips.map((c) => c.selected)) === JSON.stringify(['false', 'true']), 'selected chip: ' + JSON.stringify(chips));
+  assert(JSON.stringify(await visibleTiles()) === JSON.stringify(['1005', '1006']), 'default tiles: ' + JSON.stringify(await visibleTiles()));
+  const roles = await inSakai(`return d.getElementById('aamx-terms').getAttribute('role') === 'tablist' && [...d.querySelectorAll('#aamx-terms .aamx-chip-term')].every(function(x){return x.getAttribute('role') === 'tab'})`);
+  assert(roles, 'tablist and tab roles');
+  const look = await inSakai(`var c=[...d.querySelectorAll('#aamx-terms .aamx-chip-term')]; var a=getComputedStyle(c[0]), b=getComputedStyle(c[1]);
+    return {idle:[a.backgroundColor,a.color,a.borderRadius,a.minHeight,a.fontSize], on:[b.backgroundColor,b.color]};`);
+  assert(JSON.stringify(look.idle) === JSON.stringify(['rgb(255, 255, 255)', 'rgb(176, 16, 63)', '999px', '44px', '14px']), 'idle chip: ' + JSON.stringify(look));
+  assert(JSON.stringify(look.on) === JSON.stringify(['rgb(176, 16, 63)', 'rgb(255, 255, 255)']), 'selected chip: ' + JSON.stringify(look));
+  const gap = await inSakai(`return getComputedStyle(d.getElementById('aamx-terms')).columnGap`);
+  assert(gap === '8px', 'chip gap: ' + gap);
+  await shot('courses-terms-360.png');
+});
+
+test('tapping the other chip shows only its tiles, saves it, and a reload selects the same semester', async () => {
+  await freshState(); await openTop(360, 780);
+  await waitFor('default chip selected', async () => (await chipState()).some((c) => c.selected === 'true'));
+  await pickChip('2026-27 Odd');
+  assert(JSON.stringify(await visibleTiles()) === JSON.stringify(['1001', '1002', '1003', '1004']), 'odd tiles: ' + JSON.stringify(await visibleTiles()));
+  assert(JSON.stringify((await chipState()).map((c) => c.selected)) === JSON.stringify(['true', 'false']), 'odd chip selected');
+  assert(await ev(`JSON.parse(localStorage.getItem('aums-shim-local')).aumsTerm`) === '2026-2027 Odd Semester', 'term saved under aumsTerm');
+  await openTop(360, 780);
+  await waitFor('saved semester selected after reload', async () => JSON.stringify((await chipState()).map((c) => c.selected)) === JSON.stringify(['true', 'false']), 15000);
+  assert(JSON.stringify(await visibleTiles()) === JSON.stringify(['1001', '1002', '1003', '1004']), 'tiles after reload: ' + JSON.stringify(await visibleTiles()));
+});
+
+test('one semester: the chip row is hidden and its tiles still show', async () => {
+  await freshState(); await openTop(360, 780);
+  await waitFor('two chips', async () => (await chipState()).length === 2);
+  // Remove the 2025-2026 group from the portal's term list; the panel re-renders from what is left.
+  await inSakai(`[...d.querySelectorAll('#selectSiteModal .fav-sites-term')][1].remove(); d.getElementById('aamx-courses').remove(); return true;`);
+  await waitFor('chip row hidden', () => inSakai(`var r=d.getElementById('aamx-terms'); return !!r && r.hidden && getComputedStyle(r).display === 'none'`), 10000);
+  assert(JSON.stringify(await visibleTiles()) === JSON.stringify(['1001', '1002', '1003', '1004']), 'tiles: ' + JSON.stringify(await visibleTiles()));
+});
+
+test('a search finds a course in the hidden semester with its header; clearing returns to the chosen semester', async () => {
+  await freshState(); await openTop(360, 780);
+  await waitFor('default chip selected', async () => (await chipState()).some((c) => c.selected === 'true'));
+  await searchFor('21fak999');
+  const during = await inSakai(`var all=[...d.querySelectorAll('#aamx-courses .aamx-term')];
+    return {heads: all.filter(function(x){return !x.hidden}).map(function(x){return x.querySelector('.aamx-term-h').textContent}),
+      tiles: [...d.querySelectorAll('#aamx-courses .aamx-term:not([hidden]) .aamx-tile')].map(function(x){return x.dataset.site}),
+      chips: [...d.querySelectorAll('#aamx-terms .aamx-chip-term')].map(function(x){return x.getAttribute('aria-selected') + ' ' + x.classList.contains('aamx-chip-dim')})};`);
+  assert(JSON.stringify(during.heads) === JSON.stringify(['2026-2027 Odd Semester']), 'search header: ' + JSON.stringify(during));
+  assert(JSON.stringify(during.tiles) === JSON.stringify(['1004']), 'search tiles: ' + JSON.stringify(during));
+  assert(JSON.stringify(during.chips) === JSON.stringify(['false true', 'false true']), 'chips while searching: ' + JSON.stringify(during.chips));
+  await searchFor('');
+  await waitFor('chosen semester back', async () => JSON.stringify(await visibleTiles()) === JSON.stringify(['1005', '1006']), 5000);
+  const after = await chipState();
+  assert(JSON.stringify(after.map((c) => c.selected)) === JSON.stringify(['false', 'true']) && after.every((c) => !c.dim), 'chips after clearing: ' + JSON.stringify(after));
 });
 
 test('search by code narrows the list; duplicate codes stay distinguishable', async () => {
@@ -217,6 +303,36 @@ test('course page: Resources is the first chip, crimson, and opens Resources (10
   await shot('resources-360.png');
 });
 
+test('theme from the app: course titles and the Resources chip use the green, chip text white', async () => {
+  await freshState();
+  await ev("localStorage.setItem('aums-shim-theme', '#1a7f37'); true");
+  await openTop(360, 780);
+  await waitFor('green course title', () => inSakai(`var t=d.querySelector('#aamx-courses .aamx-tile-title');
+    return !!t && getComputedStyle(t).color === 'rgb(26, 127, 55)';`), 10000);
+  await shot('courses-green-360.png');
+  await clickTile('1001');
+  await waitFor('course page', () => inSakai(`return !!d.getElementById('aamx-course')`), 20000);
+  const chip = await inSakai(`var c=[...d.querySelectorAll('#aamx-chips .aamx-chip')][0];
+    var cs=getComputedStyle(c); return {text:c.textContent, bg:cs.backgroundColor, fg:cs.color};`);
+  assert(chip.text === 'Resources', 'first chip: ' + JSON.stringify(chip));
+  assert(chip.bg === 'rgb(26, 127, 55)', 'Resources chip background: ' + chip.bg);
+  assert(chip.fg === 'rgb(255, 255, 255)', 'Resources chip text: ' + chip.fg);
+  const tiles = await inSakai(`var c=[...d.querySelectorAll('#aamx-chips .aamx-chip')]; return getComputedStyle(c[1]).color;`);
+  assert(tiles === 'rgb(26, 127, 55)', 'other chip text: ' + tiles);
+  await ev("localStorage.removeItem('aums-shim-theme'); true");
+});
+
+test('no answer from the app: course titles and the Resources chip keep the default crimson', async () => {
+  await freshState();
+  await openTop(360, 780);
+  await waitFor('crimson course title', () => inSakai(`var t=d.querySelector('#aamx-courses .aamx-tile-title');
+    return !!t && getComputedStyle(t).color === 'rgb(176, 16, 63)';`), 10000);
+  await clickTile('1001');
+  await waitFor('course page', () => inSakai(`return !!d.getElementById('aamx-course')`), 20000);
+  const bg = await inSakai(`return getComputedStyle([...d.querySelectorAll('#aamx-chips .aamx-chip')][0]).backgroundColor`);
+  assert(bg === 'rgb(176, 16, 63)', 'default Resources chip background: ' + bg);
+});
+
 test('course without a Resources tool shows no Resources chip (1004)', async () => {
   await freshState(); await openTop(360, 780);
   await clickTile('1004');
@@ -229,7 +345,9 @@ test('course without a Resources tool shows no Resources chip (1004)', async () 
 test('course tiles are a grid: at least 3 columns at 360px and 2 at 320px', async () => {
   for (const [w, min] of [[360, 3], [320, 2]]) {
     await freshState(); await openTop(w, 780);
-    const cols = await inSakai(`var t=[...d.querySelector('#aamx-courses .aamx-grid').querySelectorAll('.aamx-tile')];
+    // The Odd semester has four tiles, enough to fill three columns at 360px (the default Even semester has two).
+    await pickChip('2026-27 Odd');
+    const cols = await inSakai(`var t=[...d.querySelector('#aamx-courses .aamx-term:not([hidden]) .aamx-grid').querySelectorAll('.aamx-tile')];
       var top=t[0].offsetTop; return new Set(t.filter(function(x){return x.offsetTop===top}).map(function(x){return x.offsetLeft})).size;`);
     assert(cols >= min, `${w}px: ${cols} tile columns, want >= ${min}`);
   }

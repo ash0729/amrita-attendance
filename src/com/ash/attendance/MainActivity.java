@@ -1,6 +1,7 @@
 package com.ash.attendance;
 
 import android.app.Activity;
+import android.content.Context;
 import android.content.Intent;
 import android.content.SharedPreferences;
 import android.graphics.Color;
@@ -18,6 +19,7 @@ import org.json.JSONObject;
 
 import java.text.DateFormat;
 import java.util.Date;
+import java.util.List;
 
 /**
  * Shows attendance from https://students.amrita.edu/client/class-attendance.
@@ -32,6 +34,7 @@ public class MainActivity extends Activity {
             "https://students.amrita.edu/client/class-feedback"
     };
     static final int TARGET = 75; // minimum attendance percentage
+    static final String THEME_PREFS = "theme"; // key "accent" holds a ThemeColors preset id
     static final int WHATS_NEW_ID = 1; // bump to show the "What's new" popup again for everyone
     static final int PICK_ATTENDANCE = 41;
     static final int PICK_CAMPUS = 42;
@@ -63,7 +66,7 @@ public class MainActivity extends Activity {
         super.onCreate(b);
         prefs = getSharedPreferences("att", MODE_PRIVATE);
         updater = new AppUpdater(this);
-        applyTheme();
+        applyTheme(this);
         getWindow().setStatusBarColor(BG);
         getWindow().setNavigationBarColor(BG);
         if (!dark) { // dark icons on the light bars
@@ -118,8 +121,9 @@ public class MainActivity extends Activity {
         menu.setContentDescription(getString(R.string.app_menu));
         menu.setBackground(Glass.surface(this, 99));
         Glass.pressable(menu);
-        menu.setOnClickListener(anchor -> GlassDialog.menu(this, new String[]{getString(R.string.update_check)},
-                (d, i) -> updater.check()));
+        menu.setOnClickListener(anchor -> GlassDialog.menu(this,
+                new String[]{"Theme colour", getString(R.string.update_check)},
+                (d, i) -> { if (i == 0) pickThemeColour(); else updater.check(); }));
         LinearLayout.LayoutParams menuParams = new LinearLayout.LayoutParams(dp(48), dp(48));
         menuParams.setMarginStart(dp(6));
         bar.addView(menu, menuParams);
@@ -168,23 +172,61 @@ public class MainActivity extends Activity {
         updateNav();
         setContentView(root);
 
-        if (!showSaved()) showAttendanceHome();
+        if (b != null && b.getBoolean("campusMode")) enterCampus();
+        else if (b != null && b.getBoolean("feedbackMode")) { kind = b.getInt("kind"); setTab(POS_FEEDBACK); }
+        else if (!showSaved()) showAttendanceHome();
     }
 
-    /** Black glass on a dark phone, white glass on a light one. */
-    void applyTheme() {
-        dark = (getResources().getConfiguration().uiMode & android.content.res.Configuration.UI_MODE_NIGHT_MASK)
+    @Override
+    protected void onSaveInstanceState(Bundle out) {
+        super.onSaveInstanceState(out);
+        out.putBoolean("campusMode", campusMode);
+        out.putBoolean("feedbackMode", feedbackMode);
+        out.putInt("kind", kind);
+    }
+
+    /** The accent the user chose in Theme colour; Classic when none is saved. */
+    static ThemeColors.Preset currentPreset(Context c) {
+        return ThemeColors.byId(c.getSharedPreferences(THEME_PREFS, MODE_PRIVATE).getString("accent", null));
+    }
+
+    /** Black glass on a dark phone, white glass on a light one, with the chosen accent. Used by every activity. */
+    static void applyTheme(Context c) {
+        dark = (c.getResources().getConfiguration().uiMode & android.content.res.Configuration.UI_MODE_NIGHT_MASK)
                 == android.content.res.Configuration.UI_MODE_NIGHT_YES;
         Glass.dark = dark;
+        ThemeColors.Preset accent = currentPreset(c);
         if (dark) {
-            BG = 0xFF000000; TXT = 0xFFF5F5F7; DIM = 0x99F5F5F7; TER = 0x61F5F5F7; ACCENT = 0xFFFFA048;
+            BG = 0xFF000000; TXT = 0xFFF5F5F7; DIM = 0x99F5F5F7; TER = 0x61F5F5F7; ACCENT = accent.darkAccent;
             GOOD = 0xFF30D158; WARN = 0xFFFFD60A; BAD = 0xFFFF453A; ON_GOOD = Color.WHITE;
         } else {
-            BG = 0xFFF5F6F8; TXT = 0xFF0B0B0F; DIM = 0x990B0B0F; TER = 0x610B0B0F; ACCENT = 0xFF0A6CFF;
+            BG = 0xFFF5F6F8; TXT = 0xFF0B0B0F; DIM = 0x990B0B0F; TER = 0x610B0B0F; ACCENT = accent.lightAccent;
             GOOD = 0xFF1A9D4A; WARN = 0xFFC77700; BAD = 0xFFD92D20; ON_GOOD = Color.WHITE;
         }
         ON_SEL = dark ? ACCENT : Color.WHITE; // dark: orange label on grey glass
         Glass.BASE = BG;
+    }
+
+    /** Theme colour list in the ⋮ menu. Saves the choice and rebuilds this screen with it. */
+    void pickThemeColour() {
+        final List<ThemeColors.Preset> presets = ThemeColors.all();
+        String[] names = new String[presets.size()];
+        int[] dots = new int[presets.size()];
+        String current = currentPreset(this).id;
+        int selected = -1;
+        for (int i = 0; i < names.length; i++) {
+            ThemeColors.Preset p = presets.get(i);
+            names[i] = p.name;
+            dots[i] = dark ? p.darkAccent : p.lightAccent;
+            if (p.id.equals(current)) selected = i;
+        }
+        GlassDialog.show(this, new android.app.AlertDialog.Builder(this).setTitle("Theme colour")
+                .setAdapter(GlassDialog.choices(this, names, selected, dots), (d, i) -> {
+                    getSharedPreferences(THEME_PREFS, MODE_PRIVATE).edit().putString("accent", presets.get(i).id).apply();
+                    applyTheme(this);
+                    recreate(); // keeps the current tab via onSaveInstanceState
+                })
+                .setNegativeButton("Cancel", null));
     }
 
     void updateNav() {
@@ -623,7 +665,8 @@ public class MainActivity extends Activity {
                 "\u2022 Coimbatore courses with full titles, search, and quick Resources.",
                 "\u2022 Grades, SGPA, CGPA, marks and registered courses saved on your phone.",
                 "\u2022 Save your AUMS sign-in once and it\u2019s filled in next time.",
-                "\u2022 Tabs are now Attendance, Campus, Feedback."
+                "\u2022 Tabs are now Attendance, Campus, Feedback.",
+                "\u2022 Pick a theme colour in \u22EE \u2192 Theme colour."
         };
         LinearLayout body = new LinearLayout(this);
         body.setOrientation(LinearLayout.VERTICAL);

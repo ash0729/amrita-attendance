@@ -239,5 +239,129 @@ test('shouldReloadFrame respects the 15 s gap and the 3 reloads per page', () =>
   assert.equal(Core.shouldReloadFrame({ ...broken, lastReloadAt: null, reloadCount: 2, now: 1 }), true);
 });
 
+test('accentPress mixes the accent about 6% into white; anything that is not #rrggbb gives null', () => {
+  assert.equal(Core.accentPress('#b0103f'), '#faf1f3');
+  assert.equal(Core.accentPress('#1a7f37'), '#f1f7f3');
+  assert.equal(Core.accentPress('#B0103F'), '#faf1f3');
+  for (const bad of ['b0103f', '#b0103', '#b0103fa', '#zz0000', 'crimson', '', null, undefined, 42]) {
+    assert.equal(Core.accentPress(bad), null, String(bad));
+  }
+});
+
+test('applyAccent sets the accent, press tint and on-accent properties; an invalid colour gives the default', () => {
+  const props = new Map();
+  const root = { style: { setProperty: (k, v) => props.set(k, v) } };
+  Core.applyAccent(root, '#1A7F37');
+  assert.equal(props.get('--aamx-accent'), '#1a7f37');
+  assert.equal(props.get('--aamx-accent-press'), '#f1f7f3');
+  assert.equal(props.get('--aamx-on-accent'), '#ffffff');
+  Core.applyAccent(root, 'green');
+  assert.equal(props.get('--aamx-accent'), '#b0103f');
+  assert.equal(props.get('--aamx-accent-press'), '#faf1f3');
+});
+
+function fakeScope(reply, stored = new Map()) {
+  const sessionStorage = { getItem: (k) => (stored.has(k) ? stored.get(k) : null), setItem: (k, v) => stored.set(k, String(v)) };
+  const scope = { sessionStorage, browser: { runtime: { sendNativeMessage: (app, msg) => { scope.asked.push([app, msg]); return reply(); } } }, asked: [] };
+  return scope;
+}
+
+await testAsync('startAccent applies the default at once, then the app colour, and caches it for the session', async () => {
+  const stored = new Map();
+  const scope = fakeScope(() => Promise.resolve('#1a7f37'), stored);
+  const seen = [];
+  const done = Core.startAccent(scope, (hex) => seen.push(hex));
+  assert.deepEqual(seen, ['#b0103f']);
+  assert.equal(await done, '#1a7f37');
+  assert.deepEqual(seen, ['#b0103f', '#1a7f37']);
+  assert.equal(stored.get('aamx-accent'), '#1a7f37');
+  assert.deepEqual(scope.asked, [['browser', { type: 'aumsTheme' }]]);
+  // Another frame in the same session takes the cached colour and does not ask again.
+  const other = fakeScope(() => Promise.resolve('#000000'), stored);
+  const seen2 = [];
+  await Core.startAccent(other, (hex) => seen2.push(hex));
+  assert.deepEqual(seen2, ['#1a7f37']);
+  assert.deepEqual(other.asked, []);
+});
+
+await testAsync('startAccent keeps the default for no answer, a rejection, an invalid colour or no browser API', async () => {
+  const cases = [
+    fakeScope(() => Promise.resolve(undefined)),
+    fakeScope(() => Promise.reject(new Error('app offline'))),
+    fakeScope(() => Promise.resolve('#zzz')),
+    { sessionStorage: { getItem: () => null, setItem: () => {} } }
+  ];
+  for (const scope of cases) {
+    const seen = [];
+    const result = await Core.startAccent(scope, (hex) => seen.push(hex));
+    assert.equal(result, null);
+    assert.deepEqual(seen, ['#b0103f']);
+    assert.equal(scope.sessionStorage.getItem('aamx-accent'), null);
+  }
+});
+
+test('pickDefaultTerm: a saved term that is still present wins, even over a newer one', () => {
+  const list = Core.buildCourses([
+    site('1005', 'B.Tech..2024.R.FAK.1.21FAK102', '2025-2026 Even Semester'),
+    site('1001', 'B.Tech..2025.R.FAK.1.21FAK101', '2026-2027 Odd Semester')
+  ]);
+  assert.equal(Core.pickDefaultTerm(list, '2026-2027 Odd Semester'), '2026-2027 Odd Semester');
+  assert.equal(Core.pickDefaultTerm(list, '2025-2026 Even Semester'), '2025-2026 Even Semester');
+});
+
+test('pickDefaultTerm: a saved term that is gone picks the term with the largest numeric site id', () => {
+  const list = [
+    { siteId: '1001', term: 'Odd' },
+    { siteId: '1002', term: 'Odd' },
+    { siteId: '1005', term: 'Even' },
+    { siteId: '1006', term: 'Even' }
+  ];
+  assert.equal(Core.pickDefaultTerm(list, 'Gone Semester'), 'Even');
+  assert.equal(Core.pickDefaultTerm(list, undefined), 'Even');
+  assert.equal(Core.pickDefaultTerm(list, null), 'Even');
+  // The largest id can be in a term that is not first in display order.
+  assert.equal(Core.pickDefaultTerm([{ siteId: '2001', term: 'A' }, { siteId: '3000', term: 'B' }], null), 'B');
+});
+
+test('pickDefaultTerm: site ids compare as numbers, not text', () => {
+  assert.equal(Core.pickDefaultTerm([{ siteId: '999', term: 'Old' }, { siteId: '1000', term: 'New' }], null), 'New');
+});
+
+test('pickDefaultTerm: non-numeric site ids are ignored for the largest rule', () => {
+  assert.equal(Core.pickDefaultTerm([{ siteId: 'abc', term: 'X' }, { siteId: '5', term: 'Y' }], null), 'Y');
+  assert.equal(Core.pickDefaultTerm([{ siteId: 'zzz', term: 'X' }, { siteId: '', term: 'Y' }, { siteId: '9', term: 'Z' }], null), 'Z');
+});
+
+test('pickDefaultTerm: ties and no numeric ids give the first term in display order', () => {
+  assert.equal(Core.pickDefaultTerm([{ siteId: 'abc', term: 'X' }, { siteId: 'def', term: 'Y' }], null), 'X');
+  assert.equal(Core.pickDefaultTerm([{ siteId: '07', term: 'P' }, { siteId: '7', term: 'Q' }], null), 'P');
+  assert.equal(Core.pickDefaultTerm([{ siteId: 'x', term: '' }, { siteId: 'y', term: 'Late' }], null), '');
+});
+
+test('pickDefaultTerm: no courses gives null', () => {
+  assert.equal(Core.pickDefaultTerm([], 'Anything'), null);
+  assert.equal(Core.pickDefaultTerm(undefined, null), null);
+});
+
+test('termChipLabel shortens "YYYY-YYYY Word Semester" and leaves other names alone', () => {
+  assert.equal(Core.termChipLabel('2026-2027 Even Semester'), '2026-27 Even');
+  assert.equal(Core.termChipLabel('2025-2026 Odd Semester'), '2025-26 Odd');
+  assert.equal(Core.termChipLabel('2025-2026 odd semester'), '2025-26 odd');
+  assert.equal(Core.termChipLabel('OTHER'), 'OTHER');
+  assert.equal(Core.termChipLabel('2025-2026 Odd'), '2025-2026 Odd');
+  assert.equal(Core.termChipLabel(''), '');
+});
+
+async function testAsync(name, fn) {
+  count += 1;
+  try {
+    await fn();
+    console.log(`PASS ${count} ${name}`);
+  } catch (e) {
+    failures += 1;
+    console.log(`FAIL ${count} ${name}\n    ${e.message.split('\n').join('\n    ')}`);
+  }
+}
+
 console.log(failures === 0 ? `PASS ${count - failures}/${count} aums-core unit tests` : `FAIL ${failures}/${count} aums-core unit tests`);
 if (failures) process.exit(1);

@@ -245,12 +245,17 @@
   const CSS = `
 html.aamr-phone body { background: #eef0f7 !important; }
 html.aamr-phone .aamr-hide { display: none !important; }
+/* No empty bands above the semester box: AUMS wraps the form in .row > .col-md-12 > .reg > .portlet (padding, margins,
+   a white bordered box). In the phone view those wrappers are flat; the cards below are the boxes. */
+html.aamr-phone .row.aamr-chain, html.aamr-phone .col-md-12.aamr-chain, html.aamr-phone .reg.aamr-chain { padding: 0 !important; margin: 0 !important; }
+html.aamr-phone .portlet { padding: 4px 12px 8px !important; margin: 0 !important; border: 0 !important; background: transparent !important; box-shadow: none !important; }
+html.aamr-phone .portlet-body { margin: 0 !important; }
 html.aamr-phone .aamr-chain { position: static !important; left: auto !important; top: auto !important; right: auto !important;
   bottom: auto !important; width: 100% !important; max-width: 100% !important; height: auto !important; min-height: 0 !important;
   float: none !important; margin-left: 0 !important; }
 html.aamr-phone fieldset.aamr-chain { margin: 0 !important; padding: 0 !important; border: 0 !important; min-width: 0 !important; }
 html.aamr-phone .aamr-field { display: block !important; position: static !important; top: auto !important; left: auto !important;
-  margin: 12px 0 6px !important; padding: 0 !important; background: transparent !important; color: #6b6f80 !important; font-size: 14px !important; }
+  margin: 4px 0 6px !important; padding: 0 !important; background: transparent !important; color: #6b6f80 !important; font-size: 14px !important; }
 /* AUMS draws this select with Select2: the real <select> is shrunk to ~1px (select2-hidden-accessible) and a span.select2-container
    sits next to it. In the phone view the real select is shown as a full-width box (Android's own picker, and the page's
    onchange="formSubmit(...)" still runs) and the Select2 box is hidden. The doubled id outranks Select2's !important rules. */
@@ -265,11 +270,11 @@ html.aamr-phone #htmlPageTopContainer_selectStep + .select2-container { display:
   color: #1d1f2b; color-scheme: light; overflow-wrap: break-word; }
 #aamr-view * { box-sizing: border-box; max-width: 100%; overflow-wrap: break-word; hyphens: auto; }
 #aamr-view p { margin: 0; }
-#aamr-view .aamr-h { margin: 16px 0 10px; font-size: 20px; font-weight: 600; color: #b0103f; }
+#aamr-view .aamr-h { margin: 16px 0 10px; font-size: 20px; font-weight: 600; color: var(--aamx-accent); }
 #aamr-view .aamr-box { margin: 0 0 10px; padding: 14px 16px; border-radius: 16px; background: #ffffff; color: #1d1f2b;
   box-shadow: 0 1px 4px rgba(30,40,90,.07); }
 #aamr-view .aamr-note { color: #6b6f80; }
-#aamr-view .aamr-name { font-size: 16px; font-weight: 600; color: #b0103f; }
+#aamr-view .aamr-name { font-size: 16px; font-weight: 600; color: var(--aamx-accent); }
 #aamr-view .aamr-meta { margin-top: 4px; font-size: 14px; color: #6b6f80; }
 #aamr-view .aamr-row { display: flex; align-items: center; justify-content: space-between; gap: 12px; }
 #aamr-view .aamr-main { min-width: 0; flex: 1 1 auto; }
@@ -379,6 +384,35 @@ html.aamr-phone #htmlPageTopContainer_selectStep + .select2-container { display:
     ['aamr-view', 'aamr-status'].forEach(id => { const n = document.getElementById(id); if (n) n.remove(); });
   }
 
+  // The phone view repeats what the page shows, so the page's own banner, the student details (grid items holding
+  // Roll No, Name, Program and Current CGPA), the CGPA note and Print Report are hidden. Only the class is added:
+  // nothing is removed, clicked or re-parsed, and clearPhone() restores them. The semester picker and the view stay.
+  const DETAIL_LABELS = ['Roll No', 'Name', 'Academic Program & Branch', 'Current CGPA'];
+  const NOTE_START = 'NOTE: CGPA value';
+
+  function hidePageDetails(sel, view) {
+    const own = sel.closest('.grid-stack-item');
+    const keep = (item) => !!item && (item === own || (!!view && item.contains(view)));
+    const portlet = sel.closest('.portlet');
+    const banner = portlet && portlet.querySelector(':scope > .portlet-title');
+    if (banner) banner.classList.add('aamr-hide');
+    const grid = document.getElementById('generated-grid');
+    if (grid) {
+      grid.querySelectorAll('.grid-stack-item').forEach(item => { if (!keep(item)) item.classList.add('aamr-hide'); });
+    } else {
+      // No grid on this page: hide each detail label, the value item after it, and the note (labels only, by exact text).
+      document.querySelectorAll('label, span, div').forEach(e => {
+        if (e.closest('table') || e.contains(sel) || !DETAIL_LABELS.includes(clean(e.textContent))) return;
+        const target = e.closest('label') || e;
+        target.classList.add('aamr-hide');
+        if (target.nextElementSibling && !target.nextElementSibling.contains(sel)) target.nextElementSibling.classList.add('aamr-hide');
+      });
+      document.querySelectorAll('p').forEach(p => { if (clean(p.textContent).startsWith(NOTE_START)) p.classList.add('aamr-hide'); });
+    }
+    const print = document.getElementById('htmlPageTopContainer_submitSave');
+    if (print && !keep(print.closest('.grid-stack-item'))) print.classList.add('aamr-hide');
+  }
+
   function enterPhone() {
     const sel = selectEl();
     if (!sel) return;
@@ -403,6 +437,7 @@ html.aamr-phone #htmlPageTopContainer_selectStep + .select2-container { display:
     const s2 = sel.nextElementSibling && sel.nextElementSibling.classList.contains('select2-container') ? sel.nextElementSibling : null;
     const anchor = field && field.contains(sel) ? field : (s2 || sel);
     anchor.insertAdjacentElement('afterend', view);
+    hidePageDetails(sel, view);
     renderView(view).catch(() => { view.textContent = ''; view.appendChild(note('Could not show this page.')[0]); });
   }
 
@@ -454,6 +489,7 @@ html.aamr-phone #htmlPageTopContainer_selectStep + .select2-container { display:
   }
 
   function start() {
+    if (globalThis.AumsCore) globalThis.AumsCore.startAccent(globalThis, (hex) => globalThis.AumsCore.applyAccent(document.documentElement, hex));
     if (!selectEl()) return;
     watchLayout();
     storeGet(LAYOUT_KEY)

@@ -4,6 +4,9 @@ import android.app.AlertDialog;
 import android.content.Context;
 import android.content.DialogInterface;
 import android.graphics.Typeface;
+import android.text.SpannableStringBuilder;
+import android.text.Spanned;
+import android.text.style.ForegroundColorSpan;
 import android.graphics.drawable.InsetDrawable;
 import android.view.Gravity;
 import android.view.ViewGroup;
@@ -47,6 +50,11 @@ final class GlassDialog {
 
     /** Single-choice rows; the selected row (index, or -1 for none) gets the accent glass and a tick. */
     static ListAdapter choices(Context c, String[] items, int selected) {
+        return choices(c, items, selected, null);
+    }
+
+    /** As choices(), with a coloured dot before each name when dots (one ARGB colour per row) is given. */
+    static ListAdapter choices(Context c, String[] items, int selected, int[] dots) {
         return new ArrayAdapter<String>(c, 0, items) {
             @Override
             public View getView(int position, View convertView, ViewGroup parent) {
@@ -56,7 +64,15 @@ final class GlassDialog {
                 t.setTextSize(16);
                 t.setTextColor(on ? MainActivity.ON_SEL : MainActivity.TXT);
                 t.setTypeface(on ? Glass.medium() : Typeface.DEFAULT);
-                t.setText(on ? item + "  ✓" : item);
+                String label = on ? item + "  ✓" : item;
+                if (dots != null) {
+                    SpannableStringBuilder sb = new SpannableStringBuilder("\u25CF  ").append(label);
+                    sb.setSpan(new ForegroundColorSpan(dots[position]), 0, 1, Spanned.SPAN_EXCLUSIVE_EXCLUSIVE);
+                    t.setText(sb);
+                    t.setContentDescription(on ? item + ", current" : item);
+                } else {
+                    t.setText(label);
+                }
                 t.setMinHeight(Glass.dp(c, 48));
                 t.setGravity(Gravity.CENTER_VERTICAL);
                 if (on) {

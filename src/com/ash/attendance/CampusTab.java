@@ -172,6 +172,8 @@ final class CampusTab {
         LinearLayout c = a.card();
         c.addView(a.text("Current CGPA", 16, MainActivity.TXT, true));
         String cgpa = root.isNull("cgpa") ? "" : root.optString("cgpa");
+        // AUMS shows 0.0 until the Registrar publishes; records saved by 2.1 test builds may still hold it.
+        try { if (Double.parseDouble(cgpa) <= 0) cgpa = ""; } catch (NumberFormatException e) { cgpa = ""; }
         if (cgpa.isEmpty()) {
             TextView t = a.text("CGPA not published yet", 14, MainActivity.DIM, false);
             t.setPadding(0, a.dp(5), 0, 0);

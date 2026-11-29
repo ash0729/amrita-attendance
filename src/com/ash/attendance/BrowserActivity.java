@@ -104,6 +104,7 @@ public final class BrowserActivity extends Activity {
     @Override public void onCreate(Bundle state) {
         super.onCreate(state);
         getWindow().setSoftInputMode(WindowManager.LayoutParams.SOFT_INPUT_ADJUST_RESIZE);
+        MainActivity.applyTheme(this); // the process may start here, so the palette may not be set yet
         buildUi();
         String initialUrl = getIntent().getStringExtra(EXTRA_URL);
         if (initialUrl == null) initialUrl = MainActivity.URL;
@@ -370,6 +371,11 @@ public final class BrowserActivity extends Activity {
                     if ("browser".equals(nativeApp) && sender.session == session && message instanceof JSONObject
                             && "aumsRecord".equals(((JSONObject) message).optString("type"))) {
                         return GeckoResult.fromValue(saveAumsRecord((JSONObject) message, sender.url));
+                    }
+                    // AUMS pages ask for the chosen accent colour. Only the colour string is returned.
+                    if ("browser".equals(nativeApp) && sender.session == session && message instanceof JSONObject
+                            && "aumsTheme".equals(((JSONObject) message).optString("type")) && isAumsPage(sender.url)) {
+                        return GeckoResult.fromValue(ThemeColors.webHex(MainActivity.currentPreset(BrowserActivity.this)));
                     }
                     if (!"browser".equals(nativeApp) || sender.session != session || !sender.isTopLevel()
                             || !(message instanceof JSONObject)) return null;

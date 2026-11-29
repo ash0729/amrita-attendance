@@ -140,6 +140,32 @@
     };
   }
 
+  // courses: buildCourses() items in display order. The saved term wins when it is still present. Otherwise the term
+  // holding the largest numeric siteId (AUMS gives newer semesters' sites higher ids), otherwise the first course's
+  // term. Null when there are no courses.
+  function pickDefaultTerm(courses, savedTerm) {
+    const list = Array.isArray(courses) ? courses : [];
+    if (!list.length) return null;
+    if (typeof savedTerm === 'string' && list.some((c) => c.term === savedTerm)) return savedTerm;
+    let best = null;
+    let bestId = -1;
+    for (const c of list) {
+      const id = String(c.siteId == null ? '' : c.siteId);
+      if (!/^\d+$/.test(id)) continue;
+      const n = Number(id);
+      if (best === null || n > bestId) { best = c; bestId = n; }
+    }
+    return (best || list[0]).term;
+  }
+
+  // "2026-2027 Even Semester" -> "2026-27 Even". Anything else is returned unchanged.
+  const TERM_RE = /^(\d{4})-(\d{4})\s+(\w+)\s+Semester$/i;
+  function termChipLabel(term) {
+    const t = String(term || '');
+    const m = TERM_RE.exec(t.trim());
+    return m ? m[1] + '-' + m[2].slice(2) + ' ' + m[3] : t;
+  }
+
   // location may be a Location, a URL or a string. Test hosts (127.0.0.1:port) are allowed only through
   // the globalThis.__AUMS_TEST_HOSTS hook or the testHosts argument.
   function isAumsHost(loc, testHosts) {
@@ -185,6 +211,61 @@
     return true;
   }
 
+  // Theme colour. The app answers {type: 'aumsTheme'} with a hex colour; anything else means the default.
+  const DEFAULT_ACCENT = '#b0103f';
+  const ACCENT_KEY = 'aamx-accent';
+  const HEX_RE = /^#[0-9a-f]{6}$/i;
+  function isAccent(v) { return typeof v === 'string' && HEX_RE.test(v); }
+
+  // Pressed-tile tint: the accent mixed about 6% into white. Not a colour: null for anything but #rrggbb.
+  function accentPress(hex) {
+    if (!isAccent(hex)) return null;
+    const channels = [1, 3, 5].map((i) => parseInt(hex.slice(i, i + 2), 16));
+    return '#' + channels.map((c) => Math.round(c * 0.06 + 255 * 0.94).toString(16).padStart(2, '0')).join('');
+  }
+
+  // Sets the accent custom properties on a root element. An invalid colour sets the default.
+  function applyAccent(root, hex) {
+    const accent = isAccent(hex) ? hex.toLowerCase() : DEFAULT_ACCENT;
+    root.style.setProperty('--aamx-accent', accent);
+    root.style.setProperty('--aamx-accent-press', accentPress(accent));
+    root.style.setProperty('--aamx-on-accent', '#ffffff');
+  }
+
+  // Asks the app once. Resolves to a valid lower-case hex colour, or null (no answer, rejection, no browser API).
+  function requestAccent(scope) {
+    let call;
+    try {
+      const rt = scope.browser && scope.browser.runtime;
+      if (!rt || typeof rt.sendNativeMessage !== 'function') return Promise.resolve(null);
+      call = Promise.resolve(rt.sendNativeMessage('browser', { type: 'aumsTheme' }));
+    } catch (e) { return Promise.resolve(null); }
+    return call.then((v) => (isAccent(v) ? v.toLowerCase() : null), () => null);
+  }
+
+  function cachedAccent(scope) {
+    try {
+      const v = scope.sessionStorage.getItem(ACCENT_KEY);
+      return isAccent(v) ? v.toLowerCase() : null;
+    } catch (e) { return null; }
+  }
+
+  // apply(hex) runs at once with the cached or default colour, and again when the app answers with a valid colour.
+  // A valid answer is cached in sessionStorage, so later frames and reloads of the page session do not wait for it.
+  // Only one question is in flight per frame, however many scripts ask.
+  function startAccent(scope, apply) {
+    const cached = cachedAccent(scope);
+    apply(cached || DEFAULT_ACCENT);
+    if (cached) return Promise.resolve(cached);
+    if (!scope.__aamxAccentAsk) {
+      scope.__aamxAccentAsk = requestAccent(scope).then((hex) => {
+        if (hex) { try { scope.sessionStorage.setItem(ACCENT_KEY, hex); } catch (e) { /* storage blocked */ } }
+        return hex;
+      });
+    }
+    return scope.__aamxAccentAsk.then((hex) => { if (hex) apply(hex); return hex; });
+  }
+
   const AumsCore = {
     VERIFIED_TITLES,
     parseClassId,
@@ -192,10 +273,18 @@
     courseTitle,
     buildCourses,
     filterCourses,
+    pickDefaultTerm,
+    termChipLabel,
     classifyResourceRow,
     isAumsHost,
     pageKind,
-    shouldReloadFrame
+    shouldReloadFrame,
+    DEFAULT_ACCENT,
+    isAccent,
+    accentPress,
+    applyAccent,
+    requestAccent,
+    startAccent
   };
   globalThis.AumsCore = AumsCore;
   if (typeof module !== 'undefined') module.exports = AumsCore;

@@ -31,6 +31,8 @@ globalThis.__AUMS_TEST_HOSTS = ${JSON.stringify([HOST])};
   window.browser = {
     runtime: {
       sendNativeMessage(app, msg) {
+        // The app's theme colour: '__e2e_theme' in sessionStorage is the answer; absent means no answer (undefined).
+        if (msg && msg.type === 'aumsTheme') return Promise.resolve(sessionStorage.getItem('__e2e_theme') || undefined);
         if (sessionStorage.getItem('__e2e_fail')) return Promise.reject(new Error('app offline'));
         const sent = list('__e2e_sent');
         sent.push(JSON.parse(JSON.stringify({ app, msg })));
@@ -148,6 +150,11 @@ const shot = async (name) => {
   fs.writeFileSync(path.join(SHOTS, name), Buffer.from(data, 'base64'));
 };
 const noSideScroll = () => ev(`document.documentElement.scrollWidth <= innerWidth`);
+// Visible text on the page: a text node or an input's value that is rendered (no display:none ancestor).
+const shownText = (needle) => ev(`(function (n) { return [...document.querySelectorAll('body *')].some(function (e) {
+  if (!e.getClientRects().length) return false;
+  const own = [...e.childNodes].filter(function (c) { return c.nodeType === 3; }).map(function (c) { return c.textContent; }).join(' ');
+  return own.includes(n) || (e.tagName === 'INPUT' && String(e.value).includes(n)); }); })(${JSON.stringify(needle)})`);
 
 // ---------------- tests ----------------
 const tests = [];
@@ -304,7 +311,50 @@ test('phone layout: semester select is at least 48px tall and is not overlapped 
   assert(!s2.boxShown, 'Select2 box still shown');
   assert(s2.labelPos === 'static' && s2.labelBottom <= s2.selectTop + 0.5, 'label over select: ' + JSON.stringify(s2));
   assert(await noSideScroll(), 'horizontal scroll on grades page');
-  await shot('grades-360.png');
+  await shot('grades-360-clean.png');
+});
+
+test('phone layout hides the banner, student details, CGPA note and Print Report; picker, view and CGPA stay', async () => {
+  for (const [page, caption, n] of [[GRADES, 'Students Performance Reports', 4], [MARKS, 'Student Mark Report', 2], [REG, 'Registered Subjects Report', 3]]) {
+    await resetSession();
+    await setLayout('mobile');
+    await nav(`${BASE}${page}`);
+    await choose('7');
+    await waitFor('view ' + page, async () => (await viewBoxes()).length === n);
+    for (const needle of [caption, 'FAKE.00000', 'Test Student', 'B.Tech2099', 'Current CGPA', 'NOTE: CGPA', 'Print Report']) {
+      assert(!(await shownText(needle)), `${needle} visible in phone layout on ${page}`);
+    }
+    assert(await ev(`(function () {
+      const s = document.getElementById('htmlPageTopContainer_selectStep');
+      const v = document.getElementById('aamr-view');
+      return s.getClientRects().length > 0 && v.getClientRects().length > 0;
+    })()`), 'picker or view hidden on ' + page);
+    if (page === GRADES) {
+      assert((await viewBoxes()).includes('CGPA 8.9'), 'CGPA card lost: ' + JSON.stringify(await viewBoxes()));
+    }
+  }
+  // Original layout: everything the phone layout hid is back on the page.
+  await resetSession();
+  await setLayout('original');
+  await nav(`${BASE}${REG}`);
+  await choose('7');
+  await waitFor('original table', async () => (await tableDisplay()) !== null && (await ev(`!document.getElementById('aamr-view')`)));
+  for (const needle of ['Registered Subjects Report', 'FAKE.00000', 'Test Student', 'B.Tech2099', 'Current CGPA', 'Print Report']) {
+    assert(await shownText(needle), `${needle} not visible in original layout`);
+  }
+  await setLayout('mobile');
+});
+
+test('the app theme colour reaches the phone view headings and course names', async () => {
+  await resetSession();
+  await ev(`sessionStorage.setItem('__e2e_theme', '#1a7f37'); true`);
+  await nav(`${BASE}${GRADES}`);
+  await choose('7');
+  await waitFor('grades view', async () => (await viewBoxes()).length === 4);
+  await waitFor('green heading', async () => (await ev(`getComputedStyle(document.querySelector('#aamr-view .aamr-h')).color`)) === 'rgb(26, 127, 55)', 5000);
+  const name = await ev(`getComputedStyle(document.querySelector('#aamr-view .aamr-name')).color`);
+  assert(name === 'rgb(26, 127, 55)', 'course name colour: ' + name);
+  await ev(`sessionStorage.removeItem('__e2e_theme'); true`);
 });
 
 test('no horizontal scroll at 360px on any record page; view boxes are white', async () => {
