@@ -156,6 +156,9 @@ final class CampusTab {
             while (it.hasNext()) keys.add(it.next());
         }
         Collections.sort(keys, (x, y) -> Integer.compare(order(y), order(x)));   // newest semester first
+        TextView estimate = a.action("Estimate CGPA through Semester 3", false);
+        estimate.setOnClickListener(v -> CgpaDialog.show(a));
+        list.addView(estimate);
         if (keys.isEmpty()) {
             list.addView(hint("No AUMS records saved yet."));
         } else {

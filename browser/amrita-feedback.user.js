@@ -31,7 +31,7 @@
   function save(store, key, obj) { try { W[store].setItem(key, JSON.stringify(obj)); } catch (e) {} }
   var settings = (function () {
     var s = load('localStorage', KEY_S), r = parseInt(s.rating, 10);
-    return { rating: r >= 1 && r <= 5 ? r : 2, auto: s.auto === true };
+    return { rating: r >= 1 && r <= 5 ? r : 2 };
   })();
   function getRun() { return load('sessionStorage', KEY_R); }
   function setRun(r) { save('sessionStorage', KEY_R, r); }
@@ -112,12 +112,6 @@
     + '.chips{display:flex;gap:6px}.chip{flex:1;min-width:48px;height:48px;border-radius:12px;border:1px solid var(--bd);background:var(--chip);color:var(--fg);font-size:18px;font-weight:600}'
     + '.chip[aria-pressed=true]{background:var(--ac);color:var(--acf);border-color:var(--ac)}'
     + '.hint{min-height:1.5em;padding:6px 2px;font-size:14px;color:var(--mut)}'
-    + '.sw{position:relative;display:flex;align-items:center;gap:12px;min-height:48px;cursor:pointer}'
-    + '.sw input{position:absolute;opacity:0;width:48px;height:48px;left:0;margin:0;cursor:pointer}'
-    + '.track{flex:none;width:44px;height:26px;border-radius:13px;background:var(--off);position:relative;transition:background .15s}'
-    + '.knob{position:absolute;top:3px;left:3px;width:20px;height:20px;border-radius:50%;background:#fff;transition:transform .15s}'
-    + '.sw input:checked+.track{background:var(--ac)}.sw input:checked+.track .knob{transform:translateX(18px)}'
-    + '.sw input:focus-visible+.track{outline:2px solid var(--ac);outline-offset:2px}'
     + '.main{display:block;width:100%;min-height:48px;margin-top:6px;border-radius:12px;border:0;background:var(--ac);color:var(--acf);font-weight:600;font-size:17px}'
     + '.main:disabled{opacity:.5;cursor:default}.main.stop{background:#c62828;color:#fff}'
     + 'button:focus-visible{outline:2px solid var(--ac);outline-offset:2px}';
@@ -126,8 +120,6 @@
     + '<button class="btn close" type="button" hidden>Close</button></div>'
     + '<div class="status" role="status" aria-live="polite"></div>'
     + '<div class="chips" role="group" aria-label="Answer for every question"></div><div class="hint"></div>'
-    + '<label class="sw"><input class="auto" type="checkbox" role="switch"><span class="track"><span class="knob"></span></span>'
-    + '<span>Finish &amp; submit by itself</span></label>'
     + '<button class="main" type="button"></button></div>'
     + '<button class="pill" type="button" hidden>Feedback helper</button>';
 
@@ -136,7 +128,7 @@
   var root = host.attachShadow({ mode: 'open' });
   root.innerHTML = '<style>' + CSS + '</style>' + HTML;
   var $ = function (s) { return root.querySelector(s); };
-  var card = $('.card'), pill = $('.pill'), statusEl = $('.status'), hintEl = $('.hint'), mainEl = $('.main'), autoEl = $('.auto');
+  var card = $('.card'), pill = $('.pill'), statusEl = $('.status'), hintEl = $('.hint'), mainEl = $('.main');
   var chipEls = [];
   for (var ci = 1; ci <= 5; ci++) {
     var cb = document.createElement('button');
@@ -161,7 +153,6 @@
     });
     hintEl.textContent = kind ? 'Choice number ' + settings.rating + ' (1 = first option)'
                               : settings.rating + ' ' + LABELS[settings.rating - 1];
-    autoEl.checked = settings.auto;
     $('.close').hidden = !FRAME;
     var label = '', text = statusMsg, dis = false;
     mainEl.classList.remove('stop');
@@ -176,7 +167,7 @@
       } else if (info.type === 'question') {
         if (run.running) { label = 'Stop'; mainEl.classList.add('stop'); }
         else label = 'Fill every question with ' + settings.rating;
-        if (!text) text = run.running ? 'Working…' : settings.auto ? 'Auto is on: verify the OTP and the rest runs by itself' : 'Pick a number, then fill every question';
+        if (!text) text = run.running ? 'Working…' : 'Pick a number, then fill every question';
       } else {
         label = 'Open course feedback';
         if (!text) text = frameLoaded || !FRAME ? 'Open Course Feedback or Class Feedback in the portal' : 'Loading…';
@@ -218,15 +209,14 @@
     clearTimeout(watchTimer);
     watchTimer = setTimeout(function () { clicked = false; stop(msg || 'No page change within 10 seconds; stopped'); }, WATCHDOG_MS);
   }
-  // soft = nothing was answered yet, so a later page load may still start an auto run
-  function stop(msg, soft) {
+  function stop(msg) {
     clearTimeout(stepTimer); clearTimeout(watchTimer);
     var r = getRun();
-    setRun({ halted: !soft, kind: r.kind || 0, count: r.count || 0, msg: msg });
+    setRun({ kind: r.kind || 0, count: r.count || 0, msg: msg });
     say(msg);
   }
   function startRun(kind) {
-    setRun({ running: true, lastQid: null, finishing: false, halted: false, kind: kind, count: 0, msg: 'Starting…' });
+    setRun({ running: true, lastQid: null, kind: kind, count: 0, msg: 'Starting…' });
     otpTries = 0; clicked = false; statusMsg = 'Starting…';
     render();
     schedule(step, 0);
@@ -243,7 +233,7 @@
     if (!run.running || clicked || gone) return;
     var t = target();
     if (!t) return showBlocked();
-    var d = t.doc, w = t.win, r = settings.rating;
+    var d = t.doc, r = settings.rating;
     var otp = find(d.querySelectorAll('input,textarea'), function (x) {
       return x.type !== 'hidden' && x.type !== 'radio' && x.type !== 'checkbox' && visible(x)
         && /otp/i.test((x.name || '') + ' ' + (x.id || '') + ' ' + (x.placeholder || ''));
@@ -252,15 +242,7 @@
     var f = d.querySelector('button[name=finish_feedback]') || find(d.querySelectorAll('form button,form input[type=submit]'), function (x) {
       return x.type !== 'button' && /^\s*(finish|submit)\s*$/i.test(x.innerText || x.value || '');
     });
-    if (f) {
-      if (!settings.auto) return stop('All answered — press Finish');
-      try { w.confirm = function () { return true; }; } catch (e) {}
-      run.finishing = true; run.msg = 'Submitting…'; setRun(run);
-      clicked = true; arm('Finish did not go through; stopped');
-      say('Submitting…');
-      f.click();
-      return;
-    }
+    if (f) return stop('All answered — press Finish');
     var rs = d.querySelectorAll('input[name=option_id]'), q = d.querySelector('input[name=question_id]');
     var b = d.querySelector('button[name=submit_ans]') || find(d.querySelectorAll('form button'), function (x) {
       return x.type !== 'button' && /save|next/i.test(x.innerText || '');
@@ -270,8 +252,8 @@
       var send = find(d.querySelectorAll('button,input[type=submit],a'), function (x) {
         return visible(x) && /otp/i.test(x.innerText || x.value || '');
       });
-      if (send && !run.count) return stop('Tap ' + (send.innerText || send.value || 'Send OTP').trim().replace(/\s+/g, ' ') + ', then type the code from your email', true);
-      return stop('Nothing to fill on this page', !run.count);
+      if (send && !run.count) return stop('Tap ' + (send.innerText || send.value || 'Send OTP').trim().replace(/\s+/g, ' ') + ', then type the code from your email');
+      return stop('Nothing to fill on this page');
     }
     if (rs.length < r) return stop('This question has only ' + rs.length + ' options; pick a smaller number');
     var all = d.querySelectorAll('.step-item'), act = d.querySelector('.step-item.active');
@@ -297,20 +279,9 @@
       setRun({ kind: info.kind }); statusMsg = '';
       return render();
     }
-    if (run.finishing) {
-      var k = run.kind || 0;
-      setRun({ kind: k, msg: 'Submitted. Back to the list…' });
-      say('Submitted. Back to the list…');
-      schedule(function () {
-        var t2 = target();
-        if (t2) t2.win.location.href = t2.win.location.origin + LISTS[k];
-      }, 800);
-      return;
-    }
     if (info.type === 'question') {
       if (run.running) { statusMsg = run.msg || ''; render(); schedule(step, 500); return; }
-      statusMsg = '';
-      if (settings.auto && !run.halted) return startRun(info.kind);
+      statusMsg = run.msg || '';
       return render();
     }
     if (run.running) return stop('This page has nothing to fill; stopped');
@@ -346,13 +317,6 @@
       save('localStorage', KEY_S, settings);
       render();
     });
-  });
-  autoEl.addEventListener('change', function () {
-    settings.auto = autoEl.checked;
-    save('localStorage', KEY_S, settings);
-    var t = target(), run = getRun();
-    if (settings.auto && t && pageInfo(t).type === 'question' && !run.running) startRun(pageInfo(t).kind);
-    else render();
   });
   function setMin(v) { ui.min = v; save(uiStore, KEY_U, ui); render(); }
   $('.min').addEventListener('click', function () { setMin(true); });

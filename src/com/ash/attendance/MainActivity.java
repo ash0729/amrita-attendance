@@ -122,8 +122,12 @@ public class MainActivity extends Activity {
         menu.setBackground(Glass.surface(this, 99));
         Glass.pressable(menu);
         menu.setOnClickListener(anchor -> GlassDialog.menu(this,
-                new String[]{"Theme colour", getString(R.string.update_check)},
-                (d, i) -> { if (i == 0) pickThemeColour(); else updater.check(); }));
+                new String[]{"CGPA calculator", "Theme colour", getString(R.string.update_check)},
+                (d, i) -> {
+                    if (i == 0) CgpaDialog.show(this);
+                    else if (i == 1) pickThemeColour();
+                    else updater.check();
+                }));
         LinearLayout.LayoutParams menuParams = new LinearLayout.LayoutParams(dp(48), dp(48));
         menuParams.setMarginStart(dp(6));
         bar.addView(menu, menuParams);
@@ -272,12 +276,17 @@ public class MainActivity extends Activity {
 
     void showAttendanceHome() {
         list.removeAllViews();
-        displayedAttendanceTerm = null;
-        status.setText("No attendance saved");
+        String preferred = prefs.getString("attendance.term.name", "");
+        displayedAttendanceTerm = preferred.isEmpty() ? null : preferred;
+        status.setText(preferred.isEmpty() ? "No attendance saved" : preferred + " · no attendance saved");
+        try {
+            addAttendanceTermPicker(new JSONArray(prefs.getString("attendance.term.names", "[]")),
+                    new JSONArray(prefs.getString("attendance.term.ids", "[]")),
+                    preferred.isEmpty() ? "Current semester (automatic)" : preferred);
+        } catch (org.json.JSONException ignored) { }
         TextView fetch = action("Fetch attendance with Firefox", true);
         fetch.setOnClickListener(v -> openAttendanceBrowser(URL));
-        list.addView(introCard("Get attendance", "The in-app Firefox engine uses a Chrome User-Agent for the portal. After signing in, tap Use attendance to bring the table here.",
-                fetch));
+        list.addView(introCard("Get attendance", "Sign in, then tap Use attendance to bring this semester's table here.", fetch));
     }
 
     void showFeedbackHome() {
@@ -305,26 +314,68 @@ public class MainActivity extends Activity {
 
     boolean showSaved() { return showCached(); }
 
+    private String preferredAttendanceId() { return prefs.getString("attendance.term.id", ""); }
+
     boolean showCached() {
+        String preferred = preferredAttendanceId();
+        String key = preferred.isEmpty() ? "data" : "attendance.data." + preferred;
+        String timeKey = preferred.isEmpty() ? "time" : "attendance.time." + preferred;
         try {
-            String json = prefs.getString("data", null);
+            String json = prefs.getString(key, null);
+            if (json == null && !preferred.isEmpty()) {
+                json = prefs.getString("data", null);
+                timeKey = "time";
+            }
             if (json == null) return false;
             JSONObject j = new JSONObject(json);
-            if (!j.has("terms")) return false;
-            render(j, prefs.getLong("time", 0), true);
+            if (!j.has("terms") || !AttendanceTerm.accepts(preferred, AttendanceRefresh.selectedTermId(j))) return false;
+            if (preferred.isEmpty() && !currentTermName().equals(j.optString("term"))) return false;
+            render(j, prefs.getLong(timeKey, 0), true);
             return true;
         } catch (Exception e) { return false; }
     }
 
-    void pickAttTerm(final JSONArray names, final JSONArray ids, String currentTerm) {
-        String[] items = new String[names.length()];
-        for (int i = 0; i < items.length; i++) items[i] = names.optString(i);
-        GlassDialog.show(this, new android.app.AlertDialog.Builder(this).setTitle("Semester")
-                .setAdapter(GlassDialog.choices(this, items, indexOf(names, currentTerm)), (d, i) -> {
-                    String id = ids == null ? "" : ids.optString(i);
-                    openAttendanceBrowser(id.isEmpty() ? URL : AttendanceRefresh.termUrl(id));
+    void pickAttTerm(JSONArray names, JSONArray ids) {
+        java.util.ArrayList<String> labels = new java.util.ArrayList<>();
+        java.util.ArrayList<String> choices = new java.util.ArrayList<>();
+        labels.add("Current semester (automatic)");
+        choices.add("");
+        if (ids != null) for (int i = 0; i < names.length(); i++) {
+            String name = names.optString(i).trim(), id = ids.optString(i).trim();
+            if (!name.isEmpty() && !id.isEmpty() && !choices.contains(id)) {
+                labels.add(name);
+                choices.add(id);
+            }
+        }
+        GlassDialog.show(this, new android.app.AlertDialog.Builder(this).setTitle("Default semester")
+                .setAdapter(GlassDialog.choices(this, labels.toArray(new String[0]), choices.indexOf(preferredAttendanceId())), (d, i) -> {
+                    String id = choices.get(i);
+                    cancelAttendanceRefresh();
+                    SharedPreferences.Editor edit = prefs.edit()
+                            .putString("attendance.term.names", names.toString())
+                            .putString("attendance.term.ids", ids == null ? "[]" : ids.toString());
+                    if (id.isEmpty()) edit.remove("attendance.term.id").remove("attendance.term.name");
+                    else edit.putString("attendance.term.id", id).putString("attendance.term.name", labels.get(i));
+                    edit.apply();
+                    if (!showSaved()) {
+                        showAttendanceHome();
+                        openAttendanceBrowser(URL);
+                    }
                 })
                 .setNegativeButton("Cancel", null));
+    }
+
+    private void addAttendanceTermPicker(JSONArray names, JSONArray ids, String term) {
+        if (names == null || (names.length() < 2 && preferredAttendanceId().isEmpty())) return;
+        LinearLayout t = card();
+        t.addView(text("Default semester", 12, DIM, false));
+        String caption = preferredAttendanceId().isEmpty() && !currentTermName().equals(term)
+                ? term + " (viewing)" : term;
+        t.addView(text(caption + " ▾", 16, TXT, true));
+        t.setContentDescription("Semester, " + term + ", change default");
+        Glass.pressable(t);
+        t.setOnClickListener(v -> pickAttTerm(names, ids));
+        list.addView(t);
     }
 
     /** Position of value in names, or -1. */
@@ -378,15 +429,7 @@ public class MainActivity extends Activity {
                     + DateFormat.getDateTimeInstance(DateFormat.SHORT, DateFormat.SHORT).format(new Date(time)));
 
             final JSONArray tn = data.optJSONArray("terms"), ti = data.optJSONArray("ids");
-            if (tn != null && tn.length() > 1) {
-                LinearLayout t = card();
-                t.addView(text("Semester", 12, DIM, false));
-                t.addView(text(term + " \u25BE", 16, TXT, true));
-                t.setContentDescription("Semester, " + term + ", change");
-                Glass.pressable(t);
-                t.setOnClickListener(v -> pickAttTerm(tn, ti, term));
-                list.addView(t);
-            }
+            addAttendanceTermPicker(tn, ti, term);
             if (courses.length() == 0) {
                 status.setText((term.isEmpty() ? "" : term + " \u00B7 ") + "no attendance recorded yet");
                 LinearLayout none = card();
@@ -496,6 +539,8 @@ public class MainActivity extends Activity {
     }
 
     void openAttendanceBrowser(String url) {
+        String preferred = preferredAttendanceId();
+        if (URL.equals(url) && !preferred.isEmpty()) url = AttendanceRefresh.termUrl(preferred);
         startActivityForResult(BrowserActivity.intent(this, url), PICK_ATTENDANCE);
     }
 
@@ -504,29 +549,39 @@ public class MainActivity extends Activity {
         if (attendanceRefresh != null || (!force && now - autoAttempt < AUTO_REFRESH_MS)) return;
         autoAttempt = now;
         if (showingCurrentAttendance()) status.setText("Updating attendance…");
-        attendanceRefresh = new AttendanceRefresh(data -> {
+        attendanceRefresh = new AttendanceRefresh(preferredAttendanceId(), data -> {
             attendanceRefresh = null;
             if (data != null && saveAttendance(data, true)) {
                 if (showingCurrentAttendance()) showSaved();
             } else if (showingCurrentAttendance()) {
-                status.setText(prefs.contains("data") ? "Saved attendance · tap ↻ to refresh" : "Tap ↻ to sign in and fetch attendance");
+                status.setText(showSaved() ? "Saved attendance · tap ↻ to refresh" : "Tap ↻ to sign in and fetch attendance");
             }
         });
         attendanceRefresh.start(this);
     }
 
     private boolean showingCurrentAttendance() {
+        String expected = prefs.getString("attendance.term.name", "");
+        if (expected.isEmpty()) expected = currentTermName();
         return !campusMode && !feedbackMode && (displayedAttendanceTerm == null
-                || displayedAttendanceTerm.isEmpty() || displayedAttendanceTerm.equals(currentTermName()));
+                || displayedAttendanceTerm.isEmpty() || displayedAttendanceTerm.equals(expected));
     }
 
     private boolean saveAttendance(JSONObject data, boolean automatic) {
-        String term = data.optString("term");
-        if ((!automatic && !prefs.contains("data")) || term.equals(currentTermName())) {
-            prefs.edit().putString("data", data.toString()).putLong("time", System.currentTimeMillis()).apply();
-            return true;
+        String term = data.optString("term"), id = AttendanceRefresh.selectedTermId(data);
+        String preferred = preferredAttendanceId();
+        if (!AttendanceTerm.accepts(preferred, id)) return false;
+        SharedPreferences.Editor edit = prefs.edit();
+        JSONArray names = data.optJSONArray("terms"), ids = data.optJSONArray("ids");
+        if (names != null && ids != null && names.length() == ids.length() && !id.isEmpty()) {
+            edit.putString("attendance.term.names", names.toString()).putString("attendance.term.ids", ids.toString());
         }
-        return false;
+        long now = System.currentTimeMillis();
+        if (!id.isEmpty()) edit.putString("attendance.data." + id, data.toString()).putLong("attendance.time." + id, now);
+        boolean savedDefault = term.equals(currentTermName()) || (preferred.isEmpty() && !automatic && !prefs.contains("data"));
+        if (savedDefault) edit.putString("data", data.toString()).putLong("time", now);
+        edit.apply();
+        return savedDefault || !preferred.isEmpty() || (!automatic && !id.isEmpty());
     }
 
     private void cancelAttendanceRefresh() {
@@ -576,6 +631,11 @@ public class MainActivity extends Activity {
             JSONObject attendance = new JSONObject(data.getStringExtra(BrowserActivity.EXTRA_ATTENDANCE_JSON));
             if (parse(attendance.getJSONArray("rows")).length() == 0) {
                 status.setText("No attendance table found in the browser page");
+                return;
+            }
+            String preferred = preferredAttendanceId();
+            if (!AttendanceTerm.accepts(preferred, AttendanceRefresh.selectedTermId(attendance))) {
+                status.setText("That page is not the default semester. Change it in Semester to import another term.");
                 return;
             }
             String term = attendance.optString("term", "");

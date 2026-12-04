@@ -57,7 +57,7 @@ ${RECORDS}
 
 // ---------------- CDP plumbing ----------------
 const profile = fs.mkdtempSync(path.join(os.tmpdir(), 'aamr-chrome-'));
-const chrome = spawn('/usr/bin/chromium', ['--headless=new', '--no-sandbox', '--disable-gpu', '--no-first-run',
+const chrome = spawn(process.env.CHROMIUM_BIN || '/usr/bin/chromium', ['--headless=new', '--no-sandbox', '--disable-gpu', '--no-first-run',
   '--no-default-browser-check', '--disable-extensions', '--remote-debugging-port=0', `--user-data-dir=${profile}`, 'about:blank'],
   { stdio: 'ignore' });
 let cleaned = false;

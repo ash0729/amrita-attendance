@@ -21,12 +21,16 @@ final class AttendanceRefresh {
     private final Handler handler = new Handler(Looper.getMainLooper());
     private final Runnable timeout = () -> finish(null);
     private final Consumer<JSONObject> completed;
+    private final String preferredTermId;
     private GeckoSession session;
     private boolean done;
     private boolean checkedTerm;
     private boolean followedHome;
 
-    AttendanceRefresh(Consumer<JSONObject> completed) { this.completed = completed; }
+    AttendanceRefresh(String preferredTermId, Consumer<JSONObject> completed) {
+        this.preferredTermId = preferredTermId;
+        this.completed = completed;
+    }
 
     void start(Context context) {
         handler.postDelayed(timeout, 15_000);
@@ -66,12 +70,14 @@ final class AttendanceRefresh {
                 if (data == null) return null;
                 if (!checkedTerm) {
                     checkedTerm = true;
-                    String url = currentTermUrl(data);
+                    String url = preferredTermId.isEmpty() ? currentTermUrl(data)
+                            : preferredTermId.equals(selectedTermId(data)) ? null : termUrl(preferredTermId);
                     if (url != null) {
                         session.loadUri(url);
                         return null;
                     }
                 }
+                if (!AttendanceTerm.accepts(preferredTermId, selectedTermId(data))) return null;
                 handler.post(() -> finish(data));
                 return null;
             }
@@ -87,7 +93,7 @@ final class AttendanceRefresh {
         }, "browser");
         session.open(runtime);
         session.setActive(true);
-        session.loadUri(MainActivity.URL);
+        session.loadUri(preferredTermId.isEmpty() ? MainActivity.URL : termUrl(preferredTermId));
     }
 
     static JSONObject readAttendance(Object message, String url) {
@@ -99,6 +105,13 @@ final class AttendanceRefresh {
             JSONObject data = new JSONObject(json);
             return MainActivity.parse(data.getJSONArray("rows")).length() == 0 ? null : data;
         } catch (Exception ignored) { return null; }
+    }
+
+    static String selectedTermId(JSONObject data) {
+        JSONArray ids = data.optJSONArray("ids"), terms = data.optJSONArray("terms");
+        int index = data.optInt("sel", -1);
+        return ids != null && terms != null && index >= 0 && index < ids.length() && index < terms.length()
+                ? AttendanceTerm.verifiedId(ids.optString(index), terms.optString(index), data.optString("term")) : "";
     }
 
     static String currentTermUrl(JSONObject data) {

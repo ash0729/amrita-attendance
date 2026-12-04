@@ -4,7 +4,8 @@ plugins {
 
 def keyPath = providers.gradleProperty('attendanceKeystore')
         .orElse("${System.getProperty('user.home')}/.android/amrita-attendance.keystore")
-def keyPasswordValue = providers.gradleProperty('attendanceKeyPassword').orElse('android')
+def keyPasswordValue = providers.gradleProperty('attendanceKeyPassword')
+        .orElse(providers.environmentVariable('AMRITA_ATTENDANCE_KEY_PASSWORD'))
 
 android {
     namespace 'com.ash.attendance'
@@ -22,9 +23,9 @@ android {
     signingConfigs {
         release {
             storeFile file(keyPath.get())
-            storePassword keyPasswordValue.get()
+            storePassword keyPasswordValue.orNull
             keyAlias 'key'
-            keyPassword keyPasswordValue.get()
+            keyPassword keyPasswordValue.orNull
         }
     }
 
@@ -77,4 +78,15 @@ tasks.register('prepareEmbeddedFeedback', Sync) {
 
 tasks.named('preBuild').configure {
     dependsOn tasks.named('prepareEmbeddedFeedback')
+}
+
+// Debug builds do not require release credentials; never sign with a default password.
+tasks.configureEach {
+    if (name == 'preReleaseBuild') {
+        doFirst {
+            if (!keyPasswordValue.orNull?.trim()) {
+                throw new GradleException('Set attendanceKeyPassword or AMRITA_ATTENDANCE_KEY_PASSWORD to sign a release.')
+            }
+        }
+    }
 }

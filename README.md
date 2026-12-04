@@ -50,7 +50,7 @@ On the attendance page, the browser reads the visible table locally. Tap **Use a
 
 The app bundles [`browser/amrita-feedback.user.js`](browser/amrita-feedback.user.js) as a built-in GeckoView extension. From the Feedback tab, choose **Course feedback** or **Class TLP feedback**. The helper appears on those portal pages, so there is no separate extension or bookmarklet to install.
 
-The helper panel lets you pick a rating from 1 to 5, turn on **Finish & submit by itself**, and open the next pending form. You still press Send OTP and enter the code. The helper answers each question and saves it; with the switch on, it can also finish the form and return to the list. It makes no network requests of its own and does not touch login fields.
+The helper panel lets you pick a rating from 1 to 5 and open the next pending form. Send and enter the OTP yourself, then tap **Fill every question**. The helper fills and saves the answers but stops before final submission. Use the portal’s **Finish** and confirmation yourself. The helper makes no network requests of its own and does not touch login fields.
 
 ## What it does
 
@@ -60,7 +60,7 @@ Attendance
 - One card per course: percentage, classes attended out of total, absences.
 - A ring for overall attendance, and a tick at 75% on every bar.
 - Tells you "Can miss 5 more classes" or "Attend next 3 classes to reach 75%". It uses present plus duty leave over total, which is how the portal gets its own percentage (I checked every course).
-- The in-app browser selects the current semester when it is available. The semester picker opens another term in the browser.
+- Choose **Default semester** to keep a term selected across restarts and refreshes. Use **Current semester (automatic)** to follow the current term again; saved attendance is kept separately per selected term.
 - Keeps the last attendance table available offline. When you open the app or return from myAmrita, it tries to refresh the current term in the background.
 - Tap Refresh to open the in-app browser when the portal needs you to sign in again.
 - The Campus tab can open the official myAmrita app.
@@ -77,9 +77,15 @@ Feedback
 
 - Open Course feedback or Class TLP feedback in the in-app Firefox browser.
 - Choose a rating in the feedback helper. It fills and saves each question with that answer.
-- The helper has an Auto-complete & submit switch. Once you enter the OTP, it can answer, save, finish, accept "Are you sure?" and return to the list.
-- If an OTP box shows up at the end of a form, it waits for you to type the code and carries on.
+- Final submission and the confirmation dialog are always handled by the student.
+- If an OTP box shows up at the end of a form, it waits for you to type the code and then leaves Finish to you.
 - It stops and says why when something looks wrong: a save that doesn't advance, a question with fewer options than your number, a Finish you cancel.
+
+CGPA calculator
+
+- Open **⋮ → CGPA calculator** or **Campus → AUMS → Estimate CGPA through Semester 3**.
+- For each semester, enter its SGPA and graded credits or add individual course letter grades/grade points and their credits. Saved AUMS SGPA and registration totals can prefill the editable form. Confirm they match the credits counted toward GPA.
+- The calculator weights by graded credits, saves drafts on the phone, and does not change official AUMS results. See the [Amrita B.Tech regulations](https://intranet.cb.amrita.edu/download/DeanEngg/Regulations/BTech-ASE-regulations-2023.pdf) for the grading scale.
 
 Look and feel
 
@@ -121,7 +127,7 @@ Three other things broke before it worked at all:
 
 Checked on a real phone against the real portal: sign-in, the attendance numbers (the percentages match the official app's), the semester picker including a semester with no data yet, both feedback lists, and one-tap fill on a real course, where I tapped the last Save & Next and Finish myself.
 
-Not seen working yet: tapping a pending card to open its form (the fix above is in, I haven't watched it succeed), a fully hands-free run with the switch on, the wait for an OTP at the end of a form, and everything on the class TLP forms. Nothing was pending when I wrote them, so the TLP side is written against a completed form I could only look at. I don't know what the end-of-form OTP screen looks like either. The app looks for a visible text box with "otp" in its name, id or placeholder, and if yours is called something else it will miss it. Whether it all survives a real run, we'll see.
+Not seen working yet: tapping a pending card to open its form (the fix above is in, I haven't watched it succeed), the wait for an OTP at the end of a form, and everything on the class TLP forms. Nothing was pending when I wrote them, so the TLP side is written against a completed form I could only look at. I don't know what the end-of-form OTP screen looks like either. The app looks for a visible text box with "otp" in its name, id or placeholder, and if yours is called something else it will miss it. Whether it all survives a real run, we'll see.
 
 For 1.3, ADB on a USB-connected Android phone confirmed that a portal link opened in Firefox's Custom Tab in the app's task, and Back returned to Amrita Attendance. I did not verify portal sign-in or page content.
 
@@ -135,7 +141,7 @@ For 2.1, Campus got a second view: tap the Campus title and it switches to AUMS.
 
 Not tested for 2.1: nested Resources folders and file downloads. Every course I could open had an empty Resources folder (40 of them), so those only ran against fake pages in `./browser-test.sh`, served by `test/mock-aums.py`. Also not tried: other campuses, which only get a link to Amrita's AUMS directory, and phones narrower than the A059, which I checked in headless Chromium at 320 and 360 px but not on a device. I didn't recheck the feedback lists or the bus pass for this release.
 
-For the browser helper: `./browser-test.sh` runs eight end-to-end checks in headless Chromium against `test/mock-portal.py`, a local copy of the page shapes the app was written against (userscript and bookmarklet modes, auto finish, end-of-form OTP, the loop guard, TLP, and a blocked frame). On the phone I ran a whole course in Brave against that mock with real taps, from Send OTP to Finish and back to the list. Not tested: the real portal (its markup may have moved since the block), Firefox with Violentmonkey, and whether students.amrita.edu allows itself to be framed. If it doesn't, the bookmarklet says so and points you to Firefox.
+For the browser helper: `./browser-test.sh` runs eight end-to-end checks in headless Chromium against `test/mock-portal.py`, a local copy of the page shapes the app was written against (userscript and bookmarklet modes, manual final submission, end-of-form OTP, the loop guard, TLP, and a blocked frame). On the phone I ran a whole course in Brave against that mock with real taps, from Send OTP to Finish and back to the list. Not tested: the real portal (its markup may have moved since the block), Firefox with Violentmonkey, and whether students.amrita.edu allows itself to be framed. If it doesn't, the bookmarklet says so and points you to Firefox.
 
 ## A note on answers
 
@@ -173,7 +179,7 @@ sdkmanager --channel=3 "platforms;android-37.0" "build-tools;36.0.0"
 
 `./browser-test.sh` rebuilds the bookmarklet and runs the browser helper against the mock portal; it needs Node 22 and Chromium.
 
-The release build uses `~/.android/amrita-attendance.keystore` (alias `key`, password `android`) so it can update the app installed during development. Keep your signing key private if you publish your own APKs.
+Release builds use alias `key` and default to `~/.android/amrita-attendance.keystore`. Set the `attendanceKeyPassword` Gradle property privately or the `AMRITA_ATTENDANCE_KEY_PASSWORD` environment variable. No password is built in, and debug builds do not need one. Never commit credentials or the keystore.
 
 ```
 src/        MainActivity.java (screens, portal logic), Glass.java (visuals)

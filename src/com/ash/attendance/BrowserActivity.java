@@ -401,6 +401,13 @@ public final class BrowserActivity extends Activity {
                     attendanceRouteRequested = false;
                     if (!attendanceTermResolved) {
                         attendanceTermResolved = true;
+                        if (hasTerm(requestedAttendanceUrl) && !hasTerm(sender.url)) {
+                            String requestedId = Uri.parse(requestedAttendanceUrl).getQueryParameter("academic_term_id");
+                            if (requestedId != null && !requestedId.equals(AttendanceRefresh.selectedTermId(data))) {
+                                session.loadUri(requestedAttendanceUrl);
+                                return null;
+                            }
+                        }
                         if (!hasTerm(sender.url) && !hasTerm(requestedAttendanceUrl)) {
                             String target = AttendanceRefresh.currentTermUrl(data);
                             if (target != null) {
