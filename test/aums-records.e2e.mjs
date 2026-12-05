@@ -19,7 +19,7 @@ const GRADES = '/aums/Jsp/StudentGrade/StudentPerformanceWithSurvey.jsp';
 const MARKS = '/aums/Jsp/Marks/ViewPublishedMark.jsp';
 const REG = '/aums/Jsp/StudentCourseRegistration/RegisteredStudentsReports.jsp';
 
-const SHOTS = '/tmp/claude-1000/-home-ash-Work/6e4ddf06-1691-49c2-a9b9-a8d6ba890ae3/scratchpad/e2e';
+const SHOTS = path.join(os.tmpdir(), 'amrita-aums-e2e');
 fs.mkdirSync(SHOTS, { recursive: true });
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 
@@ -30,6 +30,7 @@ globalThis.__AUMS_TEST_HOSTS = ${JSON.stringify([HOST])};
   const list = (k) => { try { return JSON.parse(sessionStorage.getItem(k) || '[]'); } catch (e) { return []; } };
   window.browser = {
     runtime: {
+      getURL: name => location.origin + "/__assets/" + name,
       sendNativeMessage(app, msg) {
         // The app's theme colour: '__e2e_theme' in sessionStorage is the answer; absent means no answer (undefined).
         if (msg && msg.type === 'aumsTheme') return Promise.resolve(sessionStorage.getItem('__e2e_theme') || undefined);
@@ -196,7 +197,7 @@ test('grades: semester 2 shows its SGPA and no CGPA box when the CGPA is blank',
   const boxes = await viewBoxes();
   assert(boxes.some((b) => b === 'SGPA 8.40'), 'SGPA box: ' + JSON.stringify(boxes));
   assert(!boxes.some((b) => b.startsWith('CGPA')), 'CGPA box shown for blank CGPA');
-  assert(boxes.some((b) => b.includes('24FAK202') && b.includes('O')), 'grade O shown');
+  assert(boxes.some((b) => b.includes('Introduction to Aerospace Technology') && b.includes('AES211') && b.endsWith('O')), 'offline title, legacy code and grade shown');
 });
 
 test('grades: a failed send stays visible in the status line', async () => {

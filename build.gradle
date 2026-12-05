@@ -70,6 +70,7 @@ tasks.register('prepareEmbeddedFeedback', Sync) {
     from('browser/geckoview/attendance-bridge.js')
     from('browser/geckoview/portal-tidy.js')
     from('browser/geckoview/portal-login.js')
+    from('catalog/course-lookup.json')
     from('browser/geckoview/aums-core.js')
     from('browser/geckoview/aums-mobile.js')
     from('browser/geckoview/aums-records.js')

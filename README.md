@@ -81,6 +81,11 @@ Feedback
 - If an OTP box shows up at the end of a form, it waits for you to type the code and then leaves Finish to you.
 - It stops and says why when something looks wrong: a save that doesn't advance, a question with fewer options than your number, a Finish you cancel.
 
+AUMS course titles
+
+- Course tiles, semester reports and saved Campus records use the title supplied by AUMS when available. The offline [curriculum catalog](catalog/README.md) supplies names for 7,165 codes. Unknown and conflicting codes stay visible so you can identify the course.
+- The Android build bundles only the lookup dictionary. Source tables, correction history and the catalog checks are in the `catalog` directory. Run `node catalog/test-lookup.mjs` to validate the data.
+
 CGPA calculator
 
 - Open **⋮ → CGPA calculator** or **Campus → AUMS → Estimate CGPA through Semester 3**.

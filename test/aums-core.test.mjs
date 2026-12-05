@@ -9,6 +9,11 @@ const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 const require = createRequire(import.meta.url);
 const Core = require(path.join(ROOT, 'browser/geckoview/aums-core.js'));
 
+const catalog = require('../catalog/course-lookup.json');
+globalThis.browser = { runtime: { getURL: () => 'data:application/json,' + encodeURIComponent(JSON.stringify(catalog)) } };
+await Core.loadCatalog();
+delete globalThis.browser;
+
 let failures = 0;
 let count = 0;
 function test(name, fn) {
@@ -32,9 +37,9 @@ test('parseClassId reads program, year, section and code', () => {
 });
 
 test('course codes from other programmes are recognised; years, numbers and elective labels are not', () => {
-  for (const c of ['24CYS214', '23HU601', '25MT601', '25CSA501A', '23GM101C', '23FI408E', '23MEE231M', '19JAP2313', '23BRP001C'])
+  for (const c of ['24CYS214', '23HU601', '25MT601', '25CSA501A', '23GM101C', '23FI408E', '23MEE231M', '19JAP2313', '23BRP001C', '24CYSEE214', 'AES211'])
     assert.equal(Core.isCourseCode(c), true, c);
-  for (const c of ['2025', '2026-2027', '123456', '21fak101', '2CYS214', '24C214', '24CYSEE214', '24CYS21', 'Elective I', '', null, '24CYS214AB'])
+  for (const c of ['2025', '2026-2027', '123456', '21fak101', '2CYS214', '24C214', '24CYS21', 'Elective I', '', null, '24CYS214AB'])
     assert.equal(Core.isCourseCode(c), false, String(c));
   assert.deepEqual(Core.parseClassId('M.Tech..2025.R.CSE.1.23HU601'),
     { program: 'M.Tech', year: 2025, section: 'R.CSE.1', code: '23HU601' });
@@ -48,19 +53,14 @@ test('parseClassId rejects labels without a course code', () => {
   assert.equal(Core.parseClassId(undefined), null);
 });
 
-test('VERIFIED_TITLES holds the 36 curriculum entries with sources', () => {
-  assert.equal(Object.keys(Core.VERIFIED_TITLES).length, 36);
-  assert.equal(Core.VERIFIED_TITLES['22ADM211'].title, 'Leadership from Ramayana');
-  assert.equal(Core.VERIFIED_TITLES['24MAT119'].title, 'Number Theory and Algebra');
-  for (const v of Object.values(Core.VERIFIED_TITLES)) assert.ok(v.source && v.title);
-});
-
-test('courseTitle priority: portal title over curriculum, curriculum over nothing', () => {
-  assert.deepEqual(Core.courseTitle('22ADM211', {}), { title: 'Leadership from Ramayana', source: 'CYS24,AIDS23' });
-  assert.equal(Core.courseTitle('22ADM211', { '22ADM211': { title: 'Portal Title' } }).title, 'Portal Title');
-  assert.equal(Core.courseTitle('22ADM211', { '22ADM211': { title: 'Portal Title' } }).source, 'portal');
-  assert.equal(Core.courseTitle('21FAK999', {}), null);
-  assert.equal(Core.courseTitle('constructor', {}), null);
+test('catalog handles legacy codes, formatting, portal overrides and unresolved titles', () => {
+  assert.deepEqual(Core.courseTitle(' AES 211* '), { title: 'Introduction to Aerospace Technology', source: 'catalog' });
+  for (const title of ['24 cys202', '—', 'n/a', 'Unknown']) {
+    assert.equal(Core.courseTitle('24CYS202', { '24CYS202': { title } }).title, 'User Interface Design');
+  }
+  assert.deepEqual(Core.courseTitle('22ADM211', { '22ADM211': { title: 'Portal Title' } }), { title: 'Portal Title', source: 'portal' });
+  assert.equal(Core.courseTitle('24CYS202', { '24CYS202': { title: 'Saved' } }, 'Current').title, 'Current');
+  for (const code of ['22ADM211', '21FAK999', '19PHY102/19CHY101', 'constructor']) assert.equal(Core.courseTitle(code), null);
 });
 
 test('buildCourses keeps repeated truncated labels as distinct items', () => {
@@ -71,13 +71,13 @@ test('buildCourses keeps repeated truncated labels as distinct items', () => {
 });
 
 test('buildCourses uses curriculum titles and the full secondary line', () => {
-  const [item] = Core.buildCourses([site('9', 'B.Tech..2025.R.CYS.1.22ADM211', '2026-2027 Odd Semester')]);
-  assert.equal(item.title, 'Leadership from Ramayana');
-  assert.equal(item.display, 'Leadership from Ramayana');
-  assert.equal(item.secondary, '22ADM211 · R.CYS.1 · 2026-2027 Odd Semester');
-  assert.equal(item.code, '22ADM211');
+  const [item] = Core.buildCourses([site('9', 'B.Tech..2025.R.CYS.1.24CYS202', '2026-2027 Odd Semester')]);
+  assert.equal(item.title, 'User Interface Design');
+  assert.equal(item.display, 'User Interface Design');
+  assert.equal(item.secondary, '24CYS202 · R.CYS.1 · 2026-2027 Odd Semester');
+  assert.equal(item.code, '24CYS202');
   assert.equal(item.section, 'R.CYS.1');
-  assert.equal(item.titleSource, 'CYS24,AIDS23');
+  assert.equal(item.titleSource, 'catalog');
 });
 
 test('buildCourses makes cards for other programmes: code fallback first, the Registration title once saved', () => {
@@ -119,8 +119,8 @@ test('buildCourses keeps the first entry for a repeated siteId and the entry ord
 });
 
 test('filterCourses matches title and code case-insensitively, and empty query keeps all', () => {
-  const items = Core.buildCourses([site('1', 'B.Tech..2025.R.CYS.1.22ADM211'), site('2', 'B.Tech..2025.R.FAK.1.21FAK101')], { '21FAK101': { title: 'Fake Foundations' } });
-  assert.deepEqual(Core.filterCourses(items, 'RAMAYANA').map((i) => i.siteId), ['1']);
+  const items = Core.buildCourses([site('1', 'B.Tech..2025.R.CYS.1.24CYS202'), site('2', 'B.Tech..2025.R.FAK.1.21FAK101')], { '21FAK101': { title: 'Fake Foundations' } });
+  assert.deepEqual(Core.filterCourses(items, 'INTERFACE').map((i) => i.siteId), ['1']);
   assert.deepEqual(Core.filterCourses(items, '21fak101').map((i) => i.siteId), ['2']);
   assert.deepEqual(Core.filterCourses(items, 'fak').map((i) => i.siteId), ['2']);
   assert.equal(Core.filterCourses(items, '  ').length, 2);

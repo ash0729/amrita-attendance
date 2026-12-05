@@ -320,10 +320,14 @@
   // ---------- course home: header card, chips, pending Resources hop ----------
   function toolLinks() { return Array.from(document.querySelectorAll('a.Mrphs-toolsNav__menuitem--link')); }
 
-  function readClassId() {
+  function readClassInfo() {
     const info = document.querySelector('.Mrphs-classInfo');
-    const m = /\S+\.\.\d{4}\.\S*?\d{2}[A-Z]{2,4}\d{3,4}[A-Z]?\b/.exec(txt(info));
-    return m ? m[0] : '';
+    if (!info) return null;
+    for (const token of info.innerText.split(/\s+/)) {
+      const parsed = Core.parseClassId(token);
+      if (parsed) return parsed;
+    }
+    return null;
   }
 
   function renderCourse() {
@@ -332,7 +336,7 @@
     if (nav) nav.classList.add('aamx-hide');
     const links = toolLinks();
     if (!links.length) return;
-    const info = Core.parseClassId(readClassId());
+    const info = readClassInfo();
     const t = info ? Core.courseTitle(info.code, portalTitles) : null;
     const head = mk('section', { id: 'aamx-course', class: 'aamx-el', 'aria-label': 'Course', lang: 'en' });
     const title = t ? t.title : (info ? info.code + (info.section ? ' · ' + info.section : '') : 'Course');
@@ -535,7 +539,7 @@
       window.open(a.href, '_blank');
     }, true);
     storeWatch('aumsLayout', (v) => setMode(v === 'original' ? 'original' : 'mobile'));
-    Promise.all([storeGet('aumsTitles'), storeGet('aumsTerm')]).then(([t, term]) => {
+    Promise.all([storeGet('aumsTitles'), storeGet('aumsTerm'), PATH.startsWith('/portal') && Core.loadCatalog()]).then(([t, term]) => {
       portalTitles = t && typeof t === 'object' ? t : {};
       savedTerm = typeof term === 'string' ? term : null;
       if (mode === 'mobile') {

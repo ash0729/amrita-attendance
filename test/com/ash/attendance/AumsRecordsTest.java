@@ -84,7 +84,9 @@ public final class AumsRecordsTest {
         eq("code 5 digits", false, AumsRecords.validCode("21FAK10111"));
         eq("code two suffix letters", false, AumsRecords.validCode("25CSA501AB"));
         eq("code 1 letter", false, AumsRecords.validCode("24C214"));
-        eq("code 5 letters", false, AumsRecords.validCode("24CYSEE214"));
+        eq("code 5 letters", true, AumsRecords.validCode("24CYSEE214"));
+        eq("legacy course code", true, AumsRecords.validCode("AES211"));
+        eq("compound code", false, AumsRecords.validCode("AES211/19EM703"));
         eq("code year only", false, AumsRecords.validCode("2025"));
         eq("code space", false, AumsRecords.validCode("21FAK101 "));
         eq("code null", false, AumsRecords.validCode(null));

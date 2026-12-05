@@ -10,7 +10,7 @@ import { fileURLToPath } from 'node:url';
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 const PORT = process.argv[2] || '8766';
 const BASE = `http://127.0.0.1:${PORT}`;
-const SHOTS = '/tmp/claude-1000/-home-ash-Work/6e4ddf06-1691-49c2-a9b9-a8d6ba890ae3/scratchpad/e2e';
+const SHOTS = path.join(os.tmpdir(), 'amrita-aums-e2e');
 fs.mkdirSync(SHOTS, { recursive: true });
 const read = (p) => fs.readFileSync(path.join(ROOT, p), 'utf8');
 const CORE = read('browser/geckoview/aums-core.js');
@@ -40,6 +40,7 @@ globalThis.__AUMS_TEST_HOSTS = ['127.0.0.1:${PORT}'];
   });
   // The app's theme colour: 'aums-shim-theme' in localStorage holds the colour it answers with (absent = no answer).
   globalThis.browser = { runtime: {
+      getURL: name => location.origin + "/__assets/" + name,
     sendNativeMessage: async (app, msg) => {
       if (!msg || msg.type !== 'aumsTheme') throw new Error('unexpected native message');
       const t = localStorage.getItem('aums-shim-theme');
@@ -191,7 +192,7 @@ test('portal panel shows only the newest semester (by site id) with full titles 
   assert(JSON.stringify(info.terms) === JSON.stringify(['2025-2026 Even Semester']), 'visible terms: ' + info.terms);
   assert(JSON.stringify(info.chips) === JSON.stringify(['2026-27 Odd', '2025-26 Even']), 'chips: ' + info.chips);
   assert(info.allTitles.length === 6, 'six tiles in the DOM (hidden term kept): ' + info.allTitles.length);
-  assert(info.allTitles.includes('Leadership from Ramayana'), 'curriculum title: ' + info.allTitles);
+  assert(info.allTitles.includes('22ADM211 · R.CYS.1'), 'ambiguous code: ' + info.allTitles);
   assert(info.allTitles.includes('Fake Foundations of Testing'), 'portal title: ' + info.allTitles);
   assert(JSON.stringify(info.titles) === JSON.stringify(['21FAK102 · R.FAK.1', '21FAK103 · R.FAK.2']), 'visible titles: ' + info.titles);
   // Live Sakai's main#content is a flex container: in a short flex parent the panel must keep its full height.
@@ -271,11 +272,11 @@ test('search by code narrows the list; duplicate codes stay distinguishable', as
   assert(meta.some((m) => m.includes('R.FAK.1')) && meta.some((m) => m.includes('R.Com.16')), 'both sections shown');
 });
 
-test('search by title finds the full curriculum title', async () => {
+test('search finds an ambiguous course by code', async () => {
   await freshState(); await openTop(360, 780);
-  await inSakai(`var i=d.getElementById('aamx-search'); i.value='RAMAYANA'; i.dispatchEvent(new d.defaultView.Event('input')); return true;`);
+  await inSakai(`var i=d.getElementById('aamx-search'); i.value='22ADM211'; i.dispatchEvent(new d.defaultView.Event('input')); return true;`);
   const n = await inSakai(`return d.querySelectorAll('#aamx-courses .aamx-tile').length`);
-  assert(n === 1, 'one card for ramayana: ' + n);
+  assert(n === 1, 'one card for 22ADM211: ' + n);
   const none = await inSakai(`var i=d.getElementById('aamx-search'); i.value='zzz-none'; i.dispatchEvent(new d.defaultView.Event('input')); return d.getElementById('aamx-course-list').textContent`);
   assert(none === 'No courses match', 'empty search message: ' + none);
 });

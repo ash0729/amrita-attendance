@@ -3,70 +3,52 @@
 (function () {
   'use strict';
 
-  // Official Amrita curriculum tables. Source "CYS24" =
-  // https://intranet.cb.amrita.edu/download/DeanEngg/Curriculum_Syllabus/Undergraduate_Programs/B_Tech_24/BTech-CYS-2024-Curriculum.pdf
-  // Source "AIDS23" = https://intranet.cb.amrita.edu/2025/Syllabus/BTECH-ARTIFICIAL-INTELLIGENCE-AND-DATA-SCIENCE-2023.pdf
-  const VERIFIED_TITLES = {
-    '22ADM101': { title: 'Foundation of Indian Heritage', source: 'CYS24,AIDS23' },
-    '22ADM111': { title: 'Glimpses of Glorious India', source: 'CYS24,AIDS23' },
-    '22ADM201': { title: 'Strategic Lessons from Mahabharatha', source: 'CYS24,AIDS23' },
-    '22ADM211': { title: 'Leadership from Ramayana', source: 'CYS24,AIDS23' },
-    '22AVP103': { title: 'Mastery Over Mind', source: 'CYS24' },
-    '23ENG101': { title: 'Technical Communication', source: 'CYS24' },
-    '23LSE201': { title: 'Life Skills for Engineers I', source: 'CYS24,AIDS23' },
-    '23LSE211': { title: 'Life Skills for Engineers II', source: 'CYS24,AIDS23' },
-    '24CYS101': { title: 'Cyber Security Essentials', source: 'CYS24' },
-    '24CYS102': { title: 'Problem Solving and Algorithmic Thinking', source: 'CYS24' },
-    '24CYS103': { title: 'Principles of Engineering', source: 'CYS24' },
-    '24CYS104': { title: 'Computer Hardware and System Essentials', source: 'CYS24' },
-    '24CYS111': { title: 'Digital Signal Processing', source: 'CYS24' },
-    '24CYS112': { title: 'Computer Organisation and Architecture', source: 'CYS24' },
-    '24CYS113': { title: 'Computer Programming', source: 'CYS24' },
-    '24CYS114': { title: 'Classical Cryptography', source: 'CYS24' },
-    '24CYS181': { title: 'Computer Programming Lab', source: 'CYS24' },
-    '24CYS201': { title: 'Optimization Techniques', source: 'CYS24' },
-    '24CYS202': { title: 'User Interface Design', source: 'CYS24' },
-    '24CYS203': { title: 'Operating Systems', source: 'CYS24' },
-    '24CYS204': { title: 'Advanced Programming', source: 'CYS24' },
-    '24CYS205': { title: 'Database Management System', source: 'CYS24' },
-    '24CYS206': { title: 'Modern Cryptography', source: 'CYS24' },
-    '24CYS211': { title: 'Probability and Statistics', source: 'CYS24' },
-    '24CYS212': { title: 'Multimedia Processing', source: 'CYS24' },
-    '24CYS213': { title: 'System Security', source: 'CYS24' },
-    '24CYS214': { title: 'Machine Learning in Cyber Security', source: 'CYS24' },
-    '24CYS215': { title: 'Data Structures and Algorithms', source: 'CYS24' },
-    '24CYS281': { title: 'Operating Systems Lab', source: 'CYS24' },
-    '24CYS282': { title: 'System Security Lab', source: 'CYS24' },
-    '24CYS283': { title: 'Data Structures and Algorithms Lab', source: 'CYS24' },
-    '24CYS284': { title: 'Android Application Development', source: 'CYS24' },
-    '24MAT109': { title: 'Linear Algebra', source: 'CYS24' },
-    '24MAT118': { title: 'Discrete Mathematics', source: 'CYS24' },
-    '24MAT119': { title: 'Number Theory and Algebra', source: 'CYS24' },
-    '24PHY105': { title: 'Modern Physics', source: 'CYS24' }
-  };
+  if (globalThis.AumsCore) return;
 
-  // Amrita course codes: 2 digits, 2-4 letters, 3-4 digits, optional letter suffix (24CYS214, M.Tech 23HU601,
-  // MCA 25CSA501A, MBA 23GM101C, minor 23MEE231M, 19JAP2313), from the official curriculum PDFs of 2019-2026.
-  const CODE_RE = /^\d{2}[A-Z]{2,4}\d{3,4}[A-Z]?$/;
-  const CLASS_RE = /^(.+?)\.\.(\d{4})(?:\.(.+?))?\.(\d{2}[A-Z]{2,4}\d{3,4}[A-Z]?)$/;
+  const CODE_RE = /^(?:\d{2}[A-Z]{2,6}\d{3,4}[A-Z]?|[A-Z]{2,6}\d{3,4})$/;
+  const CLASS_RE = /^(.+?)\.\.(\d{4})(?:\.(.+?))?\.([^.]+)$/;
+  let catalog = {};
+  let catalogReady;
 
-  // "B.Tech..2025.R.CYS.1.22ADM211" -> program "B.Tech", year 2025, section "R.CYS.1", code "22ADM211".
+  function loadCatalog() {
+    if (!catalogReady) {
+      catalogReady = (async () => {
+        try {
+          const response = await fetch(browser.runtime.getURL('course-lookup.json'));
+          if (response.ok) catalog = await response.json();
+        } catch (e) { /* Portal titles and codes still work if the asset is unavailable. */ }
+      })();
+    }
+    return catalogReady;
+  }
+
+  function normalizeCode(input) {
+    if (typeof input !== 'string') return '';
+    const code = input.normalize('NFKC').toUpperCase().replace(/[\s\u200B-\u200D\u2060\uFEFF]/g, '')
+      .replace(/[*#†∗□]+$/u, '');
+    return CODE_RE.test(code) ? code : '';
+  }
+
   function parseClassId(str) {
     if (typeof str !== 'string') return null;
     const m = CLASS_RE.exec(str.trim());
-    if (!m) return null;
-    return { program: m[1], year: Number(m[2]), section: m[3] || '', code: m[4] };
+    const code = m && normalizeCode(m[4]);
+    return code ? { program: m[1], year: Number(m[2]), section: m[3] || '', code } : null;
   }
 
-  function courseTitle(code, portalTitles) {
+  function portalTitle(code, value) {
+    const title = typeof value === 'string' ? value.trim() : '';
+    return title && !/^(?:[–—-]+|n\/a|null|unknown|not available)$/i.test(title)
+      && normalizeCode(title) !== code ? title : '';
+  }
+
+  function courseTitle(rawCode, portalTitles, rowTitle) {
+    const code = normalizeCode(rawCode);
     if (!code) return null;
-    const p = portalTitles && Object.prototype.hasOwnProperty.call(portalTitles, code) ? portalTitles[code] : null;
-    if (p && p.title) return { title: String(p.title), source: 'portal' };
-    if (Object.prototype.hasOwnProperty.call(VERIFIED_TITLES, code)) {
-      const v = VERIFIED_TITLES[code];
-      return { title: v.title, source: v.source };
-    }
-    return null;
+    const saved = portalTitles && portalTitles[code];
+    const live = portalTitle(code, rowTitle) || portalTitle(code, saved && saved.title);
+    if (live) return { title: live, source: 'portal' };
+    return Object.prototype.hasOwnProperty.call(catalog, code) ? { title: catalog[code], source: 'catalog' } : null;
   }
 
   // entries: [{siteId, classId, label, term}] in display order. First entry per siteId wins.
@@ -267,7 +249,9 @@
   }
 
   const AumsCore = {
-    VERIFIED_TITLES,
+    loadCatalog,
+    normalizeCode,
+    portalTitle,
     parseClassId,
     isCourseCode: (s) => CODE_RE.test(String(s || '')),
     courseTitle,

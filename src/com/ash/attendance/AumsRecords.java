@@ -19,7 +19,7 @@ final class AumsRecords {
     static final int MAX_ITEMS = 200;
 
     /** Amrita course codes across programmes: 24CYS214, M.Tech 23HU601, MCA 25CSA501A, MBA 23GM101C, 19JAP2313. */
-    private static final Pattern CODE = Pattern.compile("\\d{2}[A-Z]{2,4}\\d{3,4}[A-Z]?");
+    private static final Pattern CODE = Pattern.compile("(?:\\d{2}[A-Z]{2,6}\\d{3,4}[A-Z]?|[A-Z]{2,6}\\d{3,4})");
     private static final Pattern GRADE = Pattern.compile("[A-Z][+-]?|P|F|AB|I|W|NP");
     private static final Pattern NUMBER = Pattern.compile("\\d{1,3}(\\.\\d{1,2})?|NP");
     private static final Pattern SEM_VALUE = Pattern.compile("\\d{1,4}");

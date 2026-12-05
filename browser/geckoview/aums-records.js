@@ -14,9 +14,7 @@
   const SEL_ID = 'htmlPageTopContainer_selectStep';
   const MAX_JSON = 60000;
   const MAX_NAME = 120;
-  // Amrita course codes: 2 digits, 2-4 letters, 3-4 digits, optional letter suffix (24CYS214, M.Tech 23HU601,
-  // MCA 25CSA501A, MBA 23GM101C, minor 23MEE231M, 19JAP2313), from the official curriculum PDFs of 2019-2026.
-  const CODE = /^\d{2}[A-Z]{2,4}\d{3,4}[A-Z]?$/;
+  const Core = typeof module !== 'undefined' && module.exports ? require('./aums-core.js') : globalThis.AumsCore;
   const NUM = /^\d{1,3}(\.\d{1,2})?$/;
   const MARK = /^(\d{1,3}(\.\d{1,2})?|NP)$/;
   const GRADE = /^[A-Z][+-]?$|^(P|F|AB|I|W|NP)$/;
@@ -54,10 +52,11 @@
       const name = h.cells.indexOf('Course Name'), term = h.cells.indexOf('Academic Term Period');
       const type = h.cells.indexOf('Type');
       for (const row of dataRows(n, h)) {
-        if (CODE.test(cell(row, code))) {
+        const courseCode = Core.normalizeCode(cell(row, code));
+        if (courseCode) {
           const g = cell(row, grade);
           out.courses.push({
-            code: cell(row, code), name: nameOf(cell(row, name)), term: nameOf(cell(row, term)),
+            code: courseCode, name: nameOf(cell(row, name)), term: nameOf(cell(row, term)),
             type: nameOf(cell(row, type)), grade: GRADE.test(g) ? g : ''
           });
         } else if (out.sgpa === null && row.indexOf('SGPA') >= 0) {
@@ -77,7 +76,10 @@
     const h = findHeader(n, REQUIRED.marks);
     if (!h) return out;
     const codeCols = [];
-    h.cells.forEach((name, j) => { if (CODE.test(name)) codeCols.push({ j, code: name }); });
+    h.cells.forEach((name, j) => {
+      const code = Core.normalizeCode(name);
+      if (code) codeCols.push({ j, code });
+    });
     out.courses = codeCols.map(c => c.code);
     const nameCol = h.cells.indexOf('Exam Name');
     const periodCol = h.cells.indexOf('Academic Period');
@@ -101,10 +103,11 @@
     const name = h.cells.indexOf('Course Name'), type = h.cells.indexOf('Type');
     const category = h.cells.indexOf('Registration Category'), add = h.cells.indexOf('Add To Class');
     for (const row of dataRows(n, h)) {
-      if (CODE.test(cell(row, code))) {
+      const courseCode = Core.normalizeCode(cell(row, code));
+      if (courseCode) {
         const c = cell(row, credits);
         out.courses.push({
-          code: cell(row, code), name: nameOf(cell(row, name)), type: nameOf(cell(row, type)),
+          code: courseCode, name: nameOf(cell(row, name)), type: nameOf(cell(row, type)),
           category: nameOf(cell(row, category)), addToClass: nameOf(cell(row, add)),
           credits: NUM.test(c) ? c : ''
         });
@@ -220,7 +223,10 @@
       const store = browser.storage.local;
       const got = await store.get('aumsTitles');
       const titles = Object.assign({}, got && got.aumsTitles);
-      courses.forEach(c => { if (c.name) titles[c.code] = { title: c.name, sem: label }; });
+      courses.forEach(c => {
+        const title = Core.portalTitle(c.code, c.name);
+        if (title) titles[c.code] = { title, sem: label };
+      });
       await store.set({ aumsTitles: titles });
     } catch (e) { /* storage unavailable */ }
   }
@@ -302,11 +308,11 @@ html.aamr-phone #htmlPageTopContainer_selectStep + .select2-container { display:
 
   function note(text) { return [el('div', 'aamr-box aamr-note', text)]; }
 
-  function registrationNodes(d, label) {
+  function registrationNodes(d, label, titles) {
     const out = [el('h2', 'aamr-h', `Semester ${label} courses`)];
     for (const c of d.courses) {
       const box = el('div', 'aamr-box');
-      box.appendChild(el('p', 'aamr-name', c.name || c.code));
+      box.appendChild(el('p', 'aamr-name', Core.courseTitle(c.code, titles, c.name)?.title || c.code));
       let meta = [c.code, c.credits ? `${c.credits} credits` : '', c.type].filter(Boolean).join(' · ');
       if (c.addToClass === 'No') meta += ' · Not added to class';
       box.appendChild(el('p', 'aamr-meta', meta));
@@ -316,12 +322,12 @@ html.aamr-phone #htmlPageTopContainer_selectStep + .select2-container { display:
     return out;
   }
 
-  function gradesNodes(d, label) {
+  function gradesNodes(d, label, titles) {
     const out = [el('h2', 'aamr-h', `Semester ${label} grades`)];
     for (const c of d.courses) {
       const box = el('div', 'aamr-box aamr-row');
       const main = el('div', 'aamr-main');
-      main.appendChild(el('p', 'aamr-name', c.name || c.code));
+      main.appendChild(el('p', 'aamr-name', Core.courseTitle(c.code, titles, c.name)?.title || c.code));
       main.appendChild(el('p', 'aamr-meta', c.code));
       box.appendChild(main);
       box.appendChild(el('span', 'aamr-grade', c.grade || '–'));
@@ -335,7 +341,7 @@ html.aamr-phone #htmlPageTopContainer_selectStep + .select2-container { display:
   function marksNodes(d, label, titles) {
     const out = [el('h2', 'aamr-h', `Semester ${label} marks`)];
     for (const code of d.courses) {
-      const known = titles && titles[code] && titles[code].title;
+      const known = Core.courseTitle(code, titles)?.title;
       const box = el('div', 'aamr-box');
       box.appendChild(el('p', 'aamr-name', known || code));
       if (known) box.appendChild(el('p', 'aamr-meta', code));
@@ -361,11 +367,11 @@ html.aamr-phone #htmlPageTopContainer_selectStep + .select2-container { display:
       const rows = resultRows();
       const data = rows ? parse(rows) : null;
       if (!data || !hasData(data)) nodes = note('Nothing published for this semester yet.');
-      else if (kind === 'registration') nodes = registrationNodes(data, s.label);
-      else if (kind === 'grades') nodes = gradesNodes(data, s.label);
       else {
-        const titles = await storeGet('aumsTitles');
-        nodes = marksNodes(data, s.label, titles);
+        const [titles] = await Promise.all([storeGet('aumsTitles'), Core.loadCatalog()]);
+        if (kind === 'registration') nodes = registrationNodes(data, s.label, titles);
+        else if (kind === 'grades') nodes = gradesNodes(data, s.label, titles);
+        else nodes = marksNodes(data, s.label, titles);
       }
     }
     view.textContent = '';

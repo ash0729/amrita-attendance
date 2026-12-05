@@ -62,6 +62,8 @@ class Handler(http.server.BaseHTTPRequestHandler):
     def route(self, method, form):
         parts = urlsplit(self.path)
         path = unquote(parts.path)
+        if method == 'GET' and path == '/__assets/course-lookup.json':
+            return self.serve_file(os.path.join(ROOT, 'catalog', 'course-lookup.json'))
         if method == 'GET' and path == '/__ping':
             return self.send_body(200, 'ok', 'text/plain')
         if path == '/__expire':

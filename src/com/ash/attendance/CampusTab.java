@@ -18,7 +18,13 @@ import android.widget.Toast;
 
 import org.json.JSONArray;
 import org.json.JSONObject;
+import org.json.JSONException;
 
+import java.io.BufferedReader;
+import java.io.IOException;
+import java.io.InputStreamReader;
+import java.nio.charset.StandardCharsets;
+import java.text.Normalizer;
 import java.text.SimpleDateFormat;
 import java.util.ArrayList;
 import java.util.Collections;
@@ -44,6 +50,7 @@ final class CampusTab {
 
     private final MainActivity a;
     private final SharedPreferences p;
+    private JSONObject courseCatalog;
     private String month;                       // picked class-attendance month, yyyy-MM
     private final Set<String> open = new HashSet<>();   // expanded generic tables
     private final Set<String> all = new HashSet<>();    // sections showing every row
@@ -195,6 +202,29 @@ final class CampusTab {
         return c;
     }
 
+    private static boolean hasPortalTitle(String code, String title) {
+        if (title == null || title.trim().isEmpty() || title.trim().matches("(?i)(?:[–—-]+|n/a|null|unknown|not available)")) return false;
+        String normalized = Normalizer.normalize(title, Normalizer.Form.NFKC)
+                .replaceAll("[\\s\\u200B-\\u200D\\u2060\\uFEFF]", "").replaceAll("[*#†∗□]+$", "");
+        return !code.equalsIgnoreCase(normalized);
+    }
+
+    private String courseName(String code, String portalName) {
+        if (hasPortalTitle(code, portalName)) return portalName.trim();
+        if (courseCatalog == null) {
+            try (BufferedReader reader = new BufferedReader(new InputStreamReader(
+                    a.getAssets().open("geckoview-feedback/course-lookup.json"), StandardCharsets.UTF_8))) {
+                StringBuilder json = new StringBuilder();
+                String line;
+                while ((line = reader.readLine()) != null) json.append(line);
+                courseCatalog = new JSONObject(json.toString());
+            } catch (IOException | JSONException e) {
+                courseCatalog = new JSONObject();
+            }
+        }
+        return courseCatalog.optString(code, code);
+    }
+
     private View aumsSemester(String key, JSONObject sem) {
         String label = sem.optString("label", key);
         JSONObject grades = sem.optJSONObject("grades");
@@ -217,26 +247,30 @@ final class CampusTab {
         c.addView(toggle);
         if (!open) return c;
 
+        Map<String, String> nameOf = new HashMap<>();
         Map<String, String> gradeOf = new HashMap<>();
         if (grades != null) {
             JSONArray gc = grades.optJSONArray("courses");
             for (int i = 0; gc != null && i < gc.length(); i++) {
                 JSONObject g = gc.optJSONObject(i);
-                if (g != null && !g.optString("grade").isEmpty()) gradeOf.put(g.optString("code"), g.optString("grade"));
+                if (g == null) continue;
+                String code = g.optString("code");
+                if (!g.optString("grade").isEmpty()) gradeOf.put(code, g.optString("grade"));
+                if (hasPortalTitle(code, g.optString("name"))) nameOf.put(code, g.optString("name"));
             }
         }
-        Map<String, String> nameOf = new HashMap<>();
         if (registration != null) {
             JSONArray rc = registration.optJSONArray("courses");
             for (int i = 0; rc != null && i < rc.length(); i++) {
                 JSONObject r = rc.optJSONObject(i);
                 if (r == null) continue;
-                nameOf.put(r.optString("code"), r.optString("name"));
+                String code = r.optString("code");
+                if (hasPortalTitle(code, r.optString("name"))) nameOf.put(code, r.optString("name"));
                 LinearLayout row = new LinearLayout(a);
                 row.setOrientation(LinearLayout.VERTICAL);
                 row.setPadding(0, a.dp(10), 0, 0);
-                String name = r.optString("name");
-                row.addView(a.text(name.isEmpty() ? r.optString("code") : name, 14, MainActivity.TXT, false));
+                String name = courseName(code, nameOf.get(code));
+                row.addView(a.text(name, 14, MainActivity.TXT, false));
                 StringBuilder sub = new StringBuilder(r.optString("code"));
                 if (!r.optString("credits").isEmpty()) sub.append(" · ").append(r.optString("credits")).append(" credits");
                 if (gradeOf.containsKey(r.optString("code"))) sub.append(" · grade ").append(gradeOf.get(r.optString("code")));
@@ -249,8 +283,8 @@ final class CampusTab {
             JSONArray exams = marks.optJSONArray("exams");
             for (int i = 0; mc != null && i < mc.length(); i++) {
                 String code = mc.optString(i);
-                String name = nameOf.get(code);
-                TextView h = a.text(name == null || name.isEmpty() ? code : code + " · " + name, 14, MainActivity.TXT, true);
+                String name = courseName(code, nameOf.get(code));
+                TextView h = a.text(code.equals(name) ? code : code + " · " + name, 14, MainActivity.TXT, true);
                 h.setPadding(0, a.dp(14), 0, a.dp(2));
                 c.addView(h);
                 for (int j = 0; exams != null && j < exams.length(); j++) {
