@@ -63,6 +63,18 @@ test('catalog handles legacy codes, formatting, portal overrides and unresolved 
   for (const code of ['22ADM211', '21FAK999', '19PHY102/19CHY101', 'constructor']) assert.equal(Core.courseTitle(code), null);
 });
 
+test('confirmed titles stay scoped to the site and code, and AUMS takes priority', () => {
+  const active = site('1', 'B.Tech..2025.R.CYS.1.22ADM201');
+  const other = site('2', 'B.Tech..2025.R.CYS.2.22ADM201');
+  const confirmed = { '1': { code: '22ADM201', title: 'Strategic Lessons from Mahabharata' } };
+  const [yes, no] = Core.buildCourses([active, other], {}, confirmed);
+  assert.equal(yes.title, 'Strategic Lessons from Mahabharata');
+  assert.equal(yes.titleSource, 'confirmed');
+  assert.equal(no.title, null);
+  assert.equal(Core.courseTitle('22ADM211', {}, null, confirmed['1']), null);
+  assert.equal(Core.buildCourses([active], { '22ADM201': { title: 'Portal title' } }, confirmed)[0].title, 'Portal title');
+});
+
 test('buildCourses keeps repeated truncated labels as distinct items', () => {
   const items = Core.buildCourses([site('1', 'B.Tech..2025.R.FAK.1.21FAK999'), site('2', 'B.Tech..2025.R.CYS.1.22ADM211'), site('3', 'B.Tech..2025.R.Com.16.21FAK999')]);
   assert.equal(items.length, 3);

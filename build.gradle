@@ -71,7 +71,22 @@ dependencies {
     implementation 'org.mozilla.geckoview:geckoview-arm64-v8a:160.0.20261116130455'
 }
 
+def courseConflicts = layout.projectDirectory.file('catalog/conflicts.json')
+def courseTitleChoices = layout.buildDirectory.file('generated/course-titles/course-title-choices.json')
+def generateCourseTitleChoices = tasks.register('generateCourseTitleChoices') {
+    inputs.file(courseConflicts)
+    outputs.file(courseTitleChoices)
+    doLast {
+        def conflicts = new groovy.json.JsonSlurper().parse(courseConflicts.asFile, 'UTF-8')
+        def choices = conflicts.collectEntries { code, entries -> [(code): entries.collect { it.title }] }
+        def output = courseTitleChoices.get().asFile
+        output.parentFile.mkdirs()
+        output.setText(groovy.json.JsonOutput.toJson(choices), 'UTF-8')
+    }
+}
+
 tasks.register('prepareEmbeddedFeedback', Sync) {
+    from(generateCourseTitleChoices)
     from('browser/amrita-feedback.user.js')
     from('browser/geckoview/manifest.json')
     from('browser/geckoview/attendance-bridge.js')

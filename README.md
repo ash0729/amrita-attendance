@@ -85,7 +85,7 @@ AUMS course titles
 
 - In **Campus**, tap **AUMS courses and records**. Use **Search course catalog** to look up a title or code offline.
 - Expand a saved semester to see course-level grades, registration and marks as they become available.
-- Course tiles, semester reports and saved Campus records use the title supplied by AUMS when available. The offline [curriculum catalog](catalog/README.md) supplies names for 7,165 codes. Unknown and conflicting codes stay visible so you can identify the course.
+- Course tiles, semester reports and saved Campus records use the title supplied by AUMS when available. The offline [curriculum catalog](catalog/README.md) supplies names for 7,165 codes. For a course tile with an unknown or conflicting title, tap **Verify title** to confirm a catalog suggestion or enter the title from AUMS Registration. The app remembers your choice for that class on the device.
 - The Android build bundles only the lookup dictionary. Source tables, correction history and the catalog checks are in the `catalog` directory. Run `node catalog/test-lookup.mjs` to validate the data.
 
 CGPA calculator

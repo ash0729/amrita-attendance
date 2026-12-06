@@ -49,7 +49,7 @@ globalThis.__AUMS_TEST_HOSTS = ['127.0.0.1:${PORT}'];
   }, storage: {
     local: {
       get: async (k) => {
-        const o = read(); const keys = typeof k === 'string' ? [k] : Object.keys(k || {});
+        const o = read(); const keys = typeof k === 'string' ? [k] : Array.isArray(k) ? k : Object.keys(k || {});
         const r = {}; keys.forEach((x) => { if (x in o) r[x] = o[x]; }); return r;
       },
       set: async (obj) => { const o = read(); const next = { ...o, ...obj }; const c = diff(o, next); write(next); fire(c); }
@@ -279,6 +279,33 @@ test('search finds an ambiguous course by code', async () => {
   assert(n === 1, 'one card for 22ADM211: ' + n);
   const none = await inSakai(`var i=d.getElementById('aamx-search'); i.value='zzz-none'; i.dispatchEvent(new d.defaultView.Event('input')); return d.getElementById('aamx-course-list').textContent`);
   assert(none === 'No courses match', 'empty search message: ' + none);
+});
+
+test('an uncertain course title can be verified, saved by class, and used in the course page', async () => {
+  await freshState(); await openTop(360, 780);
+  const prompt = "d.querySelector('[aria-label^=\"Verify title for 22ADM211\"]')";
+  await waitFor('verify action', () => inSakai('return !!' + prompt));
+  assert(await inSakai("return !d.querySelector('.aamx-tile[data-site=\"1001\"]').closest('.aamx-course-tile-wrap')"), 'official title has no verify action');
+  await searchFor('22ADM211');
+  await inSakai(prompt + '.click(); return true;');
+  await waitFor('suggestions', () => inSakai("return !!d.getElementById('aamx-title-choices')"));
+  const before = await inSakai("return d.getElementById('aamx-title-input').value");
+  assert(before === '', 'a suggestion must be chosen by the user');
+  await inSakai("d.querySelector('#aamx-title-dialog button[type=button]').click(); return true;");
+  await waitFor('closed prompt', () => inSakai("return !d.getElementById('aamx-title-dialog')"));
+  assert(await inSakai("return d.querySelector('.aamx-tile[data-site=\"1003\"]').textContent.includes('22ADM211')"), 'cancel preserves the code');
+  await inSakai(prompt + '.click(); return true;');
+  await waitFor('reopened suggestions', () => inSakai("return !!d.getElementById('aamx-title-choices')"));
+  await inSakai("var s=d.getElementById('aamx-title-choices'); s.value='Leadership from Ramayana'; " +
+    "s.dispatchEvent(new d.defaultView.Event('change')); d.querySelector('#aamx-title-dialog form').requestSubmit(); return true;");
+  const name = "return d.querySelector('.aamx-tile[data-site=\"1003\"] .aamx-tile-title').textContent === 'Leadership from Ramayana'";
+  await waitFor('confirmed title', () => inSakai(name));
+  await openTop(360, 780);
+  await waitFor('title after reload', () => inSakai(name));
+  await searchFor('Leadership from Ramayana');
+  assert(await inSakai("return d.querySelectorAll('.aamx-tile').length === 1"), 'search finds the confirmed tile');
+  await clickTile('1003');
+  await waitFor('course header', () => inSakai("return d.querySelector('#aamx-course h2')?.textContent === 'Leadership from Ramayana'"));
 });
 
 test('tapping a course tile opens that course (1001)', async () => {

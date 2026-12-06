@@ -1,7 +1,7 @@
 {
   "manifest_version": 2,
   "name": "Amrita Attendance and Feedback",
-  "version": "1.12",
+  "version": "1.13",
   "browser_specific_settings": {
     "gecko": {
       "id": "feedback-helper@amrita-attendance"
@@ -42,7 +42,7 @@
       "all_frames": true
     }
   ],
-  "web_accessible_resources": ["course-lookup.json"],
+  "web_accessible_resources": ["course-lookup.json", "course-title-choices.json"],
   "permissions": [
     "nativeMessaging",
     "nativeMessagingFromContent",

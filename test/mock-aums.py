@@ -64,6 +64,11 @@ class Handler(http.server.BaseHTTPRequestHandler):
         path = unquote(parts.path)
         if method == 'GET' and path == '/__assets/course-lookup.json':
             return self.serve_file(os.path.join(ROOT, 'catalog', 'course-lookup.json'))
+        if method == 'GET' and path == '/__assets/course-title-choices.json':
+            with open(os.path.join(ROOT, 'catalog', 'conflicts.json'), encoding='utf-8') as fh:
+                conflicts = json.load(fh)
+            choices = {code: [entry['title'] for entry in entries] for code, entries in conflicts.items()}
+            return self.send_body(200, json.dumps(choices), 'application/json')
         if method == 'GET' and path == '/__ping':
             return self.send_body(200, 'ok', 'text/plain')
         if path == '/__expire':

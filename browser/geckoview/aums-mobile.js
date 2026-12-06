@@ -26,6 +26,8 @@
   let scheduled = 0;
   let mainSrc0 = null;        // original src of #maincontentframe, used when the Sakai frame is gone
   let portalTitles = {};
+  let courseDataReady = false;
+  let titleChoices;
   let savedTerm = null;       // the semester chip the user picked last (storage key aumsTerm)
   const saved = new Map();    // element -> {property: [value, priority]}
 
@@ -54,18 +56,21 @@
   function sakaiDoc() { return frameDoc(frameDoc(frameDoc(document, 'maincontentframe'), 'Iframe1'), 'sakaiframeId'); }
 
   // ---------- storage (browser.storage.local, or localStorage when the page runs outside the extension) ----------
-  function storeGet(key) {
+  async function storeGetMany(keys) {
     try {
-      if (HAS_EXT) return Promise.resolve(browser.storage.local.get(key)).then((r) => (r ? r[key] : undefined)).catch(() => undefined);
-      return Promise.resolve(JSON.parse(localStorage.getItem(key) || 'null') || undefined);
-    } catch (e) { return Promise.resolve(undefined); }
+      if (HAS_EXT) return await browser.storage.local.get(keys) || {};
+      return Object.fromEntries(keys.map(key => [key, JSON.parse(localStorage.getItem(key) || 'null')]));
+    } catch (e) { return {}; }
   }
-  function storeSet(key, value) {
+  async function storeGet(key) {
+    return (await storeGetMany([key]))[key];
+  }
+  async function storeSet(key, value) {
     try {
-      if (HAS_EXT) return Promise.resolve(browser.storage.local.set({ [key]: value })).catch(() => {});
-      localStorage.setItem(key, JSON.stringify(value));
-    } catch (e) { /* storage blocked: keep the in-memory mode */ }
-    return Promise.resolve();
+      if (HAS_EXT) await browser.storage.local.set({ [key]: value });
+      else localStorage.setItem(key, JSON.stringify(value));
+      return true;
+    } catch (e) { return false; }
   }
   function storeWatch(key, fn) {
     if (HAS_EXT && browser.storage.onChanged) {
@@ -242,6 +247,80 @@
     if (a) a.click();
   }
 
+  function confirmedTitleKey(siteId) {
+    return 'aumsConfirmedTitle:' + siteId;
+  }
+
+  function loadTitleChoices() {
+    if (!titleChoices) {
+      titleChoices = (async () => {
+        if (!HAS_EXT) return {};
+        try {
+          const response = await fetch(browser.runtime.getURL('course-title-choices.json'));
+          return response.ok ? await response.json() : {};
+        } catch (e) { return {}; }
+      })();
+    }
+    return titleChoices;
+  }
+
+  function verifyCourseTitle(course, button, onSave) {
+    if (document.getElementById('aamx-title-dialog')) return;
+    const dialog = mk('dialog', { id: 'aamx-title-dialog', class: 'aamx-el', 'aria-labelledby': 'aamx-title-heading' });
+    const form = mk('form', { class: 'aamx-title-form' });
+    const heading = mk('h2', { id: 'aamx-title-heading' }, 'Verify course title');
+    const details = mk('p', {}, course.secondary);
+    const description = mk('p', {}, 'Check AUMS Registration, then enter the title for this class.');
+    const input = mk('input', { id: 'aamx-title-input', type: 'text', required: '', maxlength: '120', autocomplete: 'off' });
+    if (course.titleSource === 'confirmed') input.value = course.title;
+    const label = mk('label', { for: input.id }, 'Course title');
+    label.appendChild(input);
+    const status = mk('p', { role: 'status' });
+    const actions = mk('div', { class: 'aamx-title-actions' });
+    const cancel = mk('button', { type: 'button', class: 'aamx-chip' }, 'Cancel');
+    const confirm = mk('button', { type: 'submit', class: 'aamx-chip aamx-primary' }, 'Save title');
+    cancel.addEventListener('click', () => dialog.close());
+    actions.append(cancel, confirm);
+    form.append(heading, details, description, label, status, actions);
+    dialog.appendChild(form);
+    document.body.appendChild(dialog);
+    dialog.addEventListener('close', () => {
+      dialog.remove();
+      if (button.isConnected) button.focus();
+    }, { once: true });
+    form.addEventListener('submit', async (event) => {
+      event.preventDefault();
+      const title = Core.portalTitle(course.code, input.value).replace(/\s+/g, ' ');
+      if (!title || title.length > 120 || /[\u0000-\u001f\u007f]/.test(title)) {
+        status.textContent = 'Enter a course title for ' + course.code + '.';
+        return;
+      }
+      confirm.disabled = true;
+      const saved = { code: course.code, title };
+      if (await storeSet(confirmedTitleKey(course.siteId), saved)) {
+        if (dialog.open) dialog.close();
+        onSave(saved);
+      } else {
+        confirm.disabled = false;
+        status.textContent = 'Could not save this title on the device. Try again.';
+      }
+    });
+    dialog.showModal();
+    dialog.scrollIntoView({ block: 'center' });
+    cancel.focus();
+    loadTitleChoices().then((choices) => {
+      const options = choices[course.code];
+      if (!dialog.isConnected || !options?.length) return;
+      const select = mk('select', { id: 'aamx-title-choices' });
+      select.appendChild(mk('option', { value: '' }, 'Choose a suggested title'));
+      for (const title of options) select.appendChild(mk('option', { value: title }, title));
+      select.addEventListener('change', () => { if (select.value) input.value = select.value; });
+      const suggestion = mk('label', { for: select.id }, 'Catalog suggestions');
+      suggestion.appendChild(select);
+      form.insertBefore(suggestion, label);
+    });
+  }
+
   function renderPortal() {
     if (document.getElementById('aamx-courses')) return;
     const target = document.getElementById('content') || document.querySelector('main') || document.body;
@@ -260,6 +339,8 @@
 
     let courses = [];
     let terms = [];
+    let confirmedTitles = {};
+    let confirmedTitlesReady = false;
     let selected = null;
     // One tile per course: tapping it opens the course in the Sakai frame.
     function courseTile(c) {
@@ -271,7 +352,20 @@
       tile.appendChild(mk('span', { class: 'aamx-tile-title aamx-el' }, c.display));
       if (sub) tile.appendChild(mk('span', { class: 'aamx-tile-meta aamx-el' }, sub));
       tile.addEventListener('click', () => openSite(c.siteId));
-      return tile;
+      if (!confirmedTitlesReady || !c.code || (c.title && c.titleSource !== 'confirmed')) return tile;
+      const wrap = mk('div', { class: 'aamx-course-tile-wrap' });
+      const label = c.title ? 'Edit title' : 'Verify title';
+      const verify = mk('button', { type: 'button', class: 'aamx-verify-title', 'aria-label': label + ' for ' + meta }, label);
+      verify.addEventListener('click', () => verifyCourseTitle(c, verify, (saved) => {
+        if (!panel.isConnected) return;
+        confirmedTitles[c.siteId] = saved;
+        courses = Core.buildCourses(entries, portalTitles, confirmedTitles);
+        draw();
+        const refreshedTile = Array.from(list.querySelectorAll('.aamx-tile')).find(tile => tile.dataset.site === c.siteId);
+        (refreshedTile || input).focus();
+      }));
+      wrap.append(tile, verify);
+      return wrap;
     }
     // One chip per semester, hidden when there is only one. A search ignores the selection: no chip is selected and
     // every match shows under its term header.
@@ -315,6 +409,13 @@
     terms = [...new Set(courses.map((c) => c.term))];
     selected = Core.pickDefaultTerm(courses, savedTerm);
     draw();
+    storeGetMany(courses.map(c => confirmedTitleKey(c.siteId))).then((titles) => {
+      if (!panel.isConnected) return;
+      confirmedTitles = Object.fromEntries(courses.map(c => [c.siteId, titles[confirmedTitleKey(c.siteId)]]));
+      confirmedTitlesReady = true;
+      courses = Core.buildCourses(entries, portalTitles, confirmedTitles);
+      draw();
+    });
   }
 
   // ---------- course home: header card, chips, pending Resources hop ----------
@@ -340,7 +441,15 @@
     const t = info ? Core.courseTitle(info.code, portalTitles) : null;
     const head = mk('section', { id: 'aamx-course', class: 'aamx-el', 'aria-label': 'Course', lang: 'en' });
     const title = t ? t.title : (info ? info.code + (info.section ? ' · ' + info.section : '') : 'Course');
-    head.appendChild(mk('h2', { class: 'aamx-el' }, title));
+    const heading = mk('h2', { class: 'aamx-el' }, title);
+    head.appendChild(heading);
+    const siteId = siteIdFromHref(location.href);
+    if (info && siteId && t?.source !== 'portal') {
+      storeGet(confirmedTitleKey(siteId)).then((confirmed) => {
+        const updated = Core.courseTitle(info.code, portalTitles, null, confirmed);
+        if (updated && head.isConnected) heading.textContent = updated.title;
+      });
+    }
     if (info) head.appendChild(mk('p', { class: 'aamx-card-meta aamx-el' }, [info.code, info.section].filter(Boolean).join(' · ')));
     const chips = mk('div', { id: 'aamx-chips', class: 'aamx-el' });
     // Resources goes first and is the accent-filled chip; the other tools are white boxes.
@@ -515,8 +624,8 @@
     sizeFrames();
     const f = { hasShowForm: !!document.querySelector('form#showForm'), hasCollectionInput: !!document.querySelector('form#showForm input[name="collectionId"]') };
     const kind = Core.pageKind(location, f);
-    if (kind === 'portal-home') renderPortal();
-    else if (kind === 'course') renderCourse();
+    if (kind === 'portal-home' && courseDataReady) renderPortal();
+    else if (kind === 'course' && courseDataReady) renderCourse();
     else if (kind === 'resources') renderResources();
     renderExpired(kind);
   }
@@ -542,10 +651,8 @@
     Promise.all([storeGet('aumsTitles'), storeGet('aumsTerm'), PATH.startsWith('/portal') && Core.loadCatalog()]).then(([t, term]) => {
       portalTitles = t && typeof t === 'object' ? t : {};
       savedTerm = typeof term === 'string' ? term : null;
-      if (mode === 'mobile') {
-        document.querySelectorAll('#aamx-courses, #aamx-course').forEach((n) => n.remove());
-        run();
-      }
+      courseDataReady = true;
+      if (mode === 'mobile') run();
     });
     storeGet('aumsLayout').then((v) => setMode(v === 'original' ? 'original' : 'mobile'));
   }
@@ -589,6 +696,19 @@ body { margin: 0 !important; background-color: #eef0f7 !important; }
 .aamx-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(104px, 1fr)); gap: 8px; }
 .aamx-tile { display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 4px; width: 100%; min-width: 0; min-height: 56px; padding: 12px 6px !important; margin: 0 !important; border: 0 !important; border-radius: 16px !important; background: #ffffff !important; box-shadow: 0 1px 4px rgba(30,40,90,.07) !important; color: var(--aamx-accent) !important; font: 14px/1.3 system-ui, -apple-system, "Segoe UI", sans-serif !important; text-transform: none !important; letter-spacing: .02em; text-align: center; cursor: pointer; color-scheme: light; }
 .aamx-tile:active { background: var(--aamx-accent-press) !important; }
+.aamx-course-tile-wrap { display: flex; flex-direction: column; min-width: 0; gap: 2px; }
+.aamx-course-tile-wrap .aamx-tile { flex: 1 1 auto; }
+.aamx-verify-title { min-height: 44px; padding: 4px; border: 0; border-radius: 12px; background: transparent; color: var(--aamx-accent); font: 13px system-ui, sans-serif; text-decoration: underline; cursor: pointer; }
+#aamx-title-dialog { box-sizing: border-box; width: min(390px, calc(100% - 24px)); max-height: calc(100% - 24px); padding: 18px; border: 0; border-radius: 16px; background: #fff; color: #1d1f2b; color-scheme: light; }
+#aamx-title-dialog::backdrop { background: rgba(15, 20, 35, .45); }
+.aamx-title-form { display: grid; min-width: 0; gap: 10px; font: 14px/1.4 system-ui, sans-serif; }
+.aamx-title-form h2 { margin: 0; color: var(--aamx-accent); font-size: 19px; }
+.aamx-title-form p { margin: 0; overflow-wrap: anywhere; }
+.aamx-title-form p:empty { display: none; }
+.aamx-title-form label { display: grid; gap: 4px; min-width: 0; }
+.aamx-title-form input, .aamx-title-form select { box-sizing: border-box; width: 100%; min-width: 0; min-height: 44px; padding: 6px; border: 1px solid #d5d8e0; border-radius: 8px; background: #fff; color: #1d1f2b; font: 16px system-ui, sans-serif; }
+.aamx-title-actions { display: flex; flex-wrap: wrap; justify-content: flex-end; gap: 8px; }
+
 .aamx-tile-title { display: block; color: var(--aamx-accent); font-size: 14px; }
 .aamx-tile-meta { display: block; color: #6b6f80; font-size: 12px; }
 .aamx-card-meta, .aamx-row-meta, .aamx-trail { color: #6b6f80; font-size: 14px; margin: 2px 0 8px !important; }

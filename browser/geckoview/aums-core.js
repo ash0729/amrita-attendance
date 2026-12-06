@@ -42,17 +42,19 @@
       && normalizeCode(title) !== code ? title : '';
   }
 
-  function courseTitle(rawCode, portalTitles, rowTitle) {
+  function courseTitle(rawCode, portalTitles, rowTitle, confirmed) {
     const code = normalizeCode(rawCode);
     if (!code) return null;
     const saved = portalTitles && portalTitles[code];
     const live = portalTitle(code, rowTitle) || portalTitle(code, saved && saved.title);
     if (live) return { title: live, source: 'portal' };
+    const manual = confirmed && confirmed.code === code && portalTitle(code, confirmed.title);
+    if (manual) return { title: manual, source: 'confirmed' };
     return Object.prototype.hasOwnProperty.call(catalog, code) ? { title: catalog[code], source: 'catalog' } : null;
   }
 
   // entries: [{siteId, classId, label, term}] in display order. First entry per siteId wins.
-  function buildCourses(entries, portalTitles) {
+  function buildCourses(entries, portalTitles, confirmedTitles) {
     const seen = new Set();
     const out = [];
     for (const e of entries || []) {
@@ -63,7 +65,7 @@
       const info = parseClassId(e.classId);
       const code = info ? info.code : '';
       const section = info ? info.section : '';
-      const t = courseTitle(code, portalTitles);
+      const t = courseTitle(code, portalTitles, null, confirmedTitles?.[siteId]);
       const title = t ? t.title : null;
       let display;
       if (title) display = title;
