@@ -1,0 +1,22 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 390 766" role="img" aria-label="CGPA calculator screen with fictional sample data" font-family="system-ui, sans-serif">
+<title>CGPA calculator screen with fictional sample data</title>
+<rect x="0" y="0" width="390" height="766" rx="24" fill="#171522" stroke="none"/>
+<text x="24" y="35" font-size="12" fill="#ffbb80" font-weight="700">AMRITA ATTENDANCE</text>
+<text x="24" y="75" font-size="31" fill="#faf8fc" font-weight="700">CGPA calculator</text>
+<rect x="24" y="97" width="342" height="30" rx="15" fill="#262431" stroke="#494451"/>
+<text x="38" y="117" font-size="11" fill="#c1b9c9" font-weight="700">DEMO  /  SAMPLE DATA</text>
+<rect x="24" y="692" width="342" height="48" rx="24" fill="#262431" stroke="#494451"/>
+<text x="44" y="722" font-size="13" fill="#ffbb80" font-weight="650">Attendance</text>
+<text x="162" y="722" font-size="13" fill="#c1b9c9" font-weight="650">Campus</text>
+<text x="273" y="722" font-size="13" fill="#c1b9c9" font-weight="650">Feedback</text>
+<text x="25" y="167" font-size="15" fill="#c1b9c9" font-weight="400">Enter each semester’s SGPA and credits.</text>
+<rect x="24" y="193" width="342" height="75" rx="19" fill="#262431" stroke="#494451"/>
+<text x="44" y="223" font-size="17" fill="#faf8fc" font-weight="650">Semester 1</text>
+<text x="44" y="247" font-size="13" fill="#c1b9c9" font-weight="400">SGPA  8.00     Graded credits  20</text>
+<rect x="24" y="284" width="342" height="75" rx="19" fill="#262431" stroke="#494451"/>
+<text x="44" y="314" font-size="17" fill="#faf8fc" font-weight="650">Semester 2</text>
+<text x="44" y="338" font-size="13" fill="#c1b9c9" font-weight="400">SGPA  9.00     Graded credits  20</text>
+<rect x="24" y="375" width="342" height="75" rx="19" fill="#262431" stroke="#494451"/>
+<text x="44" y="405" font-size="17" fill="#faf8fc" font-weight="650">Estimated CGPA  8.50</text>
+<text x="44" y="429" font-size="13" fill="#c1b9c9" font-weight="400">Based on two sample semesters</text>
+</svg>

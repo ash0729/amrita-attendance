@@ -1,0 +1,28 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 390 766" role="img" aria-label="Attendance screen with fictional sample data" font-family="system-ui, sans-serif">
+<title>Attendance screen with fictional sample data</title>
+<rect x="0" y="0" width="390" height="766" rx="24" fill="#171522" stroke="none"/>
+<text x="24" y="35" font-size="12" fill="#ffbb80" font-weight="700">AMRITA ATTENDANCE</text>
+<text x="24" y="75" font-size="31" fill="#faf8fc" font-weight="700">Attendance</text>
+<rect x="24" y="97" width="342" height="30" rx="15" fill="#262431" stroke="#494451"/>
+<text x="38" y="117" font-size="11" fill="#c1b9c9" font-weight="700">DEMO  /  SAMPLE DATA</text>
+<rect x="24" y="692" width="342" height="48" rx="24" fill="#262431" stroke="#494451"/>
+<text x="44" y="722" font-size="13" fill="#ffbb80" font-weight="650">Attendance</text>
+<text x="162" y="722" font-size="13" fill="#c1b9c9" font-weight="650">Campus</text>
+<text x="273" y="722" font-size="13" fill="#c1b9c9" font-weight="650">Feedback</text>
+<rect x="24" y="147" width="342" height="75" rx="19" fill="#262431" stroke="#494451"/>
+<text x="44" y="177" font-size="17" fill="#faf8fc" font-weight="650">Sample semester</text>
+<text x="44" y="201" font-size="13" fill="#c1b9c9" font-weight="400">Select semester   ▾</text>
+<rect x="24" y="238" width="342" height="155" rx="19" fill="#262431" stroke="#494451"/>
+<circle cx="93" cy="314" r="39" fill="none" stroke="#494451" stroke-width="7"/>
+<circle cx="93" cy="314" r="39" fill="none" stroke="#ffbb80" stroke-width="7" pathLength="100" stroke-dasharray="90 10" stroke-linecap="round" transform="rotate(-90 93 314)"/>
+<text x="74" y="320" font-size="17" fill="#faf8fc" font-weight="700">90%</text>
+<text x="157" y="290" font-size="11" fill="#c1b9c9" font-weight="700">OVERALL ATTENDANCE</text>
+<text x="157" y="326" font-size="28" fill="#faf8fc" font-weight="700">27 of 30</text>
+<text x="157" y="351" font-size="14" fill="#c1b9c9" font-weight="400">Classes attended</text>
+<rect x="24" y="409" width="342" height="75" rx="19" fill="#262431" stroke="#494451"/>
+<text x="44" y="439" font-size="17" fill="#faf8fc" font-weight="650">Sample course A</text>
+<text x="44" y="463" font-size="13" fill="#c1b9c9" font-weight="400">18 of 20 classes attended  ·  90%</text>
+<rect x="24" y="500" width="342" height="75" rx="19" fill="#262431" stroke="#494451"/>
+<text x="44" y="530" font-size="17" fill="#faf8fc" font-weight="650">Sample course B</text>
+<text x="44" y="554" font-size="13" fill="#c1b9c9" font-weight="400">9 of 10 classes attended  ·  90%</text>
+</svg>

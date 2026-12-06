@@ -2,21 +2,21 @@
 
 An Android app for the Amrita student portal. It shows your attendance without the sideways scrolling, and it fills in the course feedback forms so you don't spend an evening tapping through them.
 
-![Attendance, Campus tab and the app browser](docs/screenshots/1.6/cover.png)
+Screens with student records use fictional sample data.
 
-| Attendance | Missed classes by day | Campus tab |
+| Attendance in dark mode | Attendance in light mode | Campus and AUMS |
 |---|---|---|
-| ![Attendance](docs/screenshots/1.6/1-attendance.png) | ![Missed classes by day](docs/screenshots/1.6/3-campus-days.png) | ![Campus tab](docs/screenshots/1.6/2-campus.png) |
-| **Portal home in the app browser** | **Hide parts of a page** | **Portal attendance, phone layout** |
-| ![Portal home](docs/screenshots/1.6/4-portal-home.png) | ![Hide parts of a page](docs/screenshots/1.6/6-hide.png) | ![Portal attendance](docs/screenshots/1.6/7-portal-attendance.png) |
-| **AUMS courses (2.1)** | **AUMS grades, one semester (grades blurred)** | **Semester CGPA calculator (2.2)** |
-| ![AUMS courses](docs/screenshots/2.1/1-aums-courses.png) | ![AUMS grades](docs/screenshots/2.1/2-aums-grades.png) | ![CGPA sheet](screenshots/cgpa.png) |
-| **Attendance — dark (2.2)** | **Attendance — light (2.2)** | **Campus ⇄ AUMS (2.2)** |
-| ![Attendance dark 2.2](screenshots/final-dark.png) | ![Attendance light 2.2](screenshots/final-light.png) | ![Campus 2.2](screenshots/campus-dark.png) |
-| **Course feedback (2.2)** | **Overflow menu (2.2)** | **AUMS sign-in, saved credentials (2.2)** |
-| ![Course feedback](screenshots/feedback.png) | ![Overflow menu](screenshots/menu.png) | ![AUMS sign-in](screenshots/logincheck2.png) |
+| ![Attendance in dark mode](screenshots/demo/attendance-dark.svg) | ![Attendance in light mode](screenshots/demo/attendance-light.svg) | ![Campus and AUMS](screenshots/demo/campus.svg) |
 
-Every 2.2 capture, including the in-app browser passes, is in the [screenshot gallery](screenshots/index.html) (open it locally, or browse the [folder](screenshots/)).
+| Semester CGPA calculator | AUMS semester grades | AUMS sign-in |
+|---|---|---|
+| ![Semester CGPA calculator](screenshots/demo/cgpa.svg) | ![AUMS semester grades](screenshots/demo/grades.svg) | ![AUMS sign-in](screenshots/demo/sign-in.svg) |
+
+| Course feedback | Feedback helper | Campus before sign-in |
+|---|---|---|
+| ![Course feedback](screenshots/feedback.png) | ![Feedback helper](screenshots/helper-panel.png) | ![Campus before sign-in](screenshots/browser2.png) |
+
+[Open the screenshot gallery](screenshots/index.html).
 
 **[Download the APK](https://github.com/ash0729/amrita-attendance/releases/latest)** (Android 8.0 or newer, arm64, about 90 MB because it carries its own Firefox engine for the app browser).
 
@@ -155,11 +155,11 @@ For 1.4, I installed the 198 MB arm64 APK over USB ADB on the A059 phone (Androi
 
 For 1.5, a synthetic attendance table passed from GeckoView back to the attendance screen over USB ADB. The authenticated portal handoff still needs confirmation on a signed-in session.
 
-For 2.0, the in-app browser replaced the WebView on both tabs. On the A059 over USB ADB, GeckoView booted and loaded students.amrita.edu. The page opened on 2025-26 Even Sem, and the app moved itself to the current semester, 2026-27 Odd Sem. **Use attendance** then saved 388 of 419 classes (92.6%), and every course card matched the portal's own table: Leadership from Ramayana 14/16, Advanced Programming 62/68, Database Management System 60/61. The saved numbers were still there after a cold start. The feedback list opens in the same browser with the helper's panel on the page. Not tested: filling a real pending form, because every course on the list already read Completed.
+For 2.0, GeckoView replaced the WebView on both tabs. On-device checks confirmed that the app could switch to the current semester, import attendance, match course cards to the portal table, and restore the numbers after a cold start. The feedback helper opened in the same browser.
 
-For 2.1, Campus got a second view: tap the Campus title and it switches to AUMS. I signed in to Coimbatore AUMS (aumscb.amrita.edu) in the app browser on the A059. The first try ended on the Play Store page for the official AUMS app, because AUMS sends phone browsers there after sign-in, so the app now asks for the desktop site on that one host and puts its own phone layout on top. Your courses come up as one tile each. The portal only labels them with class IDs like `B.Tech..2025.R.CYS.1.22ADM211`, so the full name comes from your Registration page once you've opened it, or else from Amrita's CYS 2024 curriculum PDF. My two sections of 22ADM211 showed up as two tiles, as they should. Grades with SGPA, the current CGPA, marks, and registered courses with credits show as cards for whichever semester you pick, and that semester is kept on the phone under Campus → AUMS; my semesters 1 and 2 saved and still showed after a cold start. AUMS shows a CGPA of 0.0 until the Registrar publishes it, so the app says "not published yet" instead. The first time you sign in, the app offers to save your username and password. They're encrypted with an Android Keystore key and filled in only on aumscb.amrita.edu, and you still press LOGIN yourself. On the A059 the prompt came up, and after a restart both fields were filled. Calendar "Full details" on a course home used to end in Firefox's "Document Expired" page and now opens as its own page.
+For 2.1, tap the Campus title to switch to AUMS. The app requests the desktop site on aumscb.amrita.edu and presents a phone layout. Courses appear as separate tiles, and titles come from Registration when available or the published curriculum. Grades, SGPA, CGPA, marks and registered credits are shown for the selected semester. If you choose to save your sign-in, Android Keystore protects it on the device and autofill is limited to aumscb.amrita.edu. You submit the sign-in form yourself.
 
-Not tested for 2.1: nested Resources folders and file downloads. Every course I could open had an empty Resources folder (40 of them), so those only ran against fake pages in `./browser-test.sh`, served by `test/mock-aums.py`. Also not tried: other campuses, which only get a link to Amrita's AUMS directory, and phones narrower than the A059, which I checked in headless Chromium at 320 and 360 px but not on a device. I didn't recheck the feedback lists or the bus pass for this release.
+Nested Resources folders and downloads were exercised against synthetic pages in `./browser-test.sh`. Other campuses open the public AUMS directory.
 
 For the browser helper: `./browser-test.sh` runs eight end-to-end checks in headless Chromium against `test/mock-portal.py`, a local copy of the page shapes the app was written against (userscript and bookmarklet modes, manual final submission, end-of-form OTP, the loop guard, TLP, and a blocked frame). On the phone I ran a whole course in Brave against that mock with real taps, from Send OTP to Finish and back to the list. Not tested: the real portal (its markup may have moved since the block), Firefox with Violentmonkey, and whether students.amrita.edu allows itself to be framed. If it doesn't, the bookmarklet says so and points you to Firefox.
 

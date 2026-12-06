@@ -1,0 +1,23 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 390 766" role="img" aria-label="AUMS sign-in screen with fictional sample data" font-family="system-ui, sans-serif">
+<title>AUMS sign-in screen with fictional sample data</title>
+<rect x="0" y="0" width="390" height="766" rx="24" fill="#171522" stroke="none"/>
+<text x="24" y="35" font-size="12" fill="#ffbb80" font-weight="700">AMRITA ATTENDANCE</text>
+<text x="24" y="75" font-size="31" fill="#faf8fc" font-weight="700">AUMS sign-in</text>
+<rect x="24" y="97" width="342" height="30" rx="15" fill="#262431" stroke="#494451"/>
+<text x="38" y="117" font-size="11" fill="#c1b9c9" font-weight="700">DEMO  /  SAMPLE DATA</text>
+<rect x="24" y="692" width="342" height="48" rx="24" fill="#262431" stroke="#494451"/>
+<text x="44" y="722" font-size="13" fill="#c1b9c9" font-weight="650">Attendance</text>
+<text x="162" y="722" font-size="13" fill="#ffbb80" font-weight="650">Campus</text>
+<text x="273" y="722" font-size="13" fill="#c1b9c9" font-weight="650">Feedback</text>
+<rect x="24" y="147" width="342" height="60" rx="19" fill="#262431" stroke="#494451"/>
+<text x="45" y="184" font-size="15" fill="#c1b9c9" font-weight="400">https://aumscb.amrita.edu</text>
+<rect x="24" y="224" width="342" height="345" rx="19" fill="#262431" stroke="#494451"/>
+<text x="45" y="272" font-size="24" fill="#faf8fc" font-weight="700">Sign in</text>
+<text x="46" y="312" font-size="13" fill="#c1b9c9" font-weight="650">Username</text>
+<rect x="45" y="321" width="298" height="40" rx="8" fill="#171522" stroke="#494451"/>
+<text x="46" y="392" font-size="13" fill="#c1b9c9" font-weight="650">Password</text>
+<rect x="45" y="401" width="298" height="40" rx="8" fill="#171522" stroke="#494451"/>
+<rect x="45" y="473" width="298" height="46" rx="23" fill="#ffbb80" stroke="none"/>
+<text x="170" y="502" font-size="15" fill="#171522" font-weight="700">Login</text>
+<text x="45" y="546" font-size="13" fill="#c1b9c9" font-weight="400">Sample form with empty fields</text>
+</svg>
