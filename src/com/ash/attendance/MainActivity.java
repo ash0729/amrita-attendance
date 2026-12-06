@@ -721,8 +721,8 @@ public class MainActivity extends Activity {
     void maybeShowWhatsNew() {
         if (prefs.getInt("whatsNewSeen", 0) >= WHATS_NEW_ID || updater.busy()) return;
         String[] lines = {
-                "\u2022 AUMS in Campus: tap the Campus title to switch to AUMS.",
-                "\u2022 Coimbatore courses with full titles, search, and quick Resources.",
+                "\u2022 Open AUMS courses and records from the Campus tab.",
+                "\u2022 Search the offline course catalog by title or code.",
                 "\u2022 Grades, SGPA, CGPA, marks and registered courses saved on your phone.",
                 "\u2022 Save your AUMS sign-in once and it\u2019s filled in next time.",
                 "\u2022 Tabs are now Attendance, Campus, Feedback.",

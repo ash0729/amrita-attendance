@@ -6,19 +6,25 @@ import android.content.Intent;
 import android.content.SharedPreferences;
 import android.graphics.Typeface;
 import android.net.Uri;
+import android.text.Editable;
+import android.text.InputType;
 import android.text.SpannableString;
 import android.text.Spanned;
+import android.text.TextWatcher;
 import android.text.style.ForegroundColorSpan;
 import android.view.Gravity;
 import android.view.View;
+import android.view.WindowManager;
+import android.widget.EditText;
 import android.widget.HorizontalScrollView;
 import android.widget.LinearLayout;
+import android.widget.ScrollView;
 import android.widget.TextView;
 import android.widget.Toast;
 
 import org.json.JSONArray;
-import org.json.JSONObject;
 import org.json.JSONException;
+import org.json.JSONObject;
 
 import java.io.BufferedReader;
 import java.io.IOException;
@@ -47,6 +53,7 @@ final class CampusTab {
     static final String AUMS_ENTRY = "https://aumscb.amrita.edu/aums/Jsp/Core_Common/index.jsp?task=off";
     static final String AUMS_DIRECTORY = "https://www.amrita.edu/aums/";
     private static final int SHOWN = 8;
+    private static final int COURSE_RESULTS_LIMIT = 40;
 
     private final MainActivity a;
     private final SharedPreferences p;
@@ -106,17 +113,18 @@ final class CampusTab {
     private void top(LinearLayout list) {
         List<TextView> actions = new ArrayList<>();
         actions.add(button("Open portal in app browser", true, v -> a.openCampusBrowser(PORTAL)));
+        actions.add(button("AUMS courses and records", false, v -> toggleView()));
         if (officialInstalled()) actions.add(button("Open myAmrita", false, v -> a.openOfficial()));
         list.addView(a.introCard("Campus", "Open a portal page in the app browser, then tap “Use this page” to keep a copy "
                 + "here. Nothing is sent anywhere.", actions.toArray(new TextView[0])));
     }
 
     private void aums(LinearLayout list) {
-        list.addView(header("AUMS", null));
         TextView open = button("Open Coimbatore AUMS", true, v -> a.openCampusBrowser(AUMS_ENTRY));
-        TextView browser = button("Open in browser", false, v -> openInBrowser(AUMS_ENTRY));
-        LinearLayout c = a.introCard("Courses and resources", "Coimbatore AUMS with a phone layout for your courses and "
-                + "their Resources. Sign in with your Amrita account.", open, browser);
+        TextView browser = button("Open in external browser", false, v -> openInBrowser(AUMS_ENTRY));
+        TextView catalog = button("Search course catalog", false, v -> showCourseCatalog());
+        LinearLayout c = a.introCard("Courses and resources", "Sign in to see your courses, grades and marks.",
+                open, catalog, browser);
         TextView other = a.text("Other campuses", 13, MainActivity.ACCENT, true);
         other.setGravity(Gravity.CENTER);
         other.setMinHeight(a.dp(48));
@@ -125,6 +133,7 @@ final class CampusTab {
         Glass.pressable(other);
         c.addView(other, new LinearLayout.LayoutParams(-1, -2));
         list.addView(c);
+        list.addView(header("Saved records", null));
         aumsRecords(list);
         if (LoginVault.has(a)) list.addView(forgetLogin());
     }
@@ -210,7 +219,10 @@ final class CampusTab {
     }
 
     private String courseName(String code, String portalName) {
-        if (hasPortalTitle(code, portalName)) return portalName.trim();
+        return hasPortalTitle(code, portalName) ? portalName.trim() : courseCatalog().optString(code, code);
+    }
+
+    private JSONObject courseCatalog() {
         if (courseCatalog == null) {
             try (BufferedReader reader = new BufferedReader(new InputStreamReader(
                     a.getAssets().open("geckoview-feedback/course-lookup.json"), StandardCharsets.UTF_8))) {
@@ -222,7 +234,86 @@ final class CampusTab {
                 courseCatalog = new JSONObject();
             }
         }
-        return courseCatalog.optString(code, code);
+        return courseCatalog;
+    }
+
+    private void showCourseCatalog() {
+        JSONObject catalog = courseCatalog();
+        Set<String> codes = new TreeSet<>();
+        catalog.keys().forEachRemaining(codes::add);
+        LinearLayout content = new LinearLayout(a);
+        content.setOrientation(LinearLayout.VERTICAL);
+        content.setPadding(a.dp(20), 0, a.dp(20), a.dp(8));
+        EditText search = new EditText(a);
+        search.setSingleLine(true);
+        search.setInputType(InputType.TYPE_CLASS_TEXT | InputType.TYPE_TEXT_FLAG_NO_SUGGESTIONS);
+        search.setHint("Search by course code or title");
+        search.setTextColor(MainActivity.TXT);
+        search.setHintTextColor(MainActivity.DIM);
+        content.addView(search);
+        TextView status = a.text("", 13, MainActivity.DIM, false);
+        status.setAccessibilityLiveRegion(View.ACCESSIBILITY_LIVE_REGION_POLITE);
+        content.addView(status, gap(8));
+        LinearLayout results = new LinearLayout(a);
+        results.setOrientation(LinearLayout.VERTICAL);
+        ScrollView scroll = new ScrollView(a);
+        scroll.addView(results);
+        content.addView(scroll, new LinearLayout.LayoutParams(-1, 0, 1));
+        showCourseMatches("", catalog, codes, status, results);
+        search.addTextChangedListener(new TextWatcher() {
+            @Override public void beforeTextChanged(CharSequence s, int start, int count, int after) { }
+            @Override public void onTextChanged(CharSequence s, int start, int before, int count) {
+                showCourseMatches(s.toString(), catalog, codes, status, results);
+                scroll.scrollTo(0, 0);
+            }
+            @Override public void afterTextChanged(Editable s) { }
+        });
+        AlertDialog dialog = GlassDialog.show(a, new AlertDialog.Builder(a).setTitle("Offline course catalog")
+                .setView(content).setNegativeButton("Close", null));
+        int height = Math.round(a.getResources().getDisplayMetrics().heightPixels * .82f);
+        if (dialog.getWindow() != null) {
+            dialog.getWindow().setLayout(-1, height);
+            dialog.getWindow().setSoftInputMode(WindowManager.LayoutParams.SOFT_INPUT_ADJUST_RESIZE
+                    | WindowManager.LayoutParams.SOFT_INPUT_STATE_ALWAYS_HIDDEN);
+        }
+    }
+
+    private void showCourseMatches(String input, JSONObject catalog, Set<String> codes, TextView status, LinearLayout results) {
+        results.removeAllViews();
+        String query = input.trim().toLowerCase(Locale.ROOT);
+        if (codes.isEmpty()) {
+            status.setText("Course catalog unavailable.");
+            return;
+        }
+        if (query.isEmpty()) {
+            status.setText("Search " + codes.size() + " courses. Titles are available offline.");
+            return;
+        }
+        String codeQuery = Normalizer.normalize(query, Normalizer.Form.NFKC).toUpperCase(Locale.ROOT).replaceAll("\s+", "");
+        List<String> shown = new ArrayList<>();
+        int count = 0;
+        for (String code : codes) {
+            String title = catalog.optString(code);
+            if (!code.contains(codeQuery) && !title.toLowerCase(Locale.ROOT).contains(query)) continue;
+            count++;
+            if (code.equals(codeQuery)) shown.add(0, code);
+            else if (shown.size() < COURSE_RESULTS_LIMIT) shown.add(code);
+        }
+        if (count == 0) status.setText("No matching courses.");
+        else if (count > COURSE_RESULTS_LIMIT) status.setText("Showing " + COURSE_RESULTS_LIMIT + " of " + count + " matches.");
+        else status.setText(count == 1 ? "1 match" : count + " matches");
+        for (String code : shown.subList(0, Math.min(shown.size(), COURSE_RESULTS_LIMIT))) {
+            results.addView(aumsCourseRow(catalog.optString(code), code));
+        }
+    }
+
+    private View aumsCourseRow(String name, String details) {
+        LinearLayout row = new LinearLayout(a);
+        row.setOrientation(LinearLayout.VERTICAL);
+        row.setPadding(0, a.dp(10), 0, a.dp(6));
+        row.addView(a.text(name, 14, MainActivity.TXT, false));
+        if (!details.isEmpty()) row.addView(a.text(details, 12, MainActivity.DIM, false));
+        return row;
     }
 
     private View aumsSemester(String key, JSONObject sem) {
@@ -248,14 +339,17 @@ final class CampusTab {
         if (!open) return c;
 
         Map<String, String> nameOf = new HashMap<>();
-        Map<String, String> gradeOf = new HashMap<>();
+        Map<String, String> gradeOf = new LinkedHashMap<>();
+        Set<String> registered = new HashSet<>();
         if (grades != null) {
             JSONArray gc = grades.optJSONArray("courses");
             for (int i = 0; gc != null && i < gc.length(); i++) {
                 JSONObject g = gc.optJSONObject(i);
                 if (g == null) continue;
                 String code = g.optString("code");
-                if (!g.optString("grade").isEmpty()) gradeOf.put(code, g.optString("grade"));
+                String grade = g.optString("grade");
+                if (grade.isEmpty()) gradeOf.putIfAbsent(code, grade);
+                else gradeOf.put(code, grade);
                 if (hasPortalTitle(code, g.optString("name"))) nameOf.put(code, g.optString("name"));
             }
         }
@@ -266,17 +360,13 @@ final class CampusTab {
                 if (r == null) continue;
                 String code = r.optString("code");
                 if (hasPortalTitle(code, r.optString("name"))) nameOf.put(code, r.optString("name"));
-                LinearLayout row = new LinearLayout(a);
-                row.setOrientation(LinearLayout.VERTICAL);
-                row.setPadding(0, a.dp(10), 0, 0);
-                String name = courseName(code, nameOf.get(code));
-                row.addView(a.text(name, 14, MainActivity.TXT, false));
-                StringBuilder sub = new StringBuilder(r.optString("code"));
-                if (!r.optString("credits").isEmpty()) sub.append(" · ").append(r.optString("credits")).append(" credits");
-                if (gradeOf.containsKey(r.optString("code"))) sub.append(" · grade ").append(gradeOf.get(r.optString("code")));
-                row.addView(a.text(sub.toString(), 12, MainActivity.DIM, false));
-                c.addView(row);
+                registered.add(code);
+                addSavedCourse(c, code, nameOf.get(code), r.optString("credits"), gradeOf.get(code));
             }
+        }
+        for (Map.Entry<String, String> entry : gradeOf.entrySet()) {
+            String code = entry.getKey();
+            if (!registered.contains(code)) addSavedCourse(c, code, nameOf.get(code), "", entry.getValue());
         }
         if (marks != null) {
             JSONArray mc = marks.optJSONArray("courses");
@@ -302,9 +392,18 @@ final class CampusTab {
         return c;
     }
 
+    private void addSavedCourse(LinearLayout card, String code, String portalName, String credits, String grade) {
+        String name = courseName(code, portalName);
+        List<String> details = new ArrayList<>();
+        if (!name.equals(code)) details.add(code);
+        if (!credits.isEmpty()) details.add(credits + " credits");
+        if (grade != null && !grade.isEmpty()) details.add("Grade " + grade);
+        card.addView(aumsCourseRow(name, String.join(" · ", details)));
+    }
+
     private View aumsUpdate(boolean any) {
         LinearLayout c = a.card();
-        TextView t = a.text("Open Grades, Marks or Registration, pick a semester, or tap Save all semesters.", 13,
+        TextView t = a.text("Open Grades, Marks or Registration and select a semester to save it to this phone.", 13,
                 MainActivity.DIM, false);
         t.setPadding(0, a.dp(5), 0, 0);
         c.addView(t);
