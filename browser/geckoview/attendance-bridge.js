@@ -2,6 +2,9 @@
   let last = '';
   let lastPage = '';
   let timer;
+  let reportedDocument = false;
+  const busPass = location.pathname.endsWith('/bus_application.php');
+  const downloads = location.pathname === '/client/downloads';
 
   function report() {
     if (location.pathname !== '/client/class-attendance') return;
@@ -165,6 +168,15 @@
   }
 
   function run() {
+    if (!reportedDocument && (busPass || downloads)) {
+      const text = document.body?.innerText || '';
+      const isPass = busPass && /\bbus\s+pass\b/i.test(text);
+      const denied = text.length < 5000 && /permission denied for this session/i.test(text);
+      if (isPass || denied) {
+        reportedDocument = true;
+        browser.runtime.sendNativeMessage('browser', { type: isPass ? 'busPass' : 'downloadDenied' }).catch(() => {});
+      }
+    }
     report();
     try { reportPage(); } catch (e) { /* never break the attendance bridge */ }
   }

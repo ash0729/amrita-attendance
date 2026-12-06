@@ -1,0 +1,2306 @@
+{
+  "15AES201": [
+    {
+      "sources": [
+        "https://webfiles.amrita.edu/2022/03/btech-aerospace-engineering-curriculum-2015.pdf"
+      ],
+      "title": "Mechanics of Fluids 310 4 A"
+    }
+  ],
+  "15AES202": [
+    {
+      "sources": [
+        "https://webfiles.amrita.edu/2022/03/btech-aerospace-engineering-curriculum-2015.pdf"
+      ],
+      "title": "Introduction to Thermodynamics 210 3 C"
+    }
+  ],
+  "15AES203": [
+    {
+      "sources": [
+        "https://webfiles.amrita.edu/2022/03/btech-aerospace-engineering-curriculum-2015.pdf"
+      ],
+      "title": "Mechanics of Materials 210 3 D"
+    }
+  ],
+  "15AES281": [
+    {
+      "sources": [
+        "https://webfiles.amrita.edu/2022/03/btech-aerospace-engineering-curriculum-2015.pdf"
+      ],
+      "title": "Measurement and Instrumentation Lab.@ 002 1 L1"
+    },
+    {
+      "sources": [
+        "https://webfiles.amrita.edu/2022/03/btech-aerospace-engineering-syllabus-2015.pdf"
+      ],
+      "title": "MEASUREMENT AND INSTRUMENTATION LAB. 002 1 Unit 3"
+    }
+  ],
+  "15AES285": [
+    {
+      "sources": [
+        "https://webfiles.amrita.edu/2022/03/btech-aerospace-engineering-syllabus-2015.pdf"
+      ],
+      "title": "MECHANICS OF FLUIDS LAB. 002 1 Unit 1"
+    }
+  ],
+  "15AES302": [
+    {
+      "sources": [
+        "https://webfiles.amrita.edu/2022/03/btech-aerospace-engineering-curriculum-2015.pdf"
+      ],
+      "title": "Aerospace Propulsion 210 3 C for Aerospace 210 3 A"
+    }
+  ],
+  "15AES342": [
+    {
+      "sources": [
+        "https://webfiles.amrita.edu/2022/03/btech-aerospace-engineering-curriculum-2015.pdf"
+      ],
+      "title": "Experimental Aerodynamics"
+    }
+  ],
+  "15AES373": [
+    {
+      "sources": [
+        "https://webfiles.amrita.edu/2022/03/btech-aerospace-engineering-curriculum-2015.pdf"
+      ],
+      "title": "Advanced Avionics"
+    }
+  ],
+  "15AES381": [
+    {
+      "sources": [
+        "https://webfiles.amrita.edu/2022/03/btech-aerospace-engineering-curriculum-2015.pdf"
+      ],
+      "title": "Aero-structures Lab. @"
+    }
+  ],
+  "15AES382": [
+    {
+      "sources": [
+        "https://webfiles.amrita.edu/2022/03/btech-aerospace-engineering-curriculum-2015.pdf"
+      ],
+      "title": "Avionics Lab. @"
+    }
+  ],
+  "15AES383": [
+    {
+      "sources": [
+        "https://webfiles.amrita.edu/2022/03/btech-aerospace-engineering-curriculum-2015.pdf"
+      ],
+      "title": "Propulsion Lab.@ 002 1 L1 @"
+    }
+  ],
+  "15AES390": [
+    {
+      "sources": [
+        "https://webfiles.amrita.edu/2022/03/btech-aerospace-engineering-curriculum-2015.pdf"
+      ],
+      "title": "Live-in-Lab** [3] P2 Total 20 [+3]"
+    }
+  ],
+  "15AES402": [
+    {
+      "sources": [
+        "https://webfiles.amrita.edu/2022/03/btech-aerospace-engineering-syllabus-2015.pdf"
+      ],
+      "title": "AERO-DESIGN 222 5 Unit 3"
+    }
+  ],
+  "15AES403": [
+    {
+      "sources": [
+        "https://webfiles.amrita.edu/2022/03/btech-aerospace-engineering-syllabus-2015.pdf"
+      ],
+      "title": "FLIGHT DYNAMICS AND CONTROL 300 3 Unit 3"
+    }
+  ],
+  "15AES432": [
+    {
+      "sources": [
+        "https://webfiles.amrita.edu/2022/03/btech-aerospace-engineering-syllabus-2015.pdf"
+      ],
+      "title": "AIR BREATHING ENGINES 300 3 Unit 3"
+    }
+  ],
+  "15AES440": [
+    {
+      "sources": [
+        "https://webfiles.amrita.edu/2022/03/btech-aerospace-engineering-curriculum-2015.pdf"
+      ],
+      "title": "Turbulent Flows (O)"
+    }
+  ],
+  "15AES442": [
+    {
+      "sources": [
+        "https://webfiles.amrita.edu/2022/03/btech-aerospace-engineering-syllabus-2015.pdf"
+      ],
+      "title": "HYPERSONIC FLOW THEORY 300 3 Unit 3"
+    }
+  ],
+  "15AES460": [
+    {
+      "sources": [
+        "https://webfiles.amrita.edu/2022/03/btech-aerospace-engineering-curriculum-2015.pdf"
+      ],
+      "title": "Space Flight Mechanics (O)"
+    }
+  ],
+  "15AES471": [
+    {
+      "sources": [
+        "https://webfiles.amrita.edu/2022/03/btech-aerospace-engineering-curriculum-2015.pdf"
+      ],
+      "title": "Multidisciplinary Design Optimization (O)"
+    }
+  ],
+  "15AES495": [
+    {
+      "sources": [
+        "https://webfiles.amrita.edu/2022/03/btech-aerospace-engineering-syllabus-2015.pdf"
+      ],
+      "title": "PROJECT PHASE I 2 cr"
+    }
+  ],
+  "15CHE391": [
+    {
+      "sources": [
+        "https://webfiles.amrita.edu/2022/03/btech-chemical-engieering-syllabus-2015.pdf"
+      ],
+      "title": "PROJECT BASED LEARNING - PHASE I 1 cr Unit 3"
+    }
+  ],
+  "15CHE432": [
+    {
+      "sources": [
+        "https://webfiles.amrita.edu/2022/03/btech-chemical-engieering-curriculum-2015.pdf"
+      ],
+      "title": "Chemical Process Modelling and Simulation"
+    }
+  ],
+  "15CHE433": [
+    {
+      "sources": [
+        "https://webfiles.amrita.edu/2022/03/btech-chemical-engieering-curriculum-2015.pdf"
+      ],
+      "title": "Environmental Engineering for Process Industries"
+    },
+    {
+      "sources": [
+        "https://webfiles.amrita.edu/2022/03/btech-chemical-engieering-syllabus-2015.pdf"
+      ],
+      "title": "ENVIRONMENTAL ENGINEERING FOR"
+    }
+  ],
+  "15CHE435": [
+    {
+      "sources": [
+        "https://webfiles.amrita.edu/2022/03/btech-chemical-engieering-curriculum-2015.pdf"
+      ],
+      "title": "Material Characterization and Spectroscopic Methods"
+    },
+    {
+      "sources": [
+        "https://webfiles.amrita.edu/2022/03/btech-chemical-engieering-syllabus-2015.pdf"
+      ],
+      "title": "MATERIAL CHARACTERIZATION AND"
+    }
+  ],
+  "15CHE436": [
+    {
+      "sources": [
+        "https://webfiles.amrita.edu/2022/03/btech-chemical-engieering-curriculum-2015.pdf"
+      ],
+      "title": "Modern Separation Methods"
+    }
+  ],
+  "15CHE437": [
+    {
+      "sources": [
+        "https://webfiles.amrita.edu/2022/03/btech-chemical-engieering-curriculum-2015.pdf"
+      ],
+      "title": "Nanoscience and Nanotechnology"
+    }
+  ],
+  "15CHE440": [
+    {
+      "sources": [
+        "https://webfiles.amrita.edu/2022/03/btech-chemical-engieering-curriculum-2015.pdf"
+      ],
+      "title": "Polymer Materials – Structure Property Relations"
+    }
+  ],
+  "15CHE442": [
+    {
+      "sources": [
+        "https://webfiles.amrita.edu/2022/03/btech-chemical-engieering-curriculum-2015.pdf"
+      ],
+      "title": "Process Instrumentation"
+    }
+  ],
+  "15CHE443": [
+    {
+      "sources": [
+        "https://webfiles.amrita.edu/2022/03/btech-chemical-engieering-curriculum-2015.pdf"
+      ],
+      "title": "Process Intensification"
+    }
+  ],
+  "15CHE444": [
+    {
+      "sources": [
+        "https://webfiles.amrita.edu/2022/03/btech-chemical-engieering-curriculum-2015.pdf"
+      ],
+      "title": "Safety and Hazard Management in Chemical Industries"
+    },
+    {
+      "sources": [
+        "https://webfiles.amrita.edu/2022/03/btech-chemical-engieering-syllabus-2015.pdf"
+      ],
+      "title": "SAFETY AND HAZARD MANAGEMENT IN"
+    }
+  ],
+  "15CHE470": [
+    {
+      "sources": [
+        "https://webfiles.amrita.edu/2022/03/btech-chemical-engieering-curriculum-2015.pdf"
+      ],
+      "title": "Fundamentals of Management"
+    }
+  ],
+  "15CHE471": [
+    {
+      "sources": [
+        "https://webfiles.amrita.edu/2022/03/btech-chemical-engieering-curriculum-2015.pdf"
+      ],
+      "title": "Managerial Economics and Accounting"
+    }
+  ],
+  "15CHE472": [
+    {
+      "sources": [
+        "https://webfiles.amrita.edu/2022/03/btech-chemical-engieering-curriculum-2015.pdf"
+      ],
+      "title": "Project Engineering of Process Plants"
+    }
+  ],
+  "15CHY239": [
+    {
+      "sources": [
+        "https://webfiles.amrita.edu/2021/12/amrita-curriculum-syllabus-btech-civil-engineering-2015.pdf",
+        "https://webfiles.amrita.edu/2022/03/btech-aerospace-engineering-curriculum-2015.pdf",
+        "https://webfiles.amrita.edu/2022/03/btech-chemical-engieering-curriculum-2015.pdf",
+        "https://webfiles.amrita.edu/2022/03/btech-civil-engineering-curriculum-2015.pdf"
+      ],
+      "title": "Computational Chemistry and Molecular Modelling"
+    },
+    {
+      "sources": [
+        "https://webfiles.amrita.edu/2021/10/amrita-curriculum-syllabus-btech-electronics-communication-engineering-2015.pdf",
+        "https://webfiles.amrita.edu/2021/10/amrita-syllabus-btech-electronics-communication-engineering-2015.pdf",
+        "https://webfiles.amrita.edu/2021/12/amrita-curriculum-syllabus-btech-civil-engineering-2015.pdf",
+        "https://webfiles.amrita.edu/2021/12/amrita-syllabus-btech-civil-engineering-2015.pdf",
+        "https://webfiles.amrita.edu/2022/02/amrita-curriculum-syllabus-btech-mechanical-engineering-2015.pdf",
+        "https://webfiles.amrita.edu/2022/02/amrita-syllabus-btech-mechanical-engineering-2015.pdf",
+        "https://webfiles.amrita.edu/2022/03/btech-aerospace-engineering-syllabus-2015.pdf"
+      ],
+      "title": "COMPUTATIONAL CHEMISTRY AND"
+    }
+  ],
+  "15CSE212": [
+    {
+      "sources": [
+        "https://webfiles.amrita.edu/2022/03/btech-computer-science-engineering-syllabus-2015.pdf"
+      ],
+      "title": "INTRODUCTION TO EMBEDDED SYSTEMS 300 3 Unit 1"
+    }
+  ],
+  "15CSE282": [
+    {
+      "sources": [
+        "https://webfiles.amrita.edu/2022/03/btech-computer-science-engineering-syllabus-2015.pdf"
+      ],
+      "title": "OBJECT - ORIENTED PROGRAMMING LAB. 002 1 Unit 3"
+    }
+  ],
+  "15CSE303": [
+    {
+      "sources": [
+        "https://webfiles.amrita.edu/2022/03/btech-computer-science-engineering-curriculum-2015.pdf"
+      ],
+      "title": "Theory of Computation 300 3 C Programs 310 4 B"
+    }
+  ],
+  "15CSE331": [
+    {
+      "sources": [
+        "https://webfiles.amrita.edu/2022/03/btech-computer-science-engineering-curriculum-2015.pdf"
+      ],
+      "title": "Advanced Algorithms and Analysis"
+    }
+  ],
+  "15CSE344": [
+    {
+      "sources": [
+        "https://webfiles.amrita.edu/2022/03/btech-computer-science-engineering-curriculum-2015.pdf"
+      ],
+      "title": "Digital Watermarking"
+    }
+  ],
+  "15CSE345": [
+    {
+      "sources": [
+        "https://webfiles.amrita.edu/2022/03/btech-computer-science-engineering-curriculum-2015.pdf"
+      ],
+      "title": "Distributed Embedded Systems"
+    }
+  ],
+  "15CSE347": [
+    {
+      "sources": [
+        "https://webfiles.amrita.edu/2022/03/btech-computer-science-engineering-curriculum-2015.pdf"
+      ],
+      "title": "Enterprise Architecture"
+    }
+  ],
+  "15CSE349": [
+    {
+      "sources": [
+        "https://webfiles.amrita.edu/2022/03/btech-computer-science-engineering-curriculum-2015.pdf"
+      ],
+      "title": "Information Coding Techniques"
+    }
+  ],
+  "15CSE350": [
+    {
+      "sources": [
+        "https://webfiles.amrita.edu/2022/03/btech-computer-science-engineering-curriculum-2015.pdf"
+      ],
+      "title": "Information Retrieval"
+    }
+  ],
+  "15CSE352": [
+    {
+      "sources": [
+        "https://webfiles.amrita.edu/2022/03/btech-computer-science-engineering-curriculum-2015.pdf"
+      ],
+      "title": "Intelligent Systems"
+    }
+  ],
+  "15CSE353": [
+    {
+      "sources": [
+        "https://webfiles.amrita.edu/2022/03/btech-computer-science-engineering-curriculum-2015.pdf"
+      ],
+      "title": "Introduction to Intellectual Property Rights"
+    }
+  ],
+  "15CSE355": [
+    {
+      "sources": [
+        "https://webfiles.amrita.edu/2022/03/btech-computer-science-engineering-curriculum-2015.pdf"
+      ],
+      "title": "Modelling and Simulation"
+    }
+  ],
+  "15CSE358": [
+    {
+      "sources": [
+        "https://webfiles.amrita.edu/2022/03/btech-computer-science-engineering-curriculum-2015.pdf"
+      ],
+      "title": "Natural Language Processing"
+    }
+  ],
+  "15CSE361": [
+    {
+      "sources": [
+        "https://webfiles.amrita.edu/2022/03/btech-computer-science-engineering-curriculum-2015.pdf"
+      ],
+      "title": "Pattern Recognition"
+    }
+  ],
+  "15CSE362": [
+    {
+      "sources": [
+        "https://webfiles.amrita.edu/2022/03/btech-computer-science-engineering-curriculum-2015.pdf"
+      ],
+      "title": "Pervasive Computing"
+    }
+  ],
+  "15CSE363": [
+    {
+      "sources": [
+        "https://webfiles.amrita.edu/2022/03/btech-computer-science-engineering-curriculum-2015.pdf"
+      ],
+      "title": "Principles of Digital Image Processing"
+    }
+  ],
+  "15CSE364": [
+    {
+      "sources": [
+        "https://webfiles.amrita.edu/2022/03/btech-computer-science-engineering-curriculum-2015.pdf"
+      ],
+      "title": "Real-Time Computing Systems"
+    }
+  ],
+  "15CSE365": [
+    {
+      "sources": [
+        "https://webfiles.amrita.edu/2022/03/btech-computer-science-engineering-curriculum-2015.pdf"
+      ],
+      "title": "Scientific Computing"
+    }
+  ],
+  "15CSE366": [
+    {
+      "sources": [
+        "https://webfiles.amrita.edu/2022/03/btech-computer-science-engineering-curriculum-2015.pdf"
+      ],
+      "title": "Semantic Web"
+    }
+  ],
+  "15CSE367": [
+    {
+      "sources": [
+        "https://webfiles.amrita.edu/2022/03/btech-computer-science-engineering-curriculum-2015.pdf"
+      ],
+      "title": "Service-oriented Architecture"
+    }
+  ],
+  "15CSE369": [
+    {
+      "sources": [
+        "https://webfiles.amrita.edu/2022/03/btech-computer-science-engineering-curriculum-2015.pdf"
+      ],
+      "title": "Spatiotemporal Data Management"
+    }
+  ],
+  "15CSE370": [
+    {
+      "sources": [
+        "https://webfiles.amrita.edu/2022/03/btech-computer-science-engineering-curriculum-2015.pdf"
+      ],
+      "title": "Wireless and Mobile Communication"
+    }
+  ],
+  "15CSE371": [
+    {
+      "sources": [
+        "https://webfiles.amrita.edu/2022/03/btech-computer-science-engineering-curriculum-2015.pdf"
+      ],
+      "title": "Wireless and Mobile Computing"
+    }
+  ],
+  "15CSE372": [
+    {
+      "sources": [
+        "https://webfiles.amrita.edu/2022/03/btech-computer-science-engineering-curriculum-2015.pdf"
+      ],
+      "title": "Wireless Sensor Networks"
+    }
+  ],
+  "15CSE385": [
+    {
+      "sources": [
+        "https://webfiles.amrita.edu/2022/03/btech-computer-science-engineering-curriculum-2015.pdf"
+      ],
+      "title": "Compiler Design Lab. 002 1 L1"
+    }
+  ],
+  "15CSE387": [
+    {
+      "sources": [
+        "https://webfiles.amrita.edu/2022/03/btech-computer-science-engineering-curriculum-2015.pdf"
+      ],
+      "title": "Open Lab. 012 2 L3"
+    }
+  ],
+  "15CSE390": [
+    {
+      "sources": [
+        "https://webfiles.amrita.edu/2022/03/btech-computer-science-engineering-curriculum-2015.pdf"
+      ],
+      "title": "Live-in-Lab** [3] P2 Total 19 [+3]"
+    }
+  ],
+  "15CVL314": [
+    {
+      "sources": [
+        "https://webfiles.amrita.edu/2021/12/amrita-curriculum-syllabus-btech-civil-engineering-2015.pdf"
+      ],
+      "title": "Water Resources and Irrigation Engineering 310 4 D"
+    },
+    {
+      "sources": [
+        "https://webfiles.amrita.edu/2021/12/amrita-curriculum-syllabus-btech-civil-engineering-2015.pdf",
+        "https://webfiles.amrita.edu/2021/12/amrita-syllabus-btech-civil-engineering-2015.pdf"
+      ],
+      "title": "WATER RESOURCES AND IRRIGATION ENGINEERING 3 1 0 4"
+    }
+  ],
+  "15CVL430": [
+    {
+      "sources": [
+        "https://webfiles.amrita.edu/2021/12/amrita-curriculum-syllabus-btech-civil-engineering-2015.pdf"
+      ],
+      "title": "Advanced Concrete Design"
+    }
+  ],
+  "15CVL431": [
+    {
+      "sources": [
+        "https://webfiles.amrita.edu/2021/12/amrita-curriculum-syllabus-btech-civil-engineering-2015.pdf",
+        "https://webfiles.amrita.edu/2022/03/btech-civil-engineering-curriculum-2015.pdf"
+      ],
+      "title": "Advanced Mechanics of Materials"
+    }
+  ],
+  "15CVL432": [
+    {
+      "sources": [
+        "https://webfiles.amrita.edu/2021/12/amrita-curriculum-syllabus-btech-civil-engineering-2015.pdf",
+        "https://webfiles.amrita.edu/2022/03/btech-civil-engineering-curriculum-2015.pdf"
+      ],
+      "title": "Advanced Steel Design"
+    }
+  ],
+  "15CVL433": [
+    {
+      "sources": [
+        "https://webfiles.amrita.edu/2021/12/amrita-curriculum-syllabus-btech-civil-engineering-2015.pdf"
+      ],
+      "title": "Bridge Engineering"
+    }
+  ],
+  "15CVL434": [
+    {
+      "sources": [
+        "https://webfiles.amrita.edu/2021/12/amrita-curriculum-syllabus-btech-civil-engineering-2015.pdf"
+      ],
+      "title": "Computer Methods of Structural Analysis"
+    }
+  ],
+  "15CVL435": [
+    {
+      "sources": [
+        "https://webfiles.amrita.edu/2021/12/amrita-curriculum-syllabus-btech-civil-engineering-2015.pdf"
+      ],
+      "title": "Finite Element Methods"
+    }
+  ],
+  "15CVL436": [
+    {
+      "sources": [
+        "https://webfiles.amrita.edu/2021/12/amrita-curriculum-syllabus-btech-civil-engineering-2015.pdf"
+      ],
+      "title": "Industrial Structures"
+    }
+  ],
+  "15CVL437": [
+    {
+      "sources": [
+        "https://webfiles.amrita.edu/2021/12/amrita-curriculum-syllabus-btech-civil-engineering-2015.pdf"
+      ],
+      "title": "Smart Materials and Structures"
+    }
+  ],
+  "15CVL440": [
+    {
+      "sources": [
+        "https://webfiles.amrita.edu/2021/12/amrita-curriculum-syllabus-btech-civil-engineering-2015.pdf",
+        "https://webfiles.amrita.edu/2022/03/btech-civil-engineering-curriculum-2015.pdf"
+      ],
+      "title": "Advanced Surveying"
+    }
+  ],
+  "15CVL442": [
+    {
+      "sources": [
+        "https://webfiles.amrita.edu/2021/12/amrita-curriculum-syllabus-btech-civil-engineering-2015.pdf"
+      ],
+      "title": "Concrete Technology"
+    }
+  ],
+  "15CVL443": [
+    {
+      "sources": [
+        "https://webfiles.amrita.edu/2021/12/amrita-curriculum-syllabus-btech-civil-engineering-2015.pdf"
+      ],
+      "title": "Construction Economics and Finance"
+    }
+  ],
+  "15CVL444": [
+    {
+      "sources": [
+        "https://webfiles.amrita.edu/2021/12/amrita-curriculum-syllabus-btech-civil-engineering-2015.pdf"
+      ],
+      "title": "Distress Monitoring and Repair of Structures"
+    }
+  ],
+  "15CVL445": [
+    {
+      "sources": [
+        "https://webfiles.amrita.edu/2021/12/amrita-curriculum-syllabus-btech-civil-engineering-2015.pdf"
+      ],
+      "title": "Sustainable Construction"
+    }
+  ],
+  "15CVL452": [
+    {
+      "sources": [
+        "https://webfiles.amrita.edu/2021/12/amrita-curriculum-syllabus-btech-civil-engineering-2015.pdf",
+        "https://webfiles.amrita.edu/2022/03/btech-civil-engineering-curriculum-2015.pdf"
+      ],
+      "title": "Environmental Geotechnology"
+    }
+  ],
+  "15CVL455": [
+    {
+      "sources": [
+        "https://webfiles.amrita.edu/2021/12/amrita-curriculum-syllabus-btech-civil-engineering-2015.pdf"
+      ],
+      "title": "Ground Water Hydrology"
+    }
+  ],
+  "15CVL457": [
+    {
+      "sources": [
+        "https://webfiles.amrita.edu/2021/12/amrita-curriculum-syllabus-btech-civil-engineering-2015.pdf"
+      ],
+      "title": "Surface Water Hydrology and Hydro Power"
+    }
+  ],
+  "15CVL460": [
+    {
+      "sources": [
+        "https://webfiles.amrita.edu/2021/12/amrita-curriculum-syllabus-btech-civil-engineering-2015.pdf",
+        "https://webfiles.amrita.edu/2022/03/btech-civil-engineering-curriculum-2015.pdf"
+      ],
+      "title": "Advanced Environmental Engineering"
+    }
+  ],
+  "15CVL472": [
+    {
+      "sources": [
+        "https://webfiles.amrita.edu/2021/12/amrita-curriculum-syllabus-btech-civil-engineering-2015.pdf"
+      ],
+      "title": "Transportation System Management and Control"
+    }
+  ],
+  "15CVL473": [
+    {
+      "sources": [
+        "https://webfiles.amrita.edu/2021/12/amrita-curriculum-syllabus-btech-civil-engineering-2015.pdf",
+        "https://webfiles.amrita.edu/2022/03/btech-civil-engineering-curriculum-2015.pdf"
+      ],
+      "title": "Urban Transportation Planning"
+    },
+    {
+      "sources": [
+        "https://webfiles.amrita.edu/2022/03/btech-civil-engineering-syllabus-2015.pdf"
+      ],
+      "title": "URBAN TRANSPORTATION PLANNING 210 3 • Retaining walls"
+    }
+  ],
+  "15ECE203": [
+    {
+      "sources": [
+        "https://webfiles.amrita.edu/2021/10/amrita-curriculum-syllabus-btech-electronics-communication-engineering-2015.pdf",
+        "https://webfiles.amrita.edu/2022/03/btech-electronics-communication-engineering-curriculum-2015.pdf"
+      ],
+      "title": "Network Theory 300 3 D"
+    }
+  ],
+  "15ECE315": [
+    {
+      "sources": [
+        "https://webfiles.amrita.edu/2022/03/btech-electrical-electronics-engineering-curriculum-2015.pdf"
+      ],
+      "title": "Biomedical Instrumentation"
+    },
+    {
+      "sources": [
+        "https://webfiles.amrita.edu/2022/03/btech-electronics-instrumentation-engineering-curriculum-2015.pdf"
+      ],
+      "title": "Biomedical Instrumentation 300 3 D"
+    }
+  ],
+  "15ECE320": [
+    {
+      "sources": [
+        "https://webfiles.amrita.edu/2022/03/btech-electronics-instrumentation-engineering-curriculum-2015.pdf"
+      ],
+      "title": "Active Filter Design"
+    }
+  ],
+  "15ECE326": [
+    {
+      "sources": [
+        "https://webfiles.amrita.edu/2022/03/btech-electronics-communication-engineering-syllabus-2015.pdf"
+      ],
+      "title": "BIOMETRIC SYSTEMS 300 3 Unit 2"
+    }
+  ],
+  "15ECE334": [
+    {
+      "sources": [
+        "https://webfiles.amrita.edu/2022/03/btech-electronics-communication-engineering-syllabus-2015.pdf"
+      ],
+      "title": "WAVELET - BASED SIGNAL PROCESSING 300 3 Unit 3"
+    },
+    {
+      "sources": [
+        "https://webfiles.amrita.edu/2022/03/btech-electronics-instrumentation-engineering-curriculum-2015.pdf"
+      ],
+      "title": "Wavelet-based Signal Processing and Application"
+    }
+  ],
+  "15ECE340": [
+    {
+      "sources": [
+        "https://webfiles.amrita.edu/2022/03/btech-electronics-instrumentation-engineering-syllabus-2015.pdf"
+      ],
+      "title": "INTEGRATED CIRCUITS FOR 300 3 Unit 1"
+    }
+  ],
+  "15ECE350": [
+    {
+      "sources": [
+        "https://webfiles.amrita.edu/2022/03/btech-electronics-communication-engineering-syllabus-2015.pdf"
+      ],
+      "title": "MILLIMETER WAVE PERSONAL 300 3 Unit 2"
+    }
+  ],
+  "15ECE353": [
+    {
+      "sources": [
+        "https://webfiles.amrita.edu/2022/03/btech-electronics-communication-engineering-syllabus-2015.pdf"
+      ],
+      "title": "OPTICAL COMMUNICATION 3003 Unit 3"
+    }
+  ],
+  "15ECE364": [
+    {
+      "sources": [
+        "https://webfiles.amrita.edu/2022/03/btech-electronics-communication-engineering-syllabus-2015.pdf"
+      ],
+      "title": "DIGITAL IC DESIGN 3003 Unit 2"
+    },
+    {
+      "sources": [
+        "https://webfiles.amrita.edu/2022/03/btech-electronics-instrumentation-engineering-curriculum-2015.pdf"
+      ],
+      "title": "Digital IC Design"
+    }
+  ],
+  "15ECE365": [
+    {
+      "sources": [
+        "https://webfiles.amrita.edu/2022/03/btech-electronics-communication-engineering-syllabus-2015.pdf"
+      ],
+      "title": "ELECTRONIC SYSTEM LEVEL DESIGN 300 3 Unit 3"
+    },
+    {
+      "sources": [
+        "https://webfiles.amrita.edu/2022/03/btech-electronics-instrumentation-engineering-curriculum-2015.pdf"
+      ],
+      "title": "Electronic System Level Design and Verification"
+    }
+  ],
+  "15ECE369": [
+    {
+      "sources": [
+        "https://webfiles.amrita.edu/2022/03/btech-electronics-instrumentation-engineering-curriculum-2015.pdf"
+      ],
+      "title": "Principles of VLSI Testing"
+    }
+  ],
+  "15ECE373": [
+    {
+      "sources": [
+        "https://webfiles.amrita.edu/2022/03/btech-electrical-electronics-engineering-syllabus-2015.pdf",
+        "https://webfiles.amrita.edu/2022/03/btech-electronics-communication-engineering-syllabus-2015.pdf"
+      ],
+      "title": "VLSI SYSTEM DESIGN 300 3 Unit 2"
+    },
+    {
+      "sources": [
+        "https://webfiles.amrita.edu/2022/03/btech-electronics-communication-engineering-curriculum-2015.pdf",
+        "https://webfiles.amrita.edu/2022/03/btech-electronics-instrumentation-engineering-curriculum-2015.pdf"
+      ],
+      "title": "VLSI System Design"
+    },
+    {
+      "sources": [
+        "https://webfiles.amrita.edu/2022/03/btech-electronics-instrumentation-engineering-syllabus-2015.pdf"
+      ],
+      "title": "VLSI SYSTEM DESIGN 300 3 Unit 3"
+    }
+  ],
+  "15ECE376": [
+    {
+      "sources": [
+        "https://webfiles.amrita.edu/2022/03/btech-electronics-communication-engineering-curriculum-2015.pdf",
+        "https://webfiles.amrita.edu/2022/03/btech-electronics-instrumentation-engineering-curriculum-2015.pdf"
+      ],
+      "title": "Agent-Based Modelling"
+    }
+  ],
+  "15ECE377": [
+    {
+      "sources": [
+        "https://webfiles.amrita.edu/2022/03/btech-electronics-communication-engineering-curriculum-2015.pdf"
+      ],
+      "title": "Econometrics"
+    }
+  ],
+  "15ECE378": [
+    {
+      "sources": [
+        "https://webfiles.amrita.edu/2022/03/btech-electronics-communication-engineering-curriculum-2015.pdf"
+      ],
+      "title": "Financial Engineering"
+    },
+    {
+      "sources": [
+        "https://webfiles.amrita.edu/2022/03/btech-electronics-instrumentation-engineering-syllabus-2015.pdf"
+      ],
+      "title": "FINANCIAL ENGINEERING 300 3 Unit 2"
+    }
+  ],
+  "15ECE379": [
+    {
+      "sources": [
+        "https://webfiles.amrita.edu/2022/03/btech-electronics-communication-engineering-curriculum-2015.pdf"
+      ],
+      "title": "Signal Processing for Business Applications"
+    },
+    {
+      "sources": [
+        "https://webfiles.amrita.edu/2022/03/btech-electronics-instrumentation-engineering-syllabus-2015.pdf"
+      ],
+      "title": "SIGNAL PROCESSING FOR"
+    }
+  ],
+  "15ECE390": [
+    {
+      "sources": [
+        "https://webfiles.amrita.edu/2022/03/btech-electronics-communication-engineering-curriculum-2015.pdf"
+      ],
+      "title": "Live-in-Lab** [3] P2 Total 20 [+3]"
+    }
+  ],
+  "15EEE203": [
+    {
+      "sources": [
+        "https://webfiles.amrita.edu/2022/03/btech-electrical-electronics-engineering-curriculum-2015.pdf"
+      ],
+      "title": "Electromagnetic Theory 310 4 C"
+    }
+  ],
+  "15EEE312": [
+    {
+      "sources": [
+        "https://webfiles.amrita.edu/2022/03/btech-electrical-electronics-engineering-syllabus-2015.pdf"
+      ],
+      "title": "ELECTRICAL ENERGY SYSTEMS I 3003 Unit 1"
+    }
+  ],
+  "15EEE313": [
+    {
+      "sources": [
+        "https://webfiles.amrita.edu/2022/03/btech-electrical-electronics-engineering-curriculum-2015.pdf"
+      ],
+      "title": "Power Electronics 300 3 D"
+    }
+  ],
+  "15EEE332": [
+    {
+      "sources": [
+        "https://webfiles.amrita.edu/2022/03/btech-electrical-electronics-engineering-curriculum-2015.pdf"
+      ],
+      "title": "Communication Engineering"
+    }
+  ],
+  "15EEE333": [
+    {
+      "sources": [
+        "https://webfiles.amrita.edu/2022/03/btech-electrical-electronics-engineering-curriculum-2015.pdf"
+      ],
+      "title": "Deregulated Power System"
+    }
+  ],
+  "15EEE337": [
+    {
+      "sources": [
+        "https://webfiles.amrita.edu/2022/03/btech-electrical-electronics-engineering-curriculum-2015.pdf"
+      ],
+      "title": "Digital Image Processing"
+    }
+  ],
+  "15EEE338": [
+    {
+      "sources": [
+        "https://webfiles.amrita.edu/2022/03/btech-electrical-electronics-engineering-curriculum-2015.pdf"
+      ],
+      "title": "Digital Signal Processors"
+    }
+  ],
+  "15EEE346": [
+    {
+      "sources": [
+        "https://webfiles.amrita.edu/2022/03/btech-electrical-electronics-engineering-curriculum-2015.pdf"
+      ],
+      "title": "Industrial Electronics"
+    },
+    {
+      "sources": [
+        "https://webfiles.amrita.edu/2022/03/btech-electrical-electronics-engineering-syllabus-2015.pdf"
+      ],
+      "title": "INDUSTRIAL ELECTRONICS 300 3 Physical Layer"
+    }
+  ],
+  "15EEE347": [
+    {
+      "sources": [
+        "https://webfiles.amrita.edu/2022/03/btech-electrical-electronics-engineering-curriculum-2015.pdf"
+      ],
+      "title": "Introduction to Computer Networks"
+    }
+  ],
+  "15EEE351": [
+    {
+      "sources": [
+        "https://webfiles.amrita.edu/2022/03/btech-electrical-electronics-engineering-curriculum-2015.pdf"
+      ],
+      "title": "Power Converters"
+    },
+    {
+      "sources": [
+        "https://webfiles.amrita.edu/2022/03/btech-electrical-electronics-engineering-syllabus-2015.pdf"
+      ],
+      "title": "POWER CONVERTERS 300 3 Unit 2"
+    }
+  ],
+  "15EEE352": [
+    {
+      "sources": [
+        "https://webfiles.amrita.edu/2022/03/btech-electrical-electronics-engineering-curriculum-2015.pdf"
+      ],
+      "title": "Power Plant Instrumentation"
+    }
+  ],
+  "15EEE356": [
+    {
+      "sources": [
+        "https://webfiles.amrita.edu/2022/03/btech-electrical-electronics-engineering-curriculum-2015.pdf"
+      ],
+      "title": "Power System Stability"
+    },
+    {
+      "sources": [
+        "https://webfiles.amrita.edu/2022/03/btech-electrical-electronics-engineering-syllabus-2015.pdf"
+      ],
+      "title": "POWER SYSTEM STABILITY 300 3 Unit 2"
+    }
+  ],
+  "15EEE360": [
+    {
+      "sources": [
+        "https://webfiles.amrita.edu/2022/03/btech-electrical-electronics-engineering-curriculum-2015.pdf"
+      ],
+      "title": "Smart Grid"
+    },
+    {
+      "sources": [
+        "https://webfiles.amrita.edu/2022/03/btech-electrical-electronics-engineering-syllabus-2015.pdf"
+      ],
+      "title": "SMART GRID 300 3 Unit 2"
+    }
+  ],
+  "15EEE361": [
+    {
+      "sources": [
+        "https://webfiles.amrita.edu/2022/03/btech-electrical-electronics-engineering-curriculum-2015.pdf"
+      ],
+      "title": "Special Electric Machines"
+    }
+  ],
+  "15EEE362": [
+    {
+      "sources": [
+        "https://webfiles.amrita.edu/2022/03/btech-electrical-electronics-engineering-syllabus-2015.pdf"
+      ],
+      "title": "UTILISATION OF ELECTRIC ENERGY 300 3 Delmar, 2005"
+    }
+  ],
+  "15EEE386": [
+    {
+      "sources": [
+        "https://webfiles.amrita.edu/2022/03/btech-electrical-electronics-engineering-curriculum-2015.pdf"
+      ],
+      "title": "Power Electronics Lab. 002 1 L2"
+    },
+    {
+      "sources": [
+        "https://webfiles.amrita.edu/2022/03/btech-electrical-electronics-engineering-syllabus-2015.pdf"
+      ],
+      "title": "POWER ELECTRONICS LAB. 002 1 Unit 2"
+    }
+  ],
+  "15EEE495": [
+    {
+      "sources": [
+        "https://webfiles.amrita.edu/2022/03/btech-electrical-electronics-engineering-syllabus-2015.pdf"
+      ],
+      "title": "PROJECT PHASE I 2 cr"
+    }
+  ],
+  "15EIE201": [
+    {
+      "sources": [
+        "https://webfiles.amrita.edu/2022/03/btech-electronics-instrumentation-engineering-curriculum-2015.pdf"
+      ],
+      "title": "Industrial Instrumentation I 310 4 A"
+    }
+  ],
+  "15EIE281": [
+    {
+      "sources": [
+        "https://webfiles.amrita.edu/2022/03/btech-electronics-instrumentation-engineering-curriculum-2015.pdf"
+      ],
+      "title": "Industrial Instrumentation I Lab. 002 1 L2"
+    }
+  ],
+  "15EIE301": [
+    {
+      "sources": [
+        "https://webfiles.amrita.edu/2022/03/btech-electronics-instrumentation-engineering-syllabus-2015.pdf"
+      ],
+      "title": "ELECTRICAL MACHINES 310 4 Unit 1"
+    }
+  ],
+  "15EIE385": [
+    {
+      "sources": [
+        "https://webfiles.amrita.edu/2022/03/btech-electronics-instrumentation-engineering-curriculum-2015.pdf"
+      ],
+      "title": "Process Control Lab. 002 1 L1"
+    }
+  ],
+  "15EIE386": [
+    {
+      "sources": [
+        "https://webfiles.amrita.edu/2022/03/btech-electronics-instrumentation-engineering-curriculum-2015.pdf"
+      ],
+      "title": "Open Lab. 012 2 L3"
+    }
+  ],
+  "15EIE390": [
+    {
+      "sources": [
+        "https://webfiles.amrita.edu/2022/03/btech-electronics-instrumentation-engineering-curriculum-2015.pdf"
+      ],
+      "title": "Live-in-Lab** [3] P2 Total 21 [+3]"
+    }
+  ],
+  "15EIE495": [
+    {
+      "sources": [
+        "https://webfiles.amrita.edu/2022/03/btech-electronics-instrumentation-engineering-syllabus-2015.pdf"
+      ],
+      "title": "PROJECT PHASE I 2 cr"
+    }
+  ],
+  "15MAT211": [
+    {
+      "sources": [
+        "https://webfiles.amrita.edu/2022/03/btech-aerospace-engineering-syllabus-2015.pdf"
+      ],
+      "title": "CALCULUS OF VARIATIONS AND"
+    }
+  ],
+  "15MEC211": [
+    {
+      "sources": [
+        "https://webfiles.amrita.edu/2022/02/amrita-curriculum-syllabus-btech-mechanical-engineering-2015.pdf",
+        "https://webfiles.amrita.edu/2022/02/amrita-syllabus-btech-mechanical-engineering-2015.pdf"
+      ],
+      "title": "Fluid Mechanics and Machinery 400 4 A"
+    },
+    {
+      "sources": [
+        "https://webfiles.amrita.edu/2022/02/amrita-curriculum-syllabus-btech-mechanical-engineering-2015.pdf",
+        "https://webfiles.amrita.edu/2022/02/amrita-syllabus-btech-mechanical-engineering-2015.pdf"
+      ],
+      "title": "FLUID MECHANICS AND MACHINERY 4 0 0 4"
+    }
+  ],
+  "15MEC231": [
+    {
+      "sources": [
+        "https://webfiles.amrita.edu/2022/02/amrita-curriculum-syllabus-btech-mechanical-engineering-2015.pdf",
+        "https://webfiles.amrita.edu/2022/02/amrita-syllabus-btech-mechanical-engineering-2015.pdf"
+      ],
+      "title": "AUTOMOTIVE CHASSIS DESIGN 3 0 0 3"
+    }
+  ],
+  "15MEC233": [
+    {
+      "sources": [
+        "https://webfiles.amrita.edu/2022/02/amrita-curriculum-syllabus-btech-mechanical-engineering-2015.pdf",
+        "https://webfiles.amrita.edu/2022/02/amrita-syllabus-btech-mechanical-engineering-2015.pdf"
+      ],
+      "title": "CONDITION MONITORING AND"
+    }
+  ],
+  "15MEC239": [
+    {
+      "sources": [
+        "https://webfiles.amrita.edu/2022/02/amrita-curriculum-syllabus-btech-mechanical-engineering-2015.pdf",
+        "https://webfiles.amrita.edu/2022/02/amrita-syllabus-btech-mechanical-engineering-2015.pdf"
+      ],
+      "title": "MODELING AND SIMULATION OF ENGINEERING SYSTEMS3 0 0 3"
+    }
+  ],
+  "15MEC248": [
+    {
+      "sources": [
+        "https://webfiles.amrita.edu/2022/02/amrita-curriculum-syllabus-btech-mechanical-engineering-2015.pdf",
+        "https://webfiles.amrita.edu/2022/02/amrita-syllabus-btech-mechanical-engineering-2015.pdf"
+      ],
+      "title": "COMPUTATIONAL FLUID DYNAMICS 3 0 0 3"
+    }
+  ],
+  "15MEC249": [
+    {
+      "sources": [
+        "https://webfiles.amrita.edu/2022/02/amrita-curriculum-syllabus-btech-mechanical-engineering-2015.pdf",
+        "https://webfiles.amrita.edu/2022/02/amrita-syllabus-btech-mechanical-engineering-2015.pdf"
+      ],
+      "title": "DESIGN OF THERMAL SYSTEMS 3 0 0 3"
+    }
+  ],
+  "15MEC250": [
+    {
+      "sources": [
+        "https://webfiles.amrita.edu/2022/03/btech-mechanical-engineering-syllabus-2015.pdf"
+      ],
+      "title": "FLUID POWER DRIVES AND CONTROLS 300 3 Unit 2"
+    },
+    {
+      "sources": [
+        "https://webfiles.amrita.edu/2022/02/amrita-curriculum-syllabus-btech-mechanical-engineering-2015.pdf",
+        "https://webfiles.amrita.edu/2022/02/amrita-syllabus-btech-mechanical-engineering-2015.pdf"
+      ],
+      "title": "FLUID POWER DRIVES AND CONTROLS 3 0 0 3"
+    }
+  ],
+  "15MEC263": [
+    {
+      "sources": [
+        "https://webfiles.amrita.edu/2022/02/amrita-curriculum-syllabus-btech-mechanical-engineering-2015.pdf",
+        "https://webfiles.amrita.edu/2022/02/amrita-syllabus-btech-mechanical-engineering-2015.pdf"
+      ],
+      "title": "ADVANCED MATERIALS AND PROCESSES 3 0 0 3"
+    }
+  ],
+  "15MEC264": [
+    {
+      "sources": [
+        "https://webfiles.amrita.edu/2022/02/amrita-curriculum-syllabus-btech-mechanical-engineering-2015.pdf",
+        "https://webfiles.amrita.edu/2022/02/amrita-syllabus-btech-mechanical-engineering-2015.pdf"
+      ],
+      "title": "ADVANCED METROLOGY AND"
+    }
+  ],
+  "15MEC271": [
+    {
+      "sources": [
+        "https://webfiles.amrita.edu/2022/02/amrita-curriculum-syllabus-btech-mechanical-engineering-2015.pdf",
+        "https://webfiles.amrita.edu/2022/02/amrita-syllabus-btech-mechanical-engineering-2015.pdf"
+      ],
+      "title": "NON-DESTRUCTIVE TESTING 3 0 0 3"
+    }
+  ],
+  "15MEC273": [
+    {
+      "sources": [
+        "https://webfiles.amrita.edu/2022/02/amrita-curriculum-syllabus-btech-mechanical-engineering-2015.pdf",
+        "https://webfiles.amrita.edu/2022/02/amrita-syllabus-btech-mechanical-engineering-2015.pdf"
+      ],
+      "title": "QUALITY CONTROL AND"
+    }
+  ],
+  "15MEC274": [
+    {
+      "sources": [
+        "https://webfiles.amrita.edu/2022/02/amrita-curriculum-syllabus-btech-mechanical-engineering-2015.pdf",
+        "https://webfiles.amrita.edu/2022/02/amrita-syllabus-btech-mechanical-engineering-2015.pdf"
+      ],
+      "title": "SIMULATION MODELING OF"
+    }
+  ],
+  "15MEC281": [
+    {
+      "sources": [
+        "https://webfiles.amrita.edu/2022/02/amrita-curriculum-syllabus-btech-mechanical-engineering-2015.pdf",
+        "https://webfiles.amrita.edu/2022/02/amrita-syllabus-btech-mechanical-engineering-2015.pdf"
+      ],
+      "title": "Material Testing and Metallurgy Lab. 002 1 L1"
+    },
+    {
+      "sources": [
+        "https://webfiles.amrita.edu/2022/02/amrita-curriculum-syllabus-btech-mechanical-engineering-2015.pdf",
+        "https://webfiles.amrita.edu/2022/02/amrita-syllabus-btech-mechanical-engineering-2015.pdf"
+      ],
+      "title": "MATERIALS TESTING AND METALLURGY LAB. 0 0 2 1"
+    }
+  ],
+  "15MEC313": [
+    {
+      "sources": [
+        "https://webfiles.amrita.edu/2022/02/amrita-curriculum-syllabus-btech-mechanical-engineering-2015.pdf",
+        "https://webfiles.amrita.edu/2022/02/amrita-syllabus-btech-mechanical-engineering-2015.pdf"
+      ],
+      "title": "Introduction to Finite Element Methods 302 4 C"
+    }
+  ],
+  "15MEC340": [
+    {
+      "sources": [
+        "https://webfiles.amrita.edu/2022/02/amrita-curriculum-syllabus-btech-mechanical-engineering-2015.pdf",
+        "https://webfiles.amrita.edu/2022/02/amrita-syllabus-btech-mechanical-engineering-2015.pdf"
+      ],
+      "title": "SUPPLY CHAIN MANAGEMENT 3 0 0 3"
+    }
+  ],
+  "15MEC385": [
+    {
+      "sources": [
+        "https://webfiles.amrita.edu/2022/03/btech-mechanical-engineering-syllabus-2015.pdf"
+      ],
+      "title": "HEAT TRANSFER AND THERMAL ANALYSIS LAB. 0 0 2 1"
+    },
+    {
+      "sources": [
+        "https://webfiles.amrita.edu/2022/02/amrita-curriculum-syllabus-btech-mechanical-engineering-2015.pdf",
+        "https://webfiles.amrita.edu/2022/02/amrita-syllabus-btech-mechanical-engineering-2015.pdf"
+      ],
+      "title": "Heat Transfer and Thermal Analysis Lab. 002 1 L1"
+    }
+  ],
+  "15MEC401": [
+    {
+      "sources": [
+        "https://webfiles.amrita.edu/2022/02/amrita-curriculum-syllabus-btech-mechanical-engineering-2015.pdf",
+        "https://webfiles.amrita.edu/2022/02/amrita-syllabus-btech-mechanical-engineering-2015.pdf"
+      ],
+      "title": "ADVANCED FLUID MECHANICS 3 0 0 3"
+    }
+  ],
+  "15MEC481": [
+    {
+      "sources": [
+        "https://webfiles.amrita.edu/2022/02/amrita-curriculum-syllabus-btech-mechanical-engineering-2015.pdf",
+        "https://webfiles.amrita.edu/2022/02/amrita-syllabus-btech-mechanical-engineering-2015.pdf"
+      ],
+      "title": "Computer Integrated Manufacturing Lab. 002 1 L1"
+    }
+  ],
+  "15PHY333": [
+    {
+      "sources": [
+        "https://webfiles.amrita.edu/2021/12/amrita-curriculum-syllabus-btech-civil-engineering-2015.pdf"
+      ],
+      "title": "Concepts of Nanophysics and Nanotechnology"
+    }
+  ],
+  "15SSK211": [
+    {
+      "sources": [
+        "https://webfiles.amrita.edu/2021/10/amrita-curriculum-syllabus-btech-electronics-communication-engineering-2015.pdf"
+      ],
+      "title": "Soft Skills I 102 2 G"
+    }
+  ],
+  "15SSK311": [
+    {
+      "sources": [
+        "https://webfiles.amrita.edu/2021/10/amrita-curriculum-syllabus-btech-electronics-communication-engineering-2015.pdf"
+      ],
+      "title": "Soft Skills III 102 2 G"
+    }
+  ],
+  "16CN739": [
+    {
+      "sources": [
+        "https://webfiles.amrita.edu/2022/03/mtech-computational-engineering-networking-curriculum-syllabus-2016.pdf"
+      ],
+      "title": "COMPLEX SYSTEMS IN ENGINEERING, FINANCE AND"
+    }
+  ],
+  "16ED702": [
+    {
+      "sources": [
+        "https://webfiles.amrita.edu/2022/03/mtech-engineering-design-curriculum-syllabus-2016.pdf"
+      ],
+      "title": "MODELING, SIMULATION AND ANALYSIS OF"
+    }
+  ],
+  "16MA609": [
+    {
+      "sources": [
+        "https://webfiles.amrita.edu/2022/03/mtech-cyber-security-systems-networks-curriculum-syllabus-2016.pdf"
+      ],
+      "title": "MATHEMATICAL FOUNDATIONS FOR CYBER SECURITY"
+    }
+  ],
+  "16SN601": [
+    {
+      "sources": [
+        "https://webfiles.amrita.edu/2022/03/mtech-cyber-security-systems-networks-curriculum-syllabus-2016.pdf"
+      ],
+      "title": "ADVANCED COMPUTER NETWORKS AND INTERNET"
+    }
+  ],
+  "17AL601": [
+    {
+      "sources": [
+        "https://webfiles.amrita.edu/2022/03/mtech-automotive-electronics-curriculum-syllabus-2017.pdf"
+      ],
+      "title": "LINEAR ALGEBRA AND OPTIMIZATION FOR"
+    }
+  ],
+  "17AL604": [
+    {
+      "sources": [
+        "https://webfiles.amrita.edu/2022/03/mtech-automotive-electronics-curriculum-syllabus-2017.pdf"
+      ],
+      "title": "REAL TIME OPERATING SYSTEMS FOR MULTI-CORE"
+    }
+  ],
+  "17AL705": [
+    {
+      "sources": [
+        "https://webfiles.amrita.edu/2022/03/mtech-automotive-electronics-curriculum-syllabus-2017.pdf"
+      ],
+      "title": "CONTROL OF POWER CONVERTERS AND"
+    }
+  ],
+  "17TF706": [
+    {
+      "sources": [
+        "https://webfiles.amrita.edu/2022/02/mtech-thermal-and-fluids-engineering-curriculum-syllabus.pdf"
+      ],
+      "title": "CHEMICAL REACTOR ANALYSIS 3-0-0-3"
+    }
+  ],
+  "17TF717": [
+    {
+      "sources": [
+        "https://webfiles.amrita.edu/2022/02/mtech-thermal-and-fluids-engineering-curriculum-syllabus.pdf"
+      ],
+      "title": "IC ENGINE COMBUSTION AND EMISSIONS 3-0-0-3"
+    }
+  ],
+  "17TF718": [
+    {
+      "sources": [
+        "https://webfiles.amrita.edu/2022/02/mtech-thermal-and-fluids-engineering-curriculum-syllabus.pdf"
+      ],
+      "title": "NUMERICAL RADIATION HEAT TRANSFER 3-0-0-3"
+    }
+  ],
+  "17TF721": [
+    {
+      "sources": [
+        "https://webfiles.amrita.edu/2022/02/mtech-thermal-and-fluids-engineering-curriculum-syllabus.pdf"
+      ],
+      "title": "REFRIGERATION AND AIR-CONDITIONING 3-0-0-3"
+    }
+  ],
+  "18MA607": [
+    {
+      "sources": [
+        "https://webfiles.amrita.edu/2022/03/mtech-remote-sensing-wireless-sensor-networks-curriculum-2018.pdf"
+      ],
+      "title": "COMPUTATIONAL LINEAR ALGEBRA AND OPTIMIZATION FOR"
+    }
+  ],
+  "18ME713": [
+    {
+      "sources": [
+        "https://intranet.cb.amrita.edu/sites/default/files/M.Tech_Manufacturing_Engineering.pdf",
+        "https://webfiles.amrita.edu/2022/03/mtech-manufacturing-engineering-curriculum-syllabus-2018.pdf"
+      ],
+      "title": "Advanced Materials for Aerospace and Nuclear"
+    },
+    {
+      "sources": [
+        "https://intranet.cb.amrita.edu/sites/default/files/M.Tech_Manufacturing_Engineering.pdf",
+        "https://webfiles.amrita.edu/2022/03/mtech-manufacturing-engineering-curriculum-syllabus-2018.pdf"
+      ],
+      "title": "ADVANCED MATERIALS FOR AEROSPACE AND"
+    }
+  ],
+  "18VL731": [
+    {
+      "sources": [
+        "https://intranet.cb.amrita.edu/sites/default/files/M.Tech_VLSI_Design_0.pdf",
+        "https://webfiles.amrita.edu/2022/03/mtech-vlsi-design-curriculum-2018.pdf"
+      ],
+      "title": "VLSI ARCHITECTURES FOR MULTICORE AND"
+    }
+  ],
+  "19AD601": [
+    {
+      "sources": [
+        "https://intranet.cb.amrita.edu/sites/default/files/M.TECH%20-%20ARTIFICIAL%20INTELLIGENCE%20AND%20DATA%20SCIENCE.pdf",
+        "https://webfiles.amrita.edu/2022/03/mtech-ai-data-science-curriculum-syllabus-2019.pdf"
+      ],
+      "title": "Data Structures and Algorithms3-0-3-4"
+    }
+  ],
+  "19BI751": [
+    {
+      "sources": [
+        "https://intranet.cb.amrita.edu/sites/default/files/M.TECH%20-%20BIOMEDICAL%20INSTRUMENTATION%20AND%20SIGNAL%20PROCESSING.pdf",
+        "https://webfiles.amrita.edu/2022/03/mtech-biomedical-instrumentation-signal-processing-curriculum-syllabus-2019.pdf"
+      ],
+      "title": "Optical Fiber Technology for e-Healthcare"
+    }
+  ],
+  "19CM616": [
+    {
+      "sources": [
+        "https://webfiles.amrita.edu/2022/03/mtech-communication-systems-curriculum-syllabus-2019.pdf"
+      ],
+      "title": "Systems"
+    }
+  ],
+  "19DS725": [
+    {
+      "sources": [
+        "https://intranet.cb.amrita.edu/sites/default/files/M.TECH%20-%20DATA%20SCIENCE.pdf",
+        "https://webfiles.amrita.edu/2022/03/mtech-data-science-curriculum-syllabus-2019.pdf"
+      ],
+      "title": "DATA SECURITY AND ACCESS CONTROL 3-0-0-3"
+    }
+  ],
+  "19DS726": [
+    {
+      "sources": [
+        "https://intranet.cb.amrita.edu/sites/default/files/M.TECH%20-%20DATA%20SCIENCE.pdf",
+        "https://webfiles.amrita.edu/2022/03/mtech-data-science-curriculum-syllabus-2019.pdf"
+      ],
+      "title": "CLOUD COMPUTING AND SECURITY IN THE CLOUD 3-0-0-3"
+    }
+  ],
+  "19EM611": [
+    {
+      "sources": [
+        "https://intranet.cb.amrita.edu/sites/default/files/M.TECH%20-%20EMBEDDED%20CONTROL%20AND%20AUTOMATION.pdf",
+        "https://webfiles.amrita.edu/2022/03/mtech-embedded-control-automation-curriculum-syllabus-2019.pdf"
+      ],
+      "title": "Modelling and Identification of"
+    }
+  ],
+  "19EM707": [
+    {
+      "sources": [
+        "https://webfiles.amrita.edu/2022/03/mtech-embedded-control-automation-curriculum-syllabus-2019.pdf"
+      ],
+      "title": "ADVANCED DIGITAL SIGNAL CONTROLLERS AND APPLICATIONS"
+    }
+  ],
+  "19EM715": [
+    {
+      "sources": [
+        "https://intranet.cb.amrita.edu/sites/default/files/M.TECH%20-%20EMBEDDED%20CONTROL%20AND%20AUTOMATION.pdf",
+        "https://webfiles.amrita.edu/2022/03/mtech-embedded-control-automation-curriculum-syllabus-2019.pdf"
+      ],
+      "title": "SMART ELECTRICAL NETWORKS AND INTELLIGENT"
+    }
+  ],
+  "19GI795": [
+    {
+      "sources": [
+        "https://intranet.cb.amrita.edu/sites/default/files/M.TECH%20-%20GEOINFORMATICS%20AND%20EARTH%20OBSERVATION.pdf",
+        "https://webfiles.amrita.edu/2022/03/mtech-geoinformatics-earth-observation-curiculum-syllabus-2019.pdf"
+      ],
+      "title": "LIVE-IN-LABS I: PARTICIPATORY DESIGN AND MODELLING"
+    }
+  ],
+  "19GI796": [
+    {
+      "sources": [
+        "https://intranet.cb.amrita.edu/sites/default/files/M.TECH%20-%20GEOINFORMATICS%20AND%20EARTH%20OBSERVATION.pdf",
+        "https://webfiles.amrita.edu/2022/03/mtech-geoinformatics-earth-observation-curiculum-syllabus-2019.pdf"
+      ],
+      "title": "Innovation"
+    },
+    {
+      "sources": [
+        "https://intranet.cb.amrita.edu/sites/default/files/M.TECH%20-%20GEOINFORMATICS%20AND%20EARTH%20OBSERVATION.pdf",
+        "https://webfiles.amrita.edu/2022/03/mtech-geoinformatics-earth-observation-curiculum-syllabus-2019.pdf"
+      ],
+      "title": "LIVE-IN-LABS II: LAB-TO-FIELD: PEOPLE CENTERED INNOVATION"
+    }
+  ],
+  "19GI797": [
+    {
+      "sources": [
+        "https://intranet.cb.amrita.edu/sites/default/files/M.TECH%20-%20GEOINFORMATICS%20AND%20EARTH%20OBSERVATION.pdf",
+        "https://webfiles.amrita.edu/2022/03/mtech-geoinformatics-earth-observation-curiculum-syllabus-2019.pdf"
+      ],
+      "title": "Innovation"
+    },
+    {
+      "sources": [
+        "https://intranet.cb.amrita.edu/sites/default/files/M.TECH%20-%20GEOINFORMATICS%20AND%20EARTH%20OBSERVATION.pdf",
+        "https://webfiles.amrita.edu/2022/03/mtech-geoinformatics-earth-observation-curiculum-syllabus-2019.pdf"
+      ],
+      "title": "LIVE-IN-LABS III: SOCIAL BUSINESS: PEOPLE CENTERED"
+    }
+  ],
+  "19MA605": [
+    {
+      "sources": [
+        "https://intranet.cb.amrita.edu/sites/default/files/M.TECH%20-%20EMBEDDED%20CONTROL%20AND%20AUTOMATION.pdf",
+        "https://webfiles.amrita.edu/2022/03/mtech-embedded-control-automation-curriculum-syllabus-2019.pdf"
+      ],
+      "title": "Computational Linear Algebra,"
+    },
+    {
+      "sources": [
+        "https://intranet.cb.amrita.edu/sites/default/files/M.TECH%20-%20EMBEDDED%20CONTROL%20AND%20AUTOMATION.pdf",
+        "https://webfiles.amrita.edu/2022/03/mtech-embedded-control-automation-curriculum-syllabus-2019.pdf"
+      ],
+      "title": "COMPUTATIONAL LINEAR ALGEBRA, DIFFERENTIAL"
+    }
+  ],
+  "19MEE390": [
+    {
+      "sources": [
+        "https://webfiles.amrita.edu/2022/03/btech-mechanical-engineering-curriculum-syllabus-2019.pdf"
+      ],
+      "title": "Summer Internship"
+    }
+  ],
+  "19PE706": [
+    {
+      "sources": [
+        "https://intranet.cb.amrita.edu/sites/default/files/M.TECH%20-%20POWER%20ELECTRONICS%20%26%20DRIVES.pdf",
+        "https://webfiles.amrita.edu/2022/03/mtech-power-electronics-drives-curriculum-2019.pdf"
+      ],
+      "title": "APPLICATION OF SYSTEM IDENTIFICATION"
+    }
+  ],
+  "19PR703": [
+    {
+      "sources": [
+        "https://intranet.cb.amrita.edu/sites/default/files/M.TECH%20-%20POWER%20AND%20ENERGY%20%28SMARTGRIDS%20AND%20ELECTRIC%20VEHICLES%29.pdf",
+        "https://webfiles.amrita.edu/2021/10/syllabus-mtech-power-and-energy-2019.pdf",
+        "https://webfiles.amrita.edu/2022/03/mtech-power-energy-smartgrids-electric-vehicles-curriculum-2019.pdf"
+      ],
+      "title": "ADVANCED DIGITAL SIGNAL CONTROLLERS AND"
+    }
+  ],
+  "19PR704": [
+    {
+      "sources": [
+        "https://intranet.cb.amrita.edu/sites/default/files/M.TECH%20-%20POWER%20AND%20ENERGY%20%28SMARTGRIDS%20AND%20ELECTRIC%20VEHICLES%29.pdf",
+        "https://webfiles.amrita.edu/2021/10/syllabus-mtech-power-and-energy-2019.pdf",
+        "https://webfiles.amrita.edu/2022/03/mtech-power-energy-smartgrids-electric-vehicles-curriculum-2019.pdf"
+      ],
+      "title": "MACHINE LEARNING AND MULTIAGENT SYSTEMS FOR POWER"
+    }
+  ],
+  "19PR711": [
+    {
+      "sources": [
+        "https://intranet.cb.amrita.edu/sites/default/files/M.TECH%20-%20POWER%20AND%20ENERGY%20%28SMARTGRIDS%20AND%20ELECTRIC%20VEHICLES%29.pdf",
+        "https://webfiles.amrita.edu/2021/10/curriculum-mtech-power-and-energy-2019.pdf",
+        "https://webfiles.amrita.edu/2022/03/mtech-power-energy-smartgrids-electric-vehicles-curriculum-2019.pdf"
+      ],
+      "title": "Applications"
+    },
+    {
+      "sources": [
+        "https://intranet.cb.amrita.edu/sites/default/files/M.TECH%20-%20POWER%20AND%20ENERGY%20%28SMARTGRIDS%20AND%20ELECTRIC%20VEHICLES%29.pdf",
+        "https://webfiles.amrita.edu/2021/10/syllabus-mtech-power-and-energy-2019.pdf",
+        "https://webfiles.amrita.edu/2022/03/mtech-power-energy-smartgrids-electric-vehicles-curriculum-2019.pdf"
+      ],
+      "title": "COMPUTATIONAL INTELLIGENCE FOR POWER APPLICATIONS"
+    }
+  ],
+  "19RA611": [
+    {
+      "sources": [
+        "https://webfiles.amrita.edu/2022/02/mtech-robotics-automation-2019-curriculum-syllabus.pdf",
+        "https://webfiles.amrita.edu/2022/03/mtech-robotics-automation-curriculum-2019.pdf"
+      ],
+      "title": "KINEMATIC AND DYNAMIC MODELLING OF MANIPULATORS"
+    }
+  ],
+  "19RA726": [
+    {
+      "sources": [
+        "https://webfiles.amrita.edu/2022/02/mtech-robotics-automation-2019-curriculum-syllabus.pdf",
+        "https://webfiles.amrita.edu/2022/03/mtech-robotics-automation-curriculum-2019.pdf"
+      ],
+      "title": "DESIGN FOR PEOPLE: PRINCIPLES AND PRACTISES OF"
+    }
+  ],
+  "19SC707": [
+    {
+      "sources": [
+        "https://intranet.cb.amrita.edu/sites/default/files/M.TECH%20-%20STRUCTURAL%20AND%20CONSTRUCTION%20ENGINEERING_0.pdf",
+        "https://webfiles.amrita.edu/2022/03/mtech-structural-construction-engineering-curriculum-2019.pdf"
+      ],
+      "title": "QUALITY CONTROL AND"
+    }
+  ],
+  "19SC710": [
+    {
+      "sources": [
+        "https://intranet.cb.amrita.edu/sites/default/files/M.TECH%20-%20STRUCTURAL%20AND%20CONSTRUCTION%20ENGINEERING_0.pdf",
+        "https://webfiles.amrita.edu/2022/03/mtech-structural-construction-engineering-curriculum-2019.pdf"
+      ],
+      "title": "FORENSIC ENGINEERING AND"
+    }
+  ],
+  "19SC713": [
+    {
+      "sources": [
+        "https://intranet.cb.amrita.edu/sites/default/files/M.TECH%20-%20STRUCTURAL%20AND%20CONSTRUCTION%20ENGINEERING_0.pdf"
+      ],
+      "title": "SMART MATERIALS AND STRUCTURES 3-0-0-3"
+    }
+  ],
+  "19SC723": [
+    {
+      "sources": [
+        "https://intranet.cb.amrita.edu/sites/default/files/M.TECH%20-%20STRUCTURAL%20AND%20CONSTRUCTION%20ENGINEERING_0.pdf",
+        "https://webfiles.amrita.edu/2022/03/mtech-structural-construction-engineering-curriculum-2019.pdf"
+      ],
+      "title": "Soil Dynamics and Machine"
+    },
+    {
+      "sources": [
+        "https://intranet.cb.amrita.edu/sites/default/files/M.TECH%20-%20STRUCTURAL%20AND%20CONSTRUCTION%20ENGINEERING_0.pdf",
+        "https://webfiles.amrita.edu/2022/03/mtech-structural-construction-engineering-curriculum-2019.pdf"
+      ],
+      "title": "SOIL DYNAMICS AND MACHINE FOUNDATIONS 3-0-0-3"
+    }
+  ],
+  "21BI704": [
+    {
+      "sources": [
+        "https://intranet.cb.amrita.edu/sites/default/files/206-M.Tech-BISP%20_Curr%20_and_%20Syll.pdf",
+        "https://webfiles.amrita.edu/2022/03/mtech-biomedical-instrumentation-signal-processing-curriculum-syllabus-2021.pdf",
+        "https://webfiles.amrita.edu/2022/06/mtech-biomedical-instrumentation-signal-processing-curriculum-2022.pdf"
+      ],
+      "title": "RECENT TRENDS IN TARGETED DRUG DELIVERY"
+    }
+  ],
+  "21BI732": [
+    {
+      "sources": [
+        "https://intranet.cb.amrita.edu/sites/default/files/206-M.Tech-BISP%20_Curr%20_and_%20Syll.pdf",
+        "https://webfiles.amrita.edu/2022/03/mtech-biomedical-instrumentation-signal-processing-curriculum-syllabus-2021.pdf",
+        "https://webfiles.amrita.edu/2022/06/mtech-biomedical-instrumentation-signal-processing-curriculum-2022.pdf"
+      ],
+      "title": "Haptics and Robotics in Healthcare"
+    }
+  ],
+  "21DT616": [
+    {
+      "sources": [
+        "https://intranet.cb.amrita.edu/sites/default/files/202-%20M%20_Tech%20-%20Defence%20_Technology%20_Curriculum%20_and%20_Syllabus%20_11.10.2021%20_(1).pdf"
+      ],
+      "title": "Tactical Battlefield Communication & Electronic Warfare 4 0 0 4"
+    }
+  ],
+  "21DT726": [
+    {
+      "sources": [
+        "https://intranet.cb.amrita.edu/sites/default/files/202-%20M%20_Tech%20-%20Defence%20_Technology%20_Curriculum%20_and%20_Syllabus%20_11.10.2021%20_(1).pdf"
+      ],
+      "title": "Advanced digital modulation technologies & standards 3 0 0 3"
+    }
+  ],
+  "21GE681": [
+    {
+      "sources": [
+        "https://intranet.cb.amrita.edu/sites/default/files/207-%20M.TECH%20-%20GEOINFORMATICS%20_AND_EARTH_OBSERVATION.pdf",
+        "https://webfiles.amrita.edu/2022/03/mtech-geoinformatics-earth-observation-curiculum-syllabus-2021.pdf",
+        "https://webfiles.amrita.edu/2022/06/mtech-geoinformatics-earth-observation-curriculum-and-syllabus-2022.pdf"
+      ],
+      "title": "Live-in-Labs-I - Participatory Design and"
+    }
+  ],
+  "21GE782": [
+    {
+      "sources": [
+        "https://intranet.cb.amrita.edu/sites/default/files/207-%20M.TECH%20-%20GEOINFORMATICS%20_AND_EARTH_OBSERVATION.pdf",
+        "https://webfiles.amrita.edu/2022/03/mtech-geoinformatics-earth-observation-curiculum-syllabus-2021.pdf",
+        "https://webfiles.amrita.edu/2022/06/mtech-geoinformatics-earth-observation-curriculum-and-syllabus-2022.pdf"
+      ],
+      "title": "Innovation"
+    }
+  ],
+  "21LIV600": [
+    {
+      "sources": [
+        "https://webfiles.amrita.edu/2022/03/mtech-renewable-energy-technology-curriculum-2021.pdf"
+      ],
+      "title": "**Live in Labs"
+    }
+  ],
+  "21MA608": [
+    {
+      "sources": [
+        "https://webfiles.amrita.edu/2022/03/mtech-embedded-control-automation-curriculum-syllabus-2021.pdf"
+      ],
+      "title": "Computational Linear Algebra,"
+    },
+    {
+      "sources": [
+        "https://webfiles.amrita.edu/2022/03/mtech-embedded-control-automation-curriculum-syllabus-2021.pdf"
+      ],
+      "title": "COMPUTATIONAL LINEAR ALGEBRA, DIFFERENTIAL"
+    }
+  ],
+  "21PR632": [
+    {
+      "sources": [
+        "https://webfiles.amrita.edu/2022/03/mtech-power-energy-smartgrids-electric-vehicles-curriculum-2021.pdf",
+        "https://webfiles.amrita.edu/2022/05/164-Power-Energy-Smart-Grids-and-Electric-Vehicles.pdf"
+      ],
+      "title": "Applications"
+    }
+  ],
+  "21PR633": [
+    {
+      "sources": [
+        "https://webfiles.amrita.edu/2022/03/mtech-power-energy-smartgrids-electric-vehicles-curriculum-2021.pdf",
+        "https://webfiles.amrita.edu/2022/05/164-Power-Energy-Smart-Grids-and-Electric-Vehicles.pdf"
+      ],
+      "title": "Bio- Energy Conversion Computational Intelligence for"
+    },
+    {
+      "sources": [
+        "https://webfiles.amrita.edu/2022/03/mtech-power-energy-smartgrids-electric-vehicles-curriculum-2021.pdf",
+        "https://webfiles.amrita.edu/2022/05/164-Power-Energy-Smart-Grids-and-Electric-Vehicles.pdf"
+      ],
+      "title": "BIO-ENERGY CONVERSION"
+    }
+  ],
+  "21PR635": [
+    {
+      "sources": [
+        "https://webfiles.amrita.edu/2022/03/mtech-power-energy-smartgrids-electric-vehicles-curriculum-2021.pdf",
+        "https://webfiles.amrita.edu/2022/05/164-Power-Energy-Smart-Grids-and-Electric-Vehicles.pdf"
+      ],
+      "title": "Cyber Physical Systems Energy Conservation and"
+    },
+    {
+      "sources": [
+        "https://webfiles.amrita.edu/2022/03/mtech-power-energy-smartgrids-electric-vehicles-curriculum-2021.pdf",
+        "https://webfiles.amrita.edu/2022/05/164-Power-Energy-Smart-Grids-and-Electric-Vehicles.pdf"
+      ],
+      "title": "CYBER PHYSICAL SYSTEMS"
+    }
+  ],
+  "21PR636": [
+    {
+      "sources": [
+        "https://webfiles.amrita.edu/2022/03/mtech-power-energy-smartgrids-electric-vehicles-curriculum-2021.pdf",
+        "https://webfiles.amrita.edu/2022/05/164-Power-Energy-Smart-Grids-and-Electric-Vehicles.pdf"
+      ],
+      "title": "Management"
+    },
+    {
+      "sources": [
+        "https://webfiles.amrita.edu/2022/03/mtech-power-energy-smartgrids-electric-vehicles-curriculum-2021.pdf",
+        "https://webfiles.amrita.edu/2022/05/164-Power-Energy-Smart-Grids-and-Electric-Vehicles.pdf"
+      ],
+      "title": "ENERGY CONSERVATION AND MANAGEMENT"
+    }
+  ],
+  "21PR638": [
+    {
+      "sources": [
+        "https://webfiles.amrita.edu/2022/03/mtech-power-energy-smartgrids-electric-vehicles-curriculum-2021.pdf",
+        "https://webfiles.amrita.edu/2022/05/164-Power-Energy-Smart-Grids-and-Electric-Vehicles.pdf"
+      ],
+      "title": "Protection"
+    },
+    {
+      "sources": [
+        "https://webfiles.amrita.edu/2022/03/mtech-power-energy-smartgrids-electric-vehicles-curriculum-2021.pdf",
+        "https://webfiles.amrita.edu/2022/05/164-Power-Energy-Smart-Grids-and-Electric-Vehicles.pdf"
+      ],
+      "title": "ICT ENABLED POWER SYSTEM PROTECTION"
+    }
+  ],
+  "21PR641": [
+    {
+      "sources": [
+        "https://webfiles.amrita.edu/2022/03/mtech-power-energy-smartgrids-electric-vehicles-curriculum-2021.pdf",
+        "https://webfiles.amrita.edu/2022/05/164-Power-Energy-Smart-Grids-and-Electric-Vehicles.pdf"
+      ],
+      "title": "And Control"
+    },
+    {
+      "sources": [
+        "https://webfiles.amrita.edu/2022/03/mtech-power-energy-smartgrids-electric-vehicles-curriculum-2021.pdf"
+      ],
+      "title": "POWER SYSTEM PLANNING, OPERATION AND CONTROL"
+    }
+  ],
+  "21RA720": [
+    {
+      "sources": [
+        "https://intranet.cb.amrita.edu/sites/default/files/205%20-MTech-Robotics_and_Automation.pdf",
+        "https://webfiles.amrita.edu/2022/03/mtech-robotics-automation-curriculum-2021.pdf"
+      ],
+      "title": "Design for People: Principles and Practices of"
+    },
+    {
+      "sources": [
+        "https://intranet.cb.amrita.edu/sites/default/files/205%20-MTech-Robotics_and_Automation.pdf",
+        "https://webfiles.amrita.edu/2022/03/mtech-robotics-automation-curriculum-2021.pdf"
+      ],
+      "title": "DESIGN FOR PEOPLE: PRINCIPLES AND PRACTISES OF"
+    }
+  ],
+  "21RE643": [
+    {
+      "sources": [
+        "https://webfiles.amrita.edu/2022/03/mtech-renewable-energy-technology-curriculum-2021.pdf"
+      ],
+      "title": "Computational Optimization Theory – Linear and Non"
+    }
+  ],
+  "21SC637": [
+    {
+      "sources": [
+        "https://intranet.cb.amrita.edu/download/DeanEngg/Curriculum_Syllabus/PostGraduate_Programs/Mtech/MTECH_Structural_and_Construction_Engineering.pdf",
+        "https://webfiles.amrita.edu/2022/03/mtech-structural-construction-engineering-curriculum-2021.pdf",
+        "https://webfiles.amrita.edu/2023/10/syllabus-mtech-structural-construction-engineering-2021.pdf"
+      ],
+      "title": "QUALITY CONTROL AND"
+    }
+  ],
+  "21SC639": [
+    {
+      "sources": [
+        "https://intranet.cb.amrita.edu/download/DeanEngg/Curriculum_Syllabus/PostGraduate_Programs/Mtech/MTECH_Structural_and_Construction_Engineering.pdf",
+        "https://webfiles.amrita.edu/2022/03/mtech-structural-construction-engineering-curriculum-2021.pdf",
+        "https://webfiles.amrita.edu/2023/10/syllabus-mtech-structural-construction-engineering-2021.pdf"
+      ],
+      "title": "ANALYSIS AND DESIGN FOR"
+    }
+  ],
+  "21SC640": [
+    {
+      "sources": [
+        "https://intranet.cb.amrita.edu/download/DeanEngg/Curriculum_Syllabus/PostGraduate_Programs/Mtech/MTECH_Structural_and_Construction_Engineering.pdf",
+        "https://webfiles.amrita.edu/2022/03/mtech-structural-construction-engineering-curriculum-2021.pdf",
+        "https://webfiles.amrita.edu/2023/10/syllabus-mtech-structural-construction-engineering-2021.pdf"
+      ],
+      "title": "FORENSIC ENGINEERING AND"
+    }
+  ],
+  "21WN716": [
+    {
+      "sources": [
+        "https://intranet.cb.amrita.edu/sites/default/files/208%20-MTech%20-WIRELESS%20_NETWORKS%20_AND_APPLICATIONS.pdf",
+        "https://webfiles.amrita.edu/2022/03/mtech-wireless-networks-applications-curriculum-2021.pdf",
+        "https://webfiles.amrita.edu/2022/06/mtech-wireless-networks-curriculum-and-syllabus-2022.pdf"
+      ],
+      "title": "Introduction to Platform Technologies and"
+    }
+  ],
+  "22MM633": [
+    {
+      "sources": [
+        "https://webfiles.amrita.edu/2022/12/curriculum-syllabus-amrita-mtech-molecular-medicine-2022.pdf"
+      ],
+      "title": "Bioinformatics and Structure 201 3"
+    }
+  ],
+  "22NE632": [
+    {
+      "sources": [
+        "https://webfiles.amrita.edu/2022/12/curriculum-syllabus-amrita-mtech-nano-electronics-nano-engineering-2022.pdf"
+      ],
+      "title": "Quantum Science 3-0-0 (3 Credits)"
+    }
+  ],
+  "22NE633": [
+    {
+      "sources": [
+        "https://webfiles.amrita.edu/2022/12/curriculum-syllabus-amrita-mtech-nano-electronics-nano-engineering-2022.pdf"
+      ],
+      "title": "Modern Concepts in Materials Science 3-0-0 (3 Credits)"
+    }
+  ],
+  "23DT602": [
+    {
+      "sources": [
+        "https://intranet.cb.amrita.edu/download/DeanEngg/Curriculum_Syllabus/PostGraduate_Programs/Mtech/MTech-Defence-Technology.pdf"
+      ],
+      "title": "Strategies"
+    }
+  ],
+  "23DT603": [
+    {
+      "sources": [
+        "https://intranet.cb.amrita.edu/download/DeanEngg/Curriculum_Syllabus/PostGraduate_Programs/Mtech/MTech-Defence-Technology.pdf"
+      ],
+      "title": "Mathematics"
+    }
+  ],
+  "23DT611": [
+    {
+      "sources": [
+        "https://intranet.cb.amrita.edu/download/DeanEngg/Curriculum_Syllabus/PostGraduate_Programs/Mtech/MTech-Defence-Technology.pdf"
+      ],
+      "title": "Design & Simulation"
+    }
+  ],
+  "23DT612": [
+    {
+      "sources": [
+        "https://intranet.cb.amrita.edu/download/DeanEngg/Curriculum_Syllabus/PostGraduate_Programs/Mtech/MTech-Defence-Technology.pdf"
+      ],
+      "title": "Control"
+    }
+  ],
+  "23DT642": [
+    {
+      "sources": [
+        "https://intranet.cb.amrita.edu/download/DeanEngg/Curriculum_Syllabus/PostGraduate_Programs/Mtech/MTech-Defence-Technology.pdf"
+      ],
+      "title": "Applications"
+    }
+  ],
+  "23DT682": [
+    {
+      "sources": [
+        "https://intranet.cb.amrita.edu/download/DeanEngg/Curriculum_Syllabus/PostGraduate_Programs/Mtech/MTech-Defence-Technology.pdf"
+      ],
+      "title": "Strategies Lab"
+    }
+  ],
+  "23GE731": [
+    {
+      "sources": [
+        "https://webfiles.amrita.edu/2023/10/geoinformatics-and-earth-observation-curriculumsyllabus-2023.pdf"
+      ],
+      "title": "Perspective"
+    }
+  ],
+  "23GE732": [
+    {
+      "sources": [
+        "https://webfiles.amrita.edu/2023/10/geoinformatics-and-earth-observation-curriculumsyllabus-2023.pdf"
+      ],
+      "title": "Methods"
+    }
+  ],
+  "23RA749": [
+    {
+      "sources": [
+        "https://webfiles.amrita.edu/2023/10/mtech-robotics-and-automation-curriculum-and-syllabus-2023.pdf"
+      ],
+      "title": "Human Centered Design"
+    },
+    {
+      "sources": [
+        "https://webfiles.amrita.edu/2023/10/mtech-robotics-and-automation-curriculum-and-syllabus-2023.pdf"
+      ],
+      "title": "DESIGN FOR PEOPLE: PRINCIPLES AND PRACTISES OF HUMAN"
+    }
+  ],
+  "23TF731": [
+    {
+      "sources": [
+        "https://webfiles.amrita.edu/2023/12/mtech-thermal-and-fluids-engineering-tfe-revised-curriculum-syllabus-2023.pdf"
+      ],
+      "title": "Aerodynamics"
+    }
+  ],
+  "23TF732": [
+    {
+      "sources": [
+        "https://webfiles.amrita.edu/2023/12/mtech-thermal-and-fluids-engineering-tfe-revised-curriculum-syllabus-2023.pdf"
+      ],
+      "title": "Biofluid mechanics"
+    }
+  ],
+  "23TF733": [
+    {
+      "sources": [
+        "https://webfiles.amrita.edu/2023/12/mtech-thermal-and-fluids-engineering-tfe-revised-curriculum-syllabus-2023.pdf"
+      ],
+      "title": "Boundary Layer Theory"
+    }
+  ],
+  "23TF734": [
+    {
+      "sources": [
+        "https://webfiles.amrita.edu/2023/12/mtech-thermal-and-fluids-engineering-tfe-revised-curriculum-syllabus-2023.pdf"
+      ],
+      "title": "Fluid Structure Interaction"
+    }
+  ],
+  "23TF735": [
+    {
+      "sources": [
+        "https://webfiles.amrita.edu/2023/12/mtech-thermal-and-fluids-engineering-tfe-revised-curriculum-syllabus-2023.pdf"
+      ],
+      "title": "Introduction to Turbulence"
+    }
+  ],
+  "23TF742": [
+    {
+      "sources": [
+        "https://webfiles.amrita.edu/2023/12/mtech-thermal-and-fluids-engineering-tfe-revised-curriculum-syllabus-2023.pdf"
+      ],
+      "title": "Cryogenics"
+    }
+  ],
+  "23TF743": [
+    {
+      "sources": [
+        "https://webfiles.amrita.edu/2023/12/mtech-thermal-and-fluids-engineering-tfe-revised-curriculum-syllabus-2023.pdf"
+      ],
+      "title": "Heat Exchange Equipment"
+    }
+  ],
+  "23TF744": [
+    {
+      "sources": [
+        "https://webfiles.amrita.edu/2023/12/mtech-thermal-and-fluids-engineering-tfe-revised-curriculum-syllabus-2023.pdf"
+      ],
+      "title": "HVAC and Refrigeration"
+    }
+  ],
+  "23TF745": [
+    {
+      "sources": [
+        "https://webfiles.amrita.edu/2023/12/mtech-thermal-and-fluids-engineering-tfe-revised-curriculum-syllabus-2023.pdf"
+      ],
+      "title": "IC Engine Systems, Combustion and Emissions"
+    }
+  ],
+  "23TF746": [
+    {
+      "sources": [
+        "https://webfiles.amrita.edu/2023/12/mtech-thermal-and-fluids-engineering-tfe-revised-curriculum-syllabus-2023.pdf"
+      ],
+      "title": "Inverse Heat Transfer"
+    }
+  ],
+  "23TF747": [
+    {
+      "sources": [
+        "https://webfiles.amrita.edu/2023/12/mtech-thermal-and-fluids-engineering-tfe-revised-curriculum-syllabus-2023.pdf"
+      ],
+      "title": "Micro and Nano Scale Thermal Engineering"
+    }
+  ],
+  "23TF748": [
+    {
+      "sources": [
+        "https://webfiles.amrita.edu/2023/12/mtech-thermal-and-fluids-engineering-tfe-revised-curriculum-syllabus-2023.pdf"
+      ],
+      "title": "Two-phase Flow and Heat Transfer"
+    }
+  ],
+  "23TF751": [
+    {
+      "sources": [
+        "https://webfiles.amrita.edu/2023/12/mtech-thermal-and-fluids-engineering-tfe-revised-curriculum-syllabus-2023.pdf"
+      ],
+      "title": "Fuel Cell Technology and Hydrogen Energy"
+    }
+  ],
+  "23TF752": [
+    {
+      "sources": [
+        "https://webfiles.amrita.edu/2023/12/mtech-thermal-and-fluids-engineering-tfe-revised-curriculum-syllabus-2023.pdf"
+      ],
+      "title": "Instrumentation and Process Control"
+    }
+  ],
+  "23TF753": [
+    {
+      "sources": [
+        "https://webfiles.amrita.edu/2023/12/mtech-thermal-and-fluids-engineering-tfe-revised-curriculum-syllabus-2023.pdf"
+      ],
+      "title": "Introduction to data-driven methods"
+    }
+  ],
+  "23TF754": [
+    {
+      "sources": [
+        "https://webfiles.amrita.edu/2023/12/mtech-thermal-and-fluids-engineering-tfe-revised-curriculum-syllabus-2023.pdf"
+      ],
+      "title": "Machine Learning and Artificial Intelligence"
+    }
+  ],
+  "23TF755": [
+    {
+      "sources": [
+        "https://webfiles.amrita.edu/2023/12/mtech-thermal-and-fluids-engineering-tfe-revised-curriculum-syllabus-2023.pdf"
+      ],
+      "title": "Nuclear Reactor Thermal-Hydraulics and Safety"
+    }
+  ],
+  "23TF756": [
+    {
+      "sources": [
+        "https://webfiles.amrita.edu/2023/12/mtech-thermal-and-fluids-engineering-tfe-revised-curriculum-syllabus-2023.pdf"
+      ],
+      "title": "Power Plant and Thermal Systems Engineering"
+    }
+  ],
+  "23TF757": [
+    {
+      "sources": [
+        "https://webfiles.amrita.edu/2023/12/mtech-thermal-and-fluids-engineering-tfe-revised-curriculum-syllabus-2023.pdf"
+      ],
+      "title": "Renewable Energy"
+    }
+  ],
+  "23TF758": [
+    {
+      "sources": [
+        "https://webfiles.amrita.edu/2023/12/mtech-thermal-and-fluids-engineering-tfe-revised-curriculum-syllabus-2023.pdf"
+      ],
+      "title": "Turbo machines"
+    }
+  ],
+  "24MM631": [
+    {
+      "sources": [
+        "https://webfiles.amrita.edu/2024/07/mtech-molecular-medicine-curriculum-and-syllabus-2024.pdf"
+      ],
+      "title": "STEM CELLS AND ITS APPLICATIONS IN MEDICINE 3-0-0-3"
+    }
+  ],
+  "24MM632": [
+    {
+      "sources": [
+        "https://webfiles.amrita.edu/2024/07/mtech-molecular-medicine-curriculum-and-syllabus-2024.pdf"
+      ],
+      "title": "based Drug Design"
+    }
+  ],
+  "24MM641": [
+    {
+      "sources": [
+        "https://webfiles.amrita.edu/2024/07/mtech-molecular-medicine-curriculum-and-syllabus-2024.pdf"
+      ],
+      "title": "Pharmacodynamics"
+    }
+  ],
+  "24NE633": [
+    {
+      "sources": [
+        "https://webfiles.amrita.edu/2024/07/mtech-nano-electronics-and-nano-engineering-curriculum-and-syllabus-2024.pdf"
+      ],
+      "title": "Nanomaterials: Science & Properties"
+    }
+  ],
+  "24SN636": [
+    {
+      "sources": [
+        "https://webfiles.amrita.edu/2024/09/mtech-cyber-security-systems-network-curriculum-2024.pdf"
+      ],
+      "title": "Vulnerability Analysis and Penetration Testing"
+    }
+  ],
+  "CHE385": [
+    {
+      "sources": [
+        "https://webfiles.amrita.edu/2022/03/btech-chemical-engineering-syllabus-2010.pdf"
+      ],
+      "title": "COMPOSITES FOR AEROSPACE APPLICATIONS 300 3 CHE390 CHEMICAL TECHNOLOGY LAB."
+    }
+  ],
+  "CVL473": [
+    {
+      "sources": [
+        "https://webfiles.amrita.edu/2021/12/syllabus-btech-civil-engineering-2010.pdf",
+        "https://webfiles.amrita.edu/2022/03/btech-civil-engineering-syllabus-2010.pdf"
+      ],
+      "title": "TRANSPORTATION SYSTEM MANAGEMENT 300 3 CVL474 GROUND IMPROVEMENT TECHNIQUES"
+    }
+  ],
+  "EEE454": [
+    {
+      "sources": [
+        "https://webfiles.amrita.edu/2022/03/btech-electrical-electronics-engineering-syllabus-2010.pdf"
+      ],
+      "title": "POWER SYSTEM CONTROL 300 3 EEE455 HIGH VOLTAGE ENGINEERING"
+    }
+  ],
+  "EIE397": [
+    {
+      "sources": [
+        "https://webfiles.amrita.edu/2022/03/btech-electronics-instrumentation-engineering-syllabus-2010.pdf"
+      ],
+      "title": "SEMINAR 200 2 EIE440 INDUSTRIAL AUTOMATION"
+    }
+  ],
+  "ENG253": [
+    {
+      "sources": [
+        "https://webfiles.amrita.edu/2022/03/btech-aerospace-engineering-syllabus-2010.pdf",
+        "https://webfiles.amrita.edu/2022/03/btech-electrical-electronics-engineering-syllabus-2010.pdf"
+      ],
+      "title": "INSIGHTS INTO LIFE THROUGH ENGLISH LITERATURE 1 0 2 2 ENV200 ENVIRONMENTAL STUDIES"
+    }
+  ],
+  "FRE202": [
+    {
+      "sources": [
+        "https://webfiles.amrita.edu/2021/10/syllabus-btech-electronics-communication-engineering-2010-1.pdf",
+        "https://webfiles.amrita.edu/2022/03/btech-aerospace-engineering-syllabus-2010.pdf",
+        "https://webfiles.amrita.edu/2022/03/btech-chemical-engineering-syllabus-2010.pdf",
+        "https://webfiles.amrita.edu/2022/03/btech-electrical-electronics-engineering-syllabus-2010.pdf",
+        "https://webfiles.amrita.edu/2022/03/btech-electronics-communication-engineering-syllabus-2010.pdf",
+        "https://webfiles.amrita.edu/2022/03/btech-electronics-instrumentation-engineering-syllabus-2010.pdf"
+      ],
+      "title": "PROFICIENCY IN FRENCH LANGUAGE (HIGHER) 102 2 GER202 PROFICIENCY IN GERMAN LANGUAGE (HIGHER)"
+    }
+  ],
+  "GER202": [
+    {
+      "sources": [
+        "https://webfiles.amrita.edu/2021/12/syllabus-btech-civil-engineering-2010.pdf",
+        "https://webfiles.amrita.edu/2022/03/btech-civil-engineering-syllabus-2010.pdf"
+      ],
+      "title": "PROFICIENCY IN GERMAN LANGUAGE (HIGHER) 102 2 GER212 GERMAN FOR BEGINNERS II"
+    }
+  ],
+  "PHY263": [
+    {
+      "sources": [
+        "https://webfiles.amrita.edu/2021/09/syllabus-btech-mechanical-engineering-2010.pdf",
+        "https://webfiles.amrita.edu/2022/03/btech-mechanical-engineering-syllabus-2010.pdf"
+      ],
+      "title": "CONCEPTS OF NANOPHYSICS AND 300 3 PHY264 THIN FILM PHYSICS"
+    }
+  ]
+}

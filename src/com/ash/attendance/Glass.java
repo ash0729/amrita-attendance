@@ -3,8 +3,10 @@ package com.ash.attendance;
 import android.animation.ValueAnimator;
 import android.content.Context;
 import android.graphics.Canvas;
+import android.graphics.ColorFilter;
 import android.graphics.ColorMatrix;
 import android.graphics.ColorMatrixColorFilter;
+import android.graphics.PixelFormat;
 import android.graphics.RenderEffect;
 import android.graphics.RenderNode;
 import android.graphics.Rect;
@@ -40,10 +42,15 @@ final class Glass {
     static int BASE = 0xFF000000;
     static boolean dark = true;
 
+    /** Shared shape tokens so every screen rounds and spaces the same way. */
+    static final float RADIUS_CARD = 26, RADIUS_SHEET = 30, RADIUS_PILL = 99;
+    static final int IC_ATTENDANCE = 0, IC_CAMPUS = 1, IC_FEEDBACK = 2;
+
     static int dp(Context c, float v) { return Math.round(v * c.getResources().getDisplayMetrics().density); }
 
-    // Material kinds. SMALL/LARGE are the plain smoky glass, LIFT is the raised selection pill, TINT is accent glass.
-    static final int SMALL = 0, LARGE = 1, LIFT = 2, TINT = 3;
+    // Material kinds. SMALL/LARGE are the plain smoky glass, LIFT is the raised selection pill, TINT is accent glass,
+    // SOFT is the faint accent wash used behind the selected nav tab.
+    static final int SMALL = 0, LARGE = 1, LIFT = 2, TINT = 3, SOFT = 4;
 
     /** Small glass (buttons, chips, pills, bars). Pass a big radius for a fully rounded pill. */
     static Drawable surface(Context c, float radiusDp) { return new Shape(c, SMALL, radiusDp, 0, false); }
@@ -60,6 +67,9 @@ final class Glass {
     /** The lifted pill that slides behind the selected tab. */
     static Drawable lift(Context c, float radiusDp) { return new Shape(c, LIFT, radiusDp, 0, false); }
 
+    /** Faint accent wash behind the selected navigation tab. */
+    static Drawable selection(Context c, int accent) { return new Shape(c, SOFT, RADIUS_PILL, accent, false); }
+
     /**
      * Rounded rect of liquid glass: smoky translucent body, a diagonal rim highlight (bright top-left and
      * bottom-right) and a soft drop shadow. Below API 31 it falls back to a flat fill with a thin border.
@@ -71,10 +81,11 @@ final class Glass {
         private final Path path = new Path();
         private final RectF box = new RectF();
         private final float radius, stroke, blur, dy;
-        private final int fillColor, shadowColor, rimPeak;
+        private final int fillColor, shadowColor, rimPeak, kind;
         private final boolean real, withSheen;
 
         Shape(Context c, int kind, float radiusDp, int color, boolean flat) {
+            this.kind = kind;
             radius = dp(c, radiusDp);
             real = Build.VERSION.SDK_INT >= 31 && !flat;
             stroke = real ? dp(c, 0.75f) : dp(c, 1);
@@ -84,13 +95,15 @@ final class Glass {
             if (dark) {
                 switch (kind) {
                     case LIFT: fc = 0x33FFFFFF; sc = 0x4D000000; rp = 0x61; bl = 12; off = 2; break;
-                    case TINT: fc = withAlpha(color, real ? 0x47 : 0x66); sc = 0x38000000; rp = 0x80; break;
+                    case SOFT: fc = withAlpha(color, 0x33); sc = 0x33000000; rp = 0x70; bl = 10; off = 2; break;
+                    case TINT: fc = withAlpha(color, real ? 0x66 : 0x77); sc = 0x38000000; rp = 0x88; break;
                     case LARGE: fc = real ? 0x991C1C22 : 0xE02C2C34; sc = 0x38000000; rp = 0x80; break;
                     default: fc = real ? 0x6B1C1C22 : 0xE02C2C34; sc = 0x38000000; rp = 0x80; break;
                 }
             } else {
                 switch (kind) {
                     case LIFT: fc = 0xF2FFFFFF; sc = 0x24000000; rp = 0xE6; bl = 12; off = 2; break;
+                    case SOFT: fc = withAlpha(color, 0x1F); sc = 0x14000000; rp = 0x70; bl = 10; off = 2; break;
                     case TINT: fc = withAlpha(color, 0xF0); sc = 0x1A000000; rp = 0xB0; break;
                     case LARGE: fc = real ? 0xD9FFFFFF : 0xEBFFFFFF; sc = 0x1A000000; rp = 0xE6; break;
                     default: fc = real ? 0xB3FFFFFF : 0xEBFFFFFF; sc = 0x1A000000; rp = 0xE6; break;
@@ -114,6 +127,12 @@ final class Glass {
         @Override
         protected void onBoundsChange(android.graphics.Rect b) {
             if (withSheen) sheen.setShader(new LinearGradient(0, b.top, 0, b.bottom, 0x14FFFFFF, 0x00FFFFFF, Shader.TileMode.CLAMP));
+            if (real && kind == TINT) {
+                // Accent glass: brighter at the top edge, so a selected control reads as a lit capsule.
+                int top = withAlpha(lighten(fillColor, 0.16f), dark ? 0xB0 : 0xF5);
+                int bottom = withAlpha(darken(fillColor, 0.10f), dark ? 0x3A : 0xD0);
+                fill.setShader(new LinearGradient(0, b.top, 0, b.bottom, top, bottom, Shader.TileMode.CLAMP));
+            }
             if (real) {
                 // True 45 degree gradient from the top-left corner to the bottom-right one.
                 float len = (b.width() + b.height()) / 2f;
@@ -178,6 +197,97 @@ final class Glass {
         return g;
     }
 
+    /** A plain round dot, for secure-connection and status markers. */
+    static android.graphics.drawable.Drawable dot(Context c, int color, float sizeDp) {
+        GradientDrawable g = new GradientDrawable();
+        g.setShape(GradientDrawable.OVAL);
+        g.setColor(color);
+        int size = dp(c, sizeDp);
+        g.setSize(size, size);
+        return g;
+    }
+
+    /** Hairline separator that stays visible on both the smoke and the white sheet. */
+    static android.graphics.drawable.Drawable divider(Context c) {
+        return new android.graphics.drawable.ColorDrawable(dark ? 0x14FFFFFF : 0x110B1B3B);
+    }
+
+    /** Hand-drawn line icons, so the nav stays crisp at any density without a vector dependency. */
+    static android.graphics.drawable.Drawable icon(Context c, int kind, int color, float sizeDp) {
+        return new Icon(c, kind, color, dp(c, sizeDp));
+    }
+
+    static final class Icon extends android.graphics.drawable.Drawable {
+        private final Paint p = new Paint(Paint.ANTI_ALIAS_FLAG);
+        private final Path path = new Path();
+        private final int kind, size;
+        private final float stroke;
+
+        Icon(Context c, int kind, int color, int size) {
+            this.kind = kind;
+            this.size = size;
+            this.stroke = Math.max(dp(c, 1.4f), size * 0.075f);
+            p.setColor(color);
+            p.setStyle(Paint.Style.STROKE);
+            p.setStrokeWidth(stroke);
+            p.setStrokeCap(Paint.Cap.ROUND);
+            p.setStrokeJoin(Paint.Join.ROUND);
+        }
+
+        @Override public int getIntrinsicWidth() { return size; }
+        @Override public int getIntrinsicHeight() { return size; }
+        void setColor(int color) { p.setColor(color); }
+        @Override public void setAlpha(int a) { p.setAlpha(a); }
+        @Override public void setColorFilter(ColorFilter f) { p.setColorFilter(f); }
+        @Override public int getOpacity() { return PixelFormat.TRANSLUCENT; }
+
+        @Override
+        public void draw(Canvas c) {
+            Rect b = getBounds();
+            if (b.isEmpty()) b.set(0, 0, size, size); // compound drawables are not always measured
+            float s = Math.min(b.width(), b.height());
+            if (s <= 0) return;
+            float l = b.left + (b.width() - s) / 2f, t = b.top + (b.height() - s) / 2f;
+            c.save();
+            c.translate(l, t);
+            float pad = s * 0.17f, right = s - pad, bottom = s - pad, r = s * 0.14f;
+            float top = pad + s * 0.04f;
+            switch (kind) {
+                case IC_CAMPUS:
+                    c.drawRoundRect(pad, top + s * 0.10f, right, bottom, r, r, p);
+                    c.drawLine(pad, top + s * 0.30f, right, top + s * 0.30f, p);
+                    c.drawLine(s * 0.40f, top + s * 0.30f, s * 0.40f, bottom, p);
+                    c.drawLine(s * 0.62f, top + s * 0.30f, s * 0.62f, bottom, p);
+                    break;
+                case IC_FEEDBACK:
+                    c.drawRoundRect(pad, top, right, bottom - s * 0.13f, r, r, p);
+                    path.reset();
+                    path.moveTo(s * 0.32f, bottom - s * 0.13f);
+                    path.lineTo(s * 0.32f, bottom);
+                    path.lineTo(s * 0.50f, bottom - s * 0.13f);
+                    c.drawPath(path, p);
+                    p.setStyle(Paint.Style.FILL);
+                    c.drawCircle(s * 0.36f, s * 0.46f, s * 0.035f, p);
+                    c.drawCircle(s * 0.50f, s * 0.46f, s * 0.035f, p);
+                    c.drawCircle(s * 0.64f, s * 0.46f, s * 0.035f, p);
+                    p.setStyle(Paint.Style.STROKE);
+                    break;
+                default: // calendar with a tick
+                    c.drawRoundRect(pad, top + s * 0.07f, right, bottom, r, r, p);
+                    c.drawLine(pad, top + s * 0.27f, right, top + s * 0.27f, p);
+                    c.drawLine(s * 0.34f, top, s * 0.34f, top + s * 0.13f, p);
+                    c.drawLine(s * 0.66f, top, s * 0.66f, top + s * 0.13f, p);
+                    path.reset();
+                    path.moveTo(s * 0.33f, s * 0.57f);
+                    path.lineTo(s * 0.45f, s * 0.69f);
+                    path.lineTo(s * 0.68f, s * 0.45f);
+                    c.drawPath(path, p);
+                    break;
+            }
+            c.restore();
+        }
+    }
+
     static int withAlpha(int color, int alpha) { return (color & 0x00FFFFFF) | (alpha << 24); }
 
     static int lighten(int color, float f) {
@@ -185,6 +295,13 @@ final class Glass {
                 (int) (Color.red(color) + (255 - Color.red(color)) * f),
                 (int) (Color.green(color) + (255 - Color.green(color)) * f),
                 (int) (Color.blue(color) + (255 - Color.blue(color)) * f));
+    }
+
+    static int darken(int color, float f) {
+        return Color.rgb(
+                (int) (Color.red(color) * (1 - f)),
+                (int) (Color.green(color) * (1 - f)),
+                (int) (Color.blue(color) * (1 - f)));
     }
 
     static Typeface light() { return Typeface.create("sans-serif-light", Typeface.NORMAL); }
@@ -247,22 +364,34 @@ final class Glass {
         private final RadialGradient[] glows = new RadialGradient[3];
         private float radius;
         private float phase;
-        private ValueAnimator anim;
+        private boolean running;
+        // ~14 fps: the glows drift slowly, so a screen-rate animator would only burn battery.
+        private final Runnable tick = new Runnable() {
+            @Override public void run() {
+                if (!running) return;
+                phase += 0.010f;
+                if (phase > 2 * Math.PI) phase -= 2 * Math.PI;
+                invalidate();
+                postDelayed(this, 72);
+            }
+        };
 
         Backdrop(Context c) { super(c); }
 
         void start() {
-            if (anim != null) return;
-            anim = ValueAnimator.ofFloat(0f, (float) (2 * Math.PI));
-            anim.setDuration(30000);
-            anim.setRepeatCount(ValueAnimator.INFINITE);
-            anim.setInterpolator(new LinearInterpolator());
-            anim.addUpdateListener(a -> { phase = (float) a.getAnimatedValue(); invalidate(); });
-            anim.start();
+            if (running) return;
+            running = true;
+            postDelayed(tick, 72);
         }
 
         void stop() {
-            if (anim != null) { anim.cancel(); anim = null; }
+            running = false;
+            removeCallbacks(tick);
+        }
+
+        @Override protected void onDetachedFromWindow() {
+            stop();
+            super.onDetachedFromWindow();
         }
 
         @Override
@@ -300,9 +429,11 @@ final class Glass {
         private float shown;
         private int color = 0xFF3DDC97;
 
-        Ring(Context c) {
+        Ring(Context c) { this(c, 8, 21); }
+
+        Ring(Context c, float strokeDp, float labelSp) {
             super(c);
-            float stroke = dp(c, 8);
+            float stroke = dp(c, strokeDp);
             track.setStyle(Paint.Style.STROKE);
             track.setStrokeWidth(stroke);
             track.setColor(dark ? 0x1AFFFFFF : 0x1A12142B);
@@ -311,8 +442,8 @@ final class Glass {
             arc.setStrokeCap(Paint.Cap.ROUND);
             label.setTextAlign(Paint.Align.CENTER);
             label.setColor(MainActivity.TXT);
-            label.setTypeface(light());
-            label.setTextSize(dp(c, 21));
+            label.setTypeface(medium());
+            label.setTextSize(dp(c, labelSp));
         }
 
         void set(double pct, int col) {
@@ -459,6 +590,7 @@ final class Glass {
         }
 
         /** API 31+ part, kept apart so older runtimes never load it. */
+        @android.annotation.TargetApi(31)
         private static final class Live {
             private RenderNode node;
             private RenderEffect effect;
@@ -512,6 +644,7 @@ final class Glass {
         }
 
         /** API 33+: bends the blurred content inward near the rounded edge, with a hint of colour fringing. */
+        @android.annotation.TargetApi(33)
         private static final class Lens {
             static final String SRC = "uniform shader content; uniform float2 size; uniform float2 origin;"
                     + "uniform float rad; uniform float edge; uniform float amt;"
@@ -545,6 +678,7 @@ final class Glass {
     static final class Segmented extends BlurLayer {
         private final View pill;
         private final LinearLayout row;
+        private final java.util.List<Integer> icons = new java.util.ArrayList<>();
         private int sel;
         private int lastTabW = -1;
 
@@ -559,12 +693,27 @@ final class Glass {
             addView(row, new LayoutParams(-1, -2));
         }
 
-        void addTab(TextView t) { row.addView(t, new LinearLayout.LayoutParams(0, -2, 1)); }
+        void addTab(TextView t) { addTab(t, -1); }
+
+        /** Adds a tab; a non-negative icon kind draws a line icon above the label. */
+        void addTab(TextView t, int iconKind) {
+            icons.add(iconKind);
+            row.addView(t, new LinearLayout.LayoutParams(0, -2, 1));
+        }
 
         void select(int i, boolean animate) {
             sel = i;
-            for (int k = 0; k < row.getChildCount(); k++)
-                ((TextView) row.getChildAt(k)).setTextColor(k == i ? MainActivity.TXT : withAlpha(MainActivity.TXT, 0x99));
+            for (int k = 0; k < row.getChildCount(); k++) {
+                TextView t = (TextView) row.getChildAt(k);
+                int color = k == i ? MainActivity.ACCENT : withAlpha(MainActivity.TXT, 0x99);
+                t.setTextColor(color);
+                int kind = k < icons.size() ? icons.get(k) : -1;
+                if (kind >= 0) {
+                    float size = t.getTextSize() * 1.55f / t.getContext().getResources().getDisplayMetrics().scaledDensity;
+                    t.setCompoundDrawables(null, icon(t.getContext(), kind, color, size), null, null);
+                    t.setCompoundDrawablePadding(dp(t.getContext(), 3));
+                }
+            }
             if (lastTabW < 0) return; // not laid out yet: onLayout puts the pill in place
             float to = tabX(i);
             pill.animate().cancel();
@@ -587,6 +736,152 @@ final class Glass {
                 lastTabW = t0.getWidth();
                 pill.animate().cancel();
                 pill.setTranslationX(tabX(sel));
+            }
+        }
+    }
+
+    /** A line icon as a real view, so the nav can place it above the label itself. */
+    static final class IconView extends View {
+        private final Icon icon;
+
+        IconView(Context c, int kind, int color) {
+            super(c);
+            icon = new Icon(c, kind, color, dp(c, 20));
+        }
+
+        void setColor(int color) {
+            icon.setColor(color);
+            invalidate();
+        }
+
+        @Override protected void onDraw(Canvas c) {
+            icon.setBounds(0, 0, getWidth(), getHeight());
+            icon.draw(c);
+        }
+    }
+
+    /**
+     * Floating bottom bar: icon + label per tab and a lifted pill that slides to the selection. The stage behind it
+     * is blurred on API 31+, the plain glass shape elsewhere.
+     */
+    static final class NavBar extends BlurLayer {
+        private final View pill;
+        private final LinearLayout row;
+        private final java.util.List<IconView> icons = new java.util.ArrayList<>();
+        private final java.util.List<TextView> labels = new java.util.ArrayList<>();
+        private int sel;
+        private int lastTabW = -1;
+
+        NavBar(Context c, float blurDp) {
+            super(c, RADIUS_PILL, false, blurDp);
+            int p = dp(c, 6);
+            setPadding(p, p, p, p);
+            pill = new View(c);
+            pill.setBackground(lift(c, RADIUS_PILL));
+            addView(pill, new LayoutParams(0, 0));
+            row = new LinearLayout(c);
+            row.setOrientation(LinearLayout.HORIZONTAL);
+            addView(row, new LayoutParams(-1, -2));
+        }
+
+        void add(String label, int kind, View.OnClickListener onClick) {
+            Context c = getContext();
+            LinearLayout item = new LinearLayout(c);
+            item.setOrientation(LinearLayout.VERTICAL);
+            item.setGravity(android.view.Gravity.CENTER);
+            item.setPadding(0, dp(c, 9), 0, dp(c, 8));
+            IconView icon = new IconView(c, kind, MainActivity.DIM);
+            item.addView(icon, new LinearLayout.LayoutParams(dp(c, 20), dp(c, 20)));
+            TextView t = new TextView(c);
+            t.setText(label);
+            t.setTextSize(11);
+            t.setTypeface(medium());
+            t.setTextColor(MainActivity.DIM);
+            t.setIncludeFontPadding(false);
+            t.setGravity(android.view.Gravity.CENTER);
+            t.setPadding(0, dp(c, 4), 0, 0);
+            item.addView(t);
+            item.setOnClickListener(onClick);
+            Glass.pressable(item);
+            row.addView(item, new LinearLayout.LayoutParams(0, -2, 1));
+            icons.add(icon);
+            labels.add(t);
+        }
+
+        void select(int i, boolean animate) {
+            sel = i;
+            for (int k = 0; k < labels.size(); k++) {
+                int color = k == i ? MainActivity.ACCENT : withAlpha(MainActivity.TXT, 0x99);
+                labels.get(k).setTextColor(color);
+                icons.get(k).setColor(color);
+            }
+            if (lastTabW < 0) return;
+            float to = tabX(i);
+            pill.animate().cancel();
+            if (animate) {
+                pill.animate().translationX(to).setDuration(320)
+                        .setInterpolator(new OvershootInterpolator(1.2f)).start();
+            } else {
+                pill.setTranslationX(to);
+            }
+        }
+
+        private float tabX(int i) {
+            View t = row.getChildAt(i), t0 = row.getChildAt(0);
+            return t == null ? 0 : t.getLeft() - t0.getLeft();
+        }
+
+        @Override
+        protected void onLayout(boolean changed, int l, int t, int r, int b) {
+            super.onLayout(changed, l, t, r, b);
+            View t0 = row.getChildAt(0);
+            if (t0 == null || t0.getWidth() == 0) return;
+            pill.layout(row.getLeft() + t0.getLeft(), row.getTop(), row.getLeft() + t0.getRight(), row.getBottom());
+            if (lastTabW != t0.getWidth()) {
+                lastTabW = t0.getWidth();
+                pill.animate().cancel();
+                pill.setTranslationX(tabX(sel));
+            }
+        }
+    }
+
+    /**
+     * Holds one centred column and caps it at {@code maxDp}, so a phone gets the full width while a tablet or a
+     * foldable gets a comfortable reading measure instead of edge-to-edge cards.
+     */
+    static final class Column extends FrameLayout {
+        private final int max;
+
+        Column(Context c, float maxDp) {
+            super(c);
+            max = dp(c, maxDp);
+        }
+
+        @Override
+        protected void onMeasure(int widthSpec, int heightSpec) {
+            int width = MeasureSpec.getSize(widthSpec);
+            int childWidth = Math.min(width, max);
+            int childWidthSpec = MeasureSpec.makeMeasureSpec(childWidth, MeasureSpec.EXACTLY);
+            int childHeightSpec = MeasureSpec.makeMeasureSpec(0, MeasureSpec.UNSPECIFIED);
+            int height = 0;
+            for (int i = 0; i < getChildCount(); i++) {
+                View child = getChildAt(i);
+                child.measure(childWidthSpec, childHeightSpec);
+                height = Math.max(height, child.getMeasuredHeight());
+            }
+            int mode = MeasureSpec.getMode(heightSpec);
+            int ownHeight = mode == MeasureSpec.EXACTLY ? MeasureSpec.getSize(heightSpec) : height;
+            if (mode == MeasureSpec.AT_MOST) ownHeight = Math.min(ownHeight, MeasureSpec.getSize(heightSpec));
+            setMeasuredDimension(width, ownHeight);
+        }
+
+        @Override
+        protected void onLayout(boolean changed, int l, int t, int r, int b) {
+            int width = r - l;
+            for (int i = 0; i < getChildCount(); i++) {
+                View child = getChildAt(i);
+                int left = (width - child.getMeasuredWidth()) / 2;
+                child.layout(left, 0, left + child.getMeasuredWidth(), child.getMeasuredHeight());
             }
         }
     }

@@ -208,6 +208,7 @@ body:has(a.serv-btn) .card.bgi-no-repeat { display: none !important; }
     undo = [];
     styleTag('aa-pick').textContent = PICK_CSS;
     bar().style.display = 'flex';
+    send({ type: 'tidy', picking: true, count: hidden.length });
     for (const t of ['click', 'pointerdown', 'touchstart', 'mousedown', 'pointerup', 'mouseup', 'touchend'])
       document.addEventListener(t, onPick, { capture: true, passive: false });
   }

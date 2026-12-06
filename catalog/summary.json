@@ -1,0 +1,16 @@
+{
+  "btech_codes_in_evidence": 3440,
+  "conflicting_codes": 546,
+  "lookup_codes": 7165,
+  "malformed_or_unverified_keys_removed": 100,
+  "mtech_codes_in_evidence": 4272,
+  "review_only_codes": 246,
+  "source_totals": {
+    "HTML Extracted": 44,
+    "HTML No reliably parsed rows": 4,
+    "HTML Not retrieved": 4,
+    "PDF Extracted": 375,
+    "PDF No reliably parsed rows": 11,
+    "PDF Not retrieved": 3
+  }
+}

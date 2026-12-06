@@ -9,8 +9,10 @@ An Android app for the Amrita student portal. It shows your attendance without t
 | ![Attendance](docs/screenshots/1.6/1-attendance.png) | ![Missed classes by day](docs/screenshots/1.6/3-campus-days.png) | ![Campus tab](docs/screenshots/1.6/2-campus.png) |
 | **Portal home in the app browser** | **Hide parts of a page** | **Portal attendance, phone layout** |
 | ![Portal home](docs/screenshots/1.6/4-portal-home.png) | ![Hide parts of a page](docs/screenshots/1.6/6-hide.png) | ![Portal attendance](docs/screenshots/1.6/7-portal-attendance.png) |
+| **AUMS courses (2.1)** | **AUMS grades, one semester (grades blurred)** | |
+| ![AUMS courses](docs/screenshots/2.1/1-aums-courses.png) | ![AUMS grades](docs/screenshots/2.1/2-aums-grades.png) | |
 
-**[Download the APK](https://github.com/ash0729/amrita-attendance/releases/latest)** (version 2.0, Android 8.0 or newer, arm64, about 90 MB because it carries its own Firefox engine for the app browser).
+**[Download the APK](https://github.com/ash0729/amrita-attendance/releases/latest)** (Android 8.0 or newer, arm64, about 90 MB because it carries its own Firefox engine for the app browser).
 
 ## Why I built this
 
@@ -40,15 +42,17 @@ The in-app browser uses GeckoView, Mozilla's Firefox engine, with a Chrome for A
 
 ## Browser inside the app
 
-The **Open in app browser** button opens a browser screen powered by [Mozilla GeckoView](https://mozilla.github.io/geckoview/consumer/), the Firefox browser engine. It has an address bar, Back, Forward and Reload controls. You can sign in and open the portal without switching to Firefox or Chrome.
+The **Open in app browser** button opens a browser screen powered by [Mozilla GeckoView](https://mozilla.github.io/geckoview/consumer/), the Firefox browser engine. It has an address bar, Back, Forward and Reload controls. If Microsoft’s passkey prompt stalls, choose another sign-in method or use **Open in Chrome or Edge**.
 
 The browser keeps its cookies inside the app. They are separate from Android WebView, Firefox, and Chrome, so a sign-in saved by one of those will not carry over. Since 23 November 2026 students.amrita.edu has shown Firefox a "Please use Chrome or Safari browser" page. The app browser sends a Chrome for Android User-Agent. The portal may still block the embedded browser in other ways.
+
+On the sign-in page the browser helps without ever touching your details. The two fields are marked so the phone's saved sign-in is offered, and the caret lands in the first empty field. The app never reads, stores or submits the form; the page's own **LOGIN** button does that, and cookies stay inside the app.
 
 On the attendance page, the browser reads the visible table locally. Tap **Use attendance · [term]** to send it to the app, where the numbers are saved and shown in the attendance cards. There is no copy/paste step.
 
 The app bundles [`browser/amrita-feedback.user.js`](browser/amrita-feedback.user.js) as a built-in GeckoView extension. From the Feedback tab, choose **Course feedback** or **Class TLP feedback**. The helper appears on those portal pages, so there is no separate extension or bookmarklet to install.
 
-The helper panel lets you pick a rating from 1 to 5, turn on **Finish & submit by itself**, and open the next pending form. You still press Send OTP and enter the code. The helper answers each question and saves it; with the switch on, it can also finish the form and return to the list. It makes no network requests of its own and does not touch login fields.
+The helper panel lets you pick a rating from 1 to 5 and open the next pending form. Send and enter the OTP yourself, then tap **Fill every question**. The helper fills and saves the answers but stops before final submission. Use the portal’s **Finish** and confirmation yourself. The helper makes no network requests of its own and does not touch login fields.
 
 ## What it does
 
@@ -58,10 +62,9 @@ Attendance
 - One card per course: percentage, classes attended out of total, absences.
 - A ring for overall attendance, and a tick at 75% on every bar.
 - Tells you "Can miss 5 more classes" or "Attend next 3 classes to reach 75%". It uses present plus duty leave over total, which is how the portal gets its own percentage (I checked every course).
-- The in-app browser selects the current semester when it is available. The semester picker opens another term in the browser.
-- Keeps the last saved attendance table on the phone, so it opens instantly with that data.
-- Keeps the last numbers on the phone, so you can still see them when you're offline.
-- The refresh button opens the in-app Firefox browser to fetch the current page again.
+- Choose **Default semester** to keep a term selected across restarts and refreshes. Use **Current semester (automatic)** to follow the current term again; saved attendance is kept separately per selected term.
+- Keeps the last attendance table available offline. When you open the app or return from myAmrita, it tries to refresh the current term in the background.
+- Tap Refresh to open the in-app browser when the portal needs you to sign in again.
 - The Campus tab can open the official myAmrita app.
 
 App browser
@@ -69,27 +72,45 @@ App browser
 - Opens the whole student portal, laid out for a phone: the section buttons sit in a grid that fits one screen, the breadcrumb, footer and empty header band are gone, and tables wider than the screen turn into one card per row.
 - If the portal has signed you out but Microsoft still remembers you, it presses LOGIN for you (once every 30 seconds at most). It never types anything.
 - The ⋮ menu jumps straight to any portal section, and has **Hide parts of this page**: tap anything to hide it on every portal page, like Brave's element blocker. **Show everything I hid** brings it all back, and **Phone layout** switches the restyle off.
-- Dropdowns (the Academic Term picker), date and time pickers, alerts, file uploads and downloads all work. Downloads are saved to the phone's Downloads folder.
+- Use Android’s file picker to choose where to save portal downloads. Open the Bus Pass from Downloads, then tap **Save bus pass as PDF**.
 - The Absent Report under Class Attendance can be kept in the Campus tab: every missed class by date and period.
 
 Feedback
 
 - Open Course feedback or Class TLP feedback in the in-app Firefox browser.
 - Choose a rating in the feedback helper. It fills and saves each question with that answer.
-- The helper has an Auto-complete & submit switch. Once you enter the OTP, it can answer, save, finish, accept "Are you sure?" and return to the list.
-- If an OTP box shows up at the end of a form, it waits for you to type the code and carries on.
+- Final submission and the confirmation dialog are always handled by the student.
+- If an OTP box shows up at the end of a form, it waits for you to type the code and then leaves Finish to you.
 - It stops and says why when something looks wrong: a save that doesn't advance, a question with fewer options than your number, a Finish you cancel.
+
+AUMS course titles
+
+- In **Campus**, tap **AUMS courses and records**. Use **Search course catalog** to look up a title or code offline.
+- Expand a saved semester to see course-level grades, registration and marks as they become available.
+- Open the Registration page once and the app reads every semester's course credits in the background, three requests at a time, without you switching the picker. **Fetch every semester** on that page runs the pass again.
+- Course tiles, semester reports and saved Campus records use the title supplied by AUMS when available. The offline [curriculum catalog](catalog/README.md) supplies names for 7,165 codes. For a course tile with an unknown or conflicting title, tap **Verify title** to confirm a catalog suggestion or enter the title from AUMS Registration. The app remembers your choice for that class on the device.
+- The Android build bundles only the lookup dictionary. Source tables, correction history and the catalog checks are in the `catalog` directory. Run `node catalog/test-lookup.mjs` to validate the data.
+
+CGPA calculator
+
+- Open **⋮ → CGPA calculator** or **Campus → AUMS → Estimate CGPA through Semester 3**.
+- For each semester, enter its SGPA and graded credits or add individual course letter grades/grade points and their credits. Saved AUMS SGPA and registration totals prefill the form, and saved registration courses prefill the course rows (credits, plus the published grade when available). A semester with a published SGPA but no saved registration of its own is weighed with the newest saved registration total and says so on the row. Confirm they match the credits counted toward GPA.
+- The calculator weights by graded credits, saves drafts on the phone, and does not change official AUMS results. See the [Amrita B.Tech regulations](https://intranet.cb.amrita.edu/download/DeanEngg/Regulations/BTech-ASE-regulations-2023.pdf) for the grading scale.
 
 Look and feel
 
-- Frosted-glass cards over a quiet background, with a progress ring, bars, and cards that slide in.
-- Follows the phone: black glass in dark mode, white glass in light mode.
+- Liquid-glass surfaces over a quiet backdrop: cards, pills and the floating tab bar share one soft glass material, lit by the accent colour.
+- AMOLED-black glass in dark mode, clean white glass in light mode. Text stays readable in both.
+- Attendance opens with a large overall ring, the attended/total count and a stat row (attended, missed, target). Course cards carry a percentage badge, a bar with a tick at 75%, and a short "Can miss 2" or "Attend 3 more" line.
+- A floating bottom bar with an icon and label per tab; the selection pill slides to your tab and the phone gives a light haptic tap.
+- Light, warm animations: the ring draws itself, numbers count up, and cards settle in. The frosted backdrop is throttled so it does not run the battery down.
+- One centred column capped at a comfortable width, so tablets and foldables get the same layout without edge-to-edge cards.
 - Adaptive launcher icon, with a themed version for Android 13 and newer.
 
 Privacy
 
 - The app does not store your password. Microsoft sign-in for Attendance and Feedback opens in GeckoView, which keeps its cookies inside the app.
-- No server of mine, analytics, or ads. The app browser accepts HTTP and HTTPS addresses. Amrita HTTP links are upgraded to HTTPS. The feedback helper makes no network requests of its own.
+- No server of mine, analytics, or ads. The app browser opens HTTPS addresses and upgrades Amrita HTTP links to HTTPS. The feedback helper makes no network requests of its own.
 - Saved numbers stay in the app's private storage on your phone.
 - Plain http is blocked. The portal's http redirects are upgraded to https.
 
@@ -120,7 +141,7 @@ Three other things broke before it worked at all:
 
 Checked on a real phone against the real portal: sign-in, the attendance numbers (the percentages match the official app's), the semester picker including a semester with no data yet, both feedback lists, and one-tap fill on a real course, where I tapped the last Save & Next and Finish myself.
 
-Not seen working yet: tapping a pending card to open its form (the fix above is in, I haven't watched it succeed), a fully hands-free run with the switch on, the wait for an OTP at the end of a form, and everything on the class TLP forms. Nothing was pending when I wrote them, so the TLP side is written against a completed form I could only look at. I don't know what the end-of-form OTP screen looks like either. The app looks for a visible text box with "otp" in its name, id or placeholder, and if yours is called something else it will miss it. Whether it all survives a real run, we'll see.
+Not seen working yet: tapping a pending card to open its form (the fix above is in, I haven't watched it succeed), the wait for an OTP at the end of a form, and everything on the class TLP forms. Nothing was pending when I wrote them, so the TLP side is written against a completed form I could only look at. I don't know what the end-of-form OTP screen looks like either. The app looks for a visible text box with "otp" in its name, id or placeholder, and if yours is called something else it will miss it. Whether it all survives a real run, we'll see.
 
 For 1.3, ADB on a USB-connected Android phone confirmed that a portal link opened in Firefox's Custom Tab in the app's task, and Back returned to Amrita Attendance. I did not verify portal sign-in or page content.
 
@@ -130,7 +151,13 @@ For 1.5, a synthetic attendance table passed from GeckoView back to the attendan
 
 For 2.0, the in-app browser replaced the WebView on both tabs. On the A059 over USB ADB, GeckoView booted and loaded students.amrita.edu. The page opened on 2025-26 Even Sem, and the app moved itself to the current semester, 2026-27 Odd Sem. **Use attendance** then saved 388 of 419 classes (92.6%), and every course card matched the portal's own table: Leadership from Ramayana 14/16, Advanced Programming 62/68, Database Management System 60/61. The saved numbers were still there after a cold start. The feedback list opens in the same browser with the helper's panel on the page. Not tested: filling a real pending form, because every course on the list already read Completed.
 
-For the browser helper: `./browser-test.sh` runs seven end-to-end checks in headless Chromium against `test/mock-portal.py`, a local copy of the page shapes the app was written against (userscript and bookmarklet modes, auto finish, end-of-form OTP, the loop guard, TLP, and a blocked frame). On the phone I ran a whole course in Brave against that mock with real taps, from Send OTP to Finish and back to the list. Not tested: the real portal (its markup may have moved since the block), Firefox with Violentmonkey, and whether students.amrita.edu allows itself to be framed. If it doesn't, the bookmarklet says so and points you to Firefox.
+For 2.1, Campus got a second view: tap the Campus title and it switches to AUMS. I signed in to Coimbatore AUMS (aumscb.amrita.edu) in the app browser on the A059. The first try ended on the Play Store page for the official AUMS app, because AUMS sends phone browsers there after sign-in, so the app now asks for the desktop site on that one host and puts its own phone layout on top. Your courses come up as one tile each. The portal only labels them with class IDs like `B.Tech..2025.R.CYS.1.22ADM211`, so the full name comes from your Registration page once you've opened it, or else from Amrita's CYS 2024 curriculum PDF. My two sections of 22ADM211 showed up as two tiles, as they should. Grades with SGPA, the current CGPA, marks, and registered courses with credits show as cards for whichever semester you pick, and that semester is kept on the phone under Campus → AUMS; my semesters 1 and 2 saved and still showed after a cold start. AUMS shows a CGPA of 0.0 until the Registrar publishes it, so the app says "not published yet" instead. The first time you sign in, the app offers to save your username and password. They're encrypted with an Android Keystore key and filled in only on aumscb.amrita.edu, and you still press LOGIN yourself. On the A059 the prompt came up, and after a restart both fields were filled. Calendar "Full details" on a course home used to end in Firefox's "Document Expired" page and now opens as its own page.
+
+Not tested for 2.1: nested Resources folders and file downloads. Every course I could open had an empty Resources folder (40 of them), so those only ran against fake pages in `./browser-test.sh`, served by `test/mock-aums.py`. Also not tried: other campuses, which only get a link to Amrita's AUMS directory, and phones narrower than the A059, which I checked in headless Chromium at 320 and 360 px but not on a device. I didn't recheck the feedback lists or the bus pass for this release.
+
+For the browser helper: `./browser-test.sh` runs eight end-to-end checks in headless Chromium against `test/mock-portal.py`, a local copy of the page shapes the app was written against (userscript and bookmarklet modes, manual final submission, end-of-form OTP, the loop guard, TLP, and a blocked frame). On the phone I ran a whole course in Brave against that mock with real taps, from Send OTP to Finish and back to the list. Not tested: the real portal (its markup may have moved since the block), Firefox with Violentmonkey, and whether students.amrita.edu allows itself to be framed. If it doesn't, the bookmarklet says so and points you to Firefox.
+
+For the redesign, the app kept its native Java structure and its stored data. A debug build was installed side by side on the A059 (`com.ash.attendance.debug`), and the attendance, Campus, AUMS, Feedback, menu and CGPA screens were checked in dark and light mode over USB ADB. The overall ring, the stat row, the course cards, the floating tab bar and the Campus ⇄ AUMS switch all render in both themes. Going back to the browser, the sign-in page shows the saved username and password already filled, so the session keeps working after a cold start. `node test/aums-login.e2e.mjs` covers the sign-in helper: it marks the fields, focuses the first empty one, writes no value, and leaves pages without a form alone. All host suites pass: 353 Java checks across the campus, update, AUMS, login, theme, CGPA and term tests, plus 35 core, 26 records, 27 mobile, 13 records e2e and 8 feedback checks.
 
 ## A note on answers
 
@@ -145,6 +172,12 @@ adb install -r dist/amrita-attendance.apk
 ```
 
 It's signed with my own key, so Play Protect may complain. That's expected for an app outside the Play Store.
+
+### Update from the app
+
+Starting with 2.0.1, open **⋮ → Check for updates → Download update**. On the first update, Android may ask you to allow installs from Amrita Attendance in Settings. Then confirm the update in Android’s installer. Your saved attendance stays in the app.
+
+For each release, increase `versionCode`, set `versionName` to match the GitHub tag (for example, `2.0.2` and `v2.0.2`), and attach the signed `dist/amrita-attendance.apk` to the latest stable release. Use the same signing key for each release.
 
 ## Build
 
@@ -162,7 +195,9 @@ sdkmanager --channel=3 "platforms;android-37.0" "build-tools;36.0.0"
 
 `./browser-test.sh` rebuilds the bookmarklet and runs the browser helper against the mock portal; it needs Node 22 and Chromium.
 
-The release build uses `~/.android/amrita-attendance.keystore` (alias `key`, password `android`) so it can update the app installed during development. Keep your signing key private if you publish your own APKs.
+On Windows, run `gradlew.bat assembleDebug -PattendanceSideBySide` to build **Amrita Attendance (Test)** for ADB installation alongside the installed app.
+
+Release builds use alias `key` and default to `~/.android/amrita-attendance.keystore`. Set the `attendanceKeyPassword` Gradle property privately or the `AMRITA_ATTENDANCE_KEY_PASSWORD` environment variable. No password is built in, and debug builds do not need one. Never commit credentials or the keystore.
 
 ```
 src/        MainActivity.java (screens, portal logic), Glass.java (visuals)

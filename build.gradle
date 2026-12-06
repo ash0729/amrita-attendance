@@ -4,7 +4,8 @@ plugins {
 
 def keyPath = providers.gradleProperty('attendanceKeystore')
         .orElse("${System.getProperty('user.home')}/.android/amrita-attendance.keystore")
-def keyPasswordValue = providers.gradleProperty('attendanceKeyPassword').orElse('android')
+def keyPasswordValue = providers.gradleProperty('attendanceKeyPassword')
+        .orElse(providers.environmentVariable('AMRITA_ATTENDANCE_KEY_PASSWORD'))
 
 android {
     namespace 'com.ash.attendance'
@@ -14,21 +15,28 @@ android {
         applicationId 'com.ash.attendance'
         minSdk 26
         targetSdk 34
-        versionCode 9
-        versionName '2.0'
+        versionCode 12
+        versionName '2.1.1'
         ndk { abiFilters 'arm64-v8a' }
+        manifestPlaceholders = [attendanceLabel: '@string/app_name']
     }
 
     signingConfigs {
         release {
             storeFile file(keyPath.get())
-            storePassword keyPasswordValue.get()
+            storePassword keyPasswordValue.orNull
             keyAlias 'key'
-            keyPassword keyPasswordValue.get()
+            keyPassword keyPasswordValue.orNull
         }
     }
 
     buildTypes {
+        debug {
+            if (providers.gradleProperty('attendanceSideBySide').isPresent()) {
+                applicationIdSuffix '.debug'
+                manifestPlaceholders = [attendanceLabel: "Amrita Attendance (Test)"]
+            }
+        }
         release {
             minifyEnabled true
             shrinkResources true
@@ -58,18 +66,51 @@ android {
 }
 
 dependencies {
+    // GeckoView already supplies AndroidX Core at runtime. Expose its FileProvider to javac.
+    compileOnly('androidx.core:core:1.19.1') { transitive = false }
     implementation 'org.mozilla.geckoview:geckoview-arm64-v8a:160.0.20261116130455'
 }
 
+def courseConflicts = layout.projectDirectory.file('catalog/conflicts.json')
+def courseTitleChoices = layout.buildDirectory.file('generated/course-titles/course-title-choices.json')
+def generateCourseTitleChoices = tasks.register('generateCourseTitleChoices') {
+    inputs.file(courseConflicts)
+    outputs.file(courseTitleChoices)
+    doLast {
+        def conflicts = new groovy.json.JsonSlurper().parse(courseConflicts.asFile, 'UTF-8')
+        def choices = conflicts.collectEntries { code, entries -> [(code): entries.collect { it.title }] }
+        def output = courseTitleChoices.get().asFile
+        output.parentFile.mkdirs()
+        output.setText(groovy.json.JsonOutput.toJson(choices), 'UTF-8')
+    }
+}
+
 tasks.register('prepareEmbeddedFeedback', Sync) {
+    from(generateCourseTitleChoices)
     from('browser/amrita-feedback.user.js')
     from('browser/geckoview/manifest.json')
     from('browser/geckoview/attendance-bridge.js')
     from('browser/geckoview/portal-tidy.js')
     from('browser/geckoview/portal-login.js')
+    from('catalog/course-lookup.json')
+    from('browser/geckoview/aums-core.js')
+    from('browser/geckoview/aums-mobile.js')
+    from('browser/geckoview/aums-records.js')
+    from('browser/geckoview/aums-login.js')
     into(layout.buildDirectory.dir('generated/gecko-assets/geckoview-feedback'))
 }
 
 tasks.named('preBuild').configure {
     dependsOn tasks.named('prepareEmbeddedFeedback')
+}
+
+// Debug builds do not require release credentials; never sign with a default password.
+tasks.configureEach {
+    if (name == 'preReleaseBuild') {
+        doFirst {
+            if (!keyPasswordValue.orNull?.trim()) {
+                throw new GradleException('Set attendanceKeyPassword or AMRITA_ATTENDANCE_KEY_PASSWORD to sign a release.')
+            }
+        }
+    }
 }

@@ -1,7 +1,7 @@
 {
   "manifest_version": 2,
   "name": "Amrita Attendance and Feedback",
-  "version": "1.8",
+  "version": "1.15",
   "browser_specific_settings": {
     "gecko": {
       "id": "feedback-helper@amrita-attendance"
@@ -27,10 +27,27 @@
       "matches": ["https://students.amrita.edu/client/course-feedback*", "https://students.amrita.edu/client/class-feedback*",
                   "https://students.amrita.edu/client/feedback*"],
       "js": ["amrita-feedback.user.js"],
+      "run_at": "document_end"
+    },
+    {
+      "matches": ["https://aumscb.amrita.edu/*"],
+      "js": ["aums-core.js", "aums-mobile.js"],
       "run_at": "document_idle",
-      "world": "MAIN"
+      "all_frames": true
+    },
+    {
+      "matches": ["https://aumscb.amrita.edu/cas/login*"],
+      "js": ["aums-login.js"],
+      "run_at": "document_idle"
+    },
+    {
+      "matches": ["https://aumscb.amrita.edu/aums/Jsp/StudentGrade/*", "https://aumscb.amrita.edu/aums/Jsp/Marks/*", "https://aumscb.amrita.edu/aums/Jsp/StudentCourseRegistration/*"],
+      "js": ["aums-core.js", "aums-records.js"],
+      "run_at": "document_idle",
+      "all_frames": true
     }
   ],
+  "web_accessible_resources": ["course-lookup.json", "course-title-choices.json"],
   "permissions": [
     "nativeMessaging",
     "nativeMessagingFromContent",

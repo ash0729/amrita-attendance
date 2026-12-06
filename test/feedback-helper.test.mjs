@@ -20,7 +20,7 @@ const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 
 // ---------------- CDP plumbing ----------------
 const profile = fs.mkdtempSync(path.join(os.tmpdir(), 'afh-chrome-'));
-const chrome = spawn('/usr/bin/chromium', ['--headless=new', '--no-sandbox', '--disable-gpu', '--no-first-run',
+const chrome = spawn(process.env.CHROMIUM_BIN || '/usr/bin/chromium', ['--headless=new', '--no-sandbox', '--disable-gpu', '--no-first-run',
   '--no-default-browser-check', '--disable-extensions', '--remote-debugging-port=0', `--user-data-dir=${profile}`, 'about:blank'],
   { stdio: 'ignore' });
 let cleaned = false;
@@ -135,7 +135,7 @@ test('1 userscript, manual: list -> OTP -> fill with 3 -> stops at "press Finish
   await waitFor('panel on course page', async () => /^Fill every question with 3$/.test(await mainText()));
   await ev(`document.querySelector('button[name=send_otp]').click()`);
   await waitFor('OTP input', () => ev(`!!document.querySelector('input[name=otp]')`));
-  assert((await mainText()) === 'Fill every question with 3', 'nothing runs by itself in manual mode');
+  await waitFor('idle pane after Send OTP', async () => (await mainText()) === 'Fill every question with 3');
   await clickMain();
   await waitFor('OTP wait status', statusHas(/Enter the OTP/));
   assert((await mainText()) === 'Stop', 'main button shows Stop while running');
@@ -153,9 +153,11 @@ test('1 userscript, manual: list -> OTP -> fill with 3 -> stops at "press Finish
   assert(dialogs.length === 0, 'no dialog opened');
 });
 
-test('2 userscript, auto: course 2 rating 4, end OTP, auto Finish, back to list', async () => {
+test('2 legacy auto preference ignored; end OTP still requires manual Finish', async () => {
   await freshStart({ rating: 4, auto: true }, { inject: true });
   await nav(`${BASE}/client/course-feedback?id=2`);
+  assert((await serverState())['2'].answers.length === 0, 'the old auto setting does not start filling');
+  await clickMain();
   await waitFor('waiting for end OTP', async () => /Enter the OTP/.test(await status()) && await ev(`!!document.querySelector('button[name=finish_feedback]')`), 40000);
   let st = (await serverState())['2'];
   assert(st.answers.length === 3 && st.answers.every((a) => a.option === 4), 'three answers of 4: ' + JSON.stringify(st.answers));
@@ -163,12 +165,13 @@ test('2 userscript, auto: course 2 rating 4, end OTP, auto Finish, back to list'
   await sleep(2000);
   assert(!(await serverState())['2'].completed, 'still waiting while OTP empty');
   await ev(`document.querySelector('input[name=otp]').value='123456'`);
-  await waitFor('back on list', async () => /course-feedback-list$/.test(await url()) && /pending/.test(await status()), 40000);
+  await waitFor('manual finish after end OTP', statusHas(/All answered.*press Finish/));
   st = (await serverState())['2'];
-  assert(st.completed, 'course 2 completed on server');
-  assert(await status() === '2 pending', 'list says 2 pending: ' + await status());
-  assert(await ev(`[...document.querySelectorAll('tr')].some(r => /CS102/.test(r.innerText) && /Completed/i.test(r.innerText))`), 'course 2 row shows Completed');
-  assert(dialogs.length === 0, 'confirm was auto-accepted, no real dialog: ' + JSON.stringify(dialogs));
+  assert(!st.completed, 'course 2 is not completed by the helper');
+  assert(dialogs.length === 0, 'helper did not open the confirmation dialog');
+  await ev("document.querySelector('button[name=finish_feedback]').click()");
+  await waitFor('student finished the form', async () => (await serverState())['2'].completed);
+  assert(dialogs.length === 1, 'manual submission opens the real confirmation');
 });
 
 test('3 loop guard: course 3 stops with "didn\'t advance"', async () => {
@@ -182,7 +185,7 @@ test('3 loop guard: course 3 stops with "didn\'t advance"', async () => {
   assert(/didn't advance/.test(await status()), 'status stays stopped');
 });
 
-test('4 frame mode (bookmarklet): course 1 auto, rating 2, toggle on second run', async () => {
+test('4 frame mode (bookmarklet): fill, stop at Finish, and toggle', async () => {
   await freshStart({ rating: 2, auto: true }, { inject: false });
   await nav(`${BASE}/client/course-feedback-list`);
   await ev(BOOKMARKLET);
@@ -196,13 +199,13 @@ test('4 frame mode (bookmarklet): course 1 auto, rating 2, toggle on second run'
   assert((await pageCount()) === 1, 'no extra tab: ' + JSON.stringify((await cdp.send('Target.getTargets')).targetInfos.map((t) => [t.type, t.url])));
   await ev(`${F}.querySelector('button[name=send_otp]').click()`);
   await waitFor('OTP input in frame', () => ev(`!!${F}.querySelector('input[name=otp]')`));
-  await waitFor('auto waits for OTP', statusHas(/Enter the OTP/));
   await ev(`${F}.querySelector('input[name=otp]').value='123456'; ${F}.querySelector('button[name=verify_otp]').click()`);
-  await waitFor('back on list in frame', async () => /^3 pending|^2 pending/.test(await status()) && await ev(`${F}.location.pathname.endsWith('course-feedback-list')`), 45000);
+  await waitFor('questions ready', () => ev(`!!${F}.querySelector('input[name=question_id]')`));
+  await clickMain();
+  await waitFor('manual finish in frame', statusHas(/All answered.*press Finish/));
   const st = (await serverState())['1'];
   assert(st.answers.length === 5 && st.answers.every((a) => a.option === 2), 'five answers of 2: ' + JSON.stringify(st.answers));
-  assert(st.completed, 'course 1 completed');
-  assert((await status()) === '2 pending', 'status: ' + await status());
+  assert(!st.completed, 'course 1 is not submitted by the bookmarklet');
   assert(dialogs.length === 0, 'no real dialogs');
   assert((await counts()).join() === '1,1', 'still exactly one panel and one frame');
   await ev(BOOKMARKLET); // second run toggles it off
@@ -225,16 +228,18 @@ test('5 frame mode blocked: shows the fallback message', async () => {
   await ev(BOOKMARKLET);
 });
 
-test('6 userscript, TLP list: class feedback, rating 2 of 4 options, auto', async () => {
+test('6 userscript, TLP list: rating 2 of 4, manual Finish', async () => {
   await freshStart({ rating: 2, auto: true }, { inject: true });
   await nav(`${BASE}/client/class-feedback`);
   await waitFor('1 pending', statusHas(/^1 pending/));
   assert(/Choice number 2/.test(await ev(`${R}.querySelector('.hint').textContent`)), 'TLP hint wording');
   await clickMain();
-  await waitFor('back on class list', async () => /class-feedback$/.test(await url()) && (await serverState())['T1'].completed, 40000);
+  await waitFor('TLP questions ready', async () => /^Fill every question with 2$/.test(await mainText()));
+  await clickMain();
+  await waitFor('manual TLP finish', statusHas(/All answered.*press Finish/));
   const st = (await serverState())['T1'];
   assert(st.answers.length === 3 && st.answers.every((a) => a.option === 2), 'TLP answers: ' + JSON.stringify(st.answers));
-  await waitFor('0 pending', statusHas(/^0 pending/));
+  assert(!st.completed, 'TLP is not submitted by the helper');
 });
 
 test('7 360x780 dark screenshot and touch-target sizes', async () => {
@@ -246,10 +251,10 @@ test('7 360x780 dark screenshot and touch-target sizes', async () => {
   const m = await ev(`(() => { const r = ${R}, q = (s) => r.querySelector(s).getBoundingClientRect();
     const card = q('.card'); const chips = [...r.querySelectorAll('.chip')].map((c) => c.getBoundingClientRect());
     return { card: [card.left, card.right, card.bottom], chipMinW: Math.min(...chips.map((c) => c.width)), chipMinH: Math.min(...chips.map((c) => c.height)),
-      main: q('.main').height, sw: q('.sw').height, scrollW: document.scrollingElement.scrollWidth, vw: innerWidth,
+      main: q('.main').height, scrollW: document.scrollingElement.scrollWidth, vw: innerWidth,
       bg: getComputedStyle(r.querySelector('.card')).backgroundColor }; })()`);
   assert(m.card[0] >= 0 && m.card[1] <= 360, 'card inside the viewport ' + JSON.stringify(m));
-  assert(m.chipMinW >= 48 && m.chipMinH >= 48 && m.main >= 48 && m.sw >= 48, '48px targets ' + JSON.stringify(m));
+  assert(m.chipMinW >= 48 && m.chipMinH >= 48 && m.main >= 48, '48px targets ' + JSON.stringify(m));
   assert(m.scrollW <= m.vw, 'no horizontal page scroll ' + JSON.stringify(m));
   assert(/^rgb\(22, 24, 29\)/.test(m.bg), 'dark scheme applied: ' + m.bg);
   fs.mkdirSync(path.dirname(SCREENSHOT), { recursive: true });
@@ -257,6 +262,16 @@ test('7 360x780 dark screenshot and touch-target sizes', async () => {
   fs.writeFileSync(SCREENSHOT, Buffer.from(shot.data, 'base64'));
   console.log('   screenshot:', SCREENSHOT);
   await S('Emulation.setDeviceMetricsOverride', { width: 0, height: 0, deviceScaleFactor: 0, mobile: false });
+});
+
+test('8 in-app feedback opens despite an older saved Hide setting', async () => {
+  await freshStart(null, { inject: false });
+  await ev(`window.browser = { runtime: { sendNativeMessage() {} } };
+    localStorage.setItem('afh-ui', '{"min":true}');`);
+  await ev(USERSCRIPT);
+  assert(await ev(`!${R}.querySelector('.card').hidden`), 'panel starts open');
+  await ev(`${R}.querySelector('.min').click()`);
+  assert(await ev(`JSON.parse(sessionStorage.getItem('afh-ui')).min`), 'Hide applies within the current tab');
 });
 
 let failed = 0;

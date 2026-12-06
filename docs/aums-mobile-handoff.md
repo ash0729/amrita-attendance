@@ -1,0 +1,41 @@
+# Amrita Attendance handoff for mobile AUMS
+
+Continue work in `/home/ash/Work/amrita-attendance`. Make the existing Android UI consistent, then add a phone-friendly way to find courses and open their resources in Coimbatore AUMS. Implement and test the work in the current checkout. Keep the changes already present in the working tree.
+
+## Start with the current app
+
+- Read the README, `git status`, and the existing UI and browser code. Check any repo instructions before editing.
+- The app has Attendance, Feedback, and Campus tabs. It already has a GeckoView browser, background attendance refresh, private saved attendance, bus-pass PDF export, and an in-app updater. Keep those flows working.
+- Start with `MainActivity.java` and `Glass.java` for tab and semester UI, `AppUpdater.java` for update dialogs, `CampusTab.java` for the AUMS entry, and `BrowserActivity.java` for portal navigation and session handling. `BrowserPrompts.java` and the browser section menu already show how the app styles dialogs with `Glass.sheet`. `BrowserDownloads.java` handles file export through Android’s save picker.
+- Review `browser/geckoview/manifest.json` and the `prepareEmbeddedFeedback` task in `build.gradle` before adding a browser asset. A script needs to be packaged in the APK as well as declared in the extension.
+
+## 1. Match the existing glass UI
+
+1. Restyle the Semester picker and the app-owned update flow using the existing glass surfaces, typography, spacing, and light and dark palettes. Reuse a small shared dialog styling helper if the flows need the same treatment. Keep Android’s install confirmation and installation permission screens under Android control.
+2. Make the selected semester obvious. Use the existing term ID to open the chosen term. Keep older terms selectable, and verify that Back or Cancel leaves the displayed term and cached attendance alone. Keep a readable empty state for a term without records.
+3. Make the update menu, check result, download confirmation and progress, retry, and permission explanation look like parts of the same app. Preserve Check for updates, download verification, cancellation, and the handoff to Android’s installer.
+4. Check the Attendance, Feedback, and Campus headers, action rows, and selected states side by side. Fix inconsistent spacing, text weights, or contrast where they affect navigation. Keep the existing tab structure. The AUMS entry goes in Campus for this pass.
+
+## 2. Verify the Coimbatore portal before implementing selectors
+
+- Start from Amrita’s public AUMS directory and choose Coimbatore. The directory links to the Coimbatore AUMS service, which leads to Amrita Vidya’s CAS sign-in. A request without a session to `https://aumscb.amrita.edu/aums/Jsp/Core_Common/index.jsp?task=off` also redirects to CAS and preserves `task=off` in its return URL. The signed-in dashboard evidence for this handoff comes from the supplied screenshots. Use the official campus entry for sign-in and verify the authenticated landing route in that session. [Amrita AUMS directory](https://www.amrita.edu/aums/), [Coimbatore CAS entry](https://aumscb.amrita.edu/cas/login?service=https%3A%2F%2Faumscb.amrita.edu%2Faums%2FJsp%2FCore_Common%2Findex.jsp)
+- The screenshots show a campus directory, a desktop dashboard with rows of almost identical truncated course chips, and a course home with a Class Information panel. The example panel exposes `22ADM211` at the end of a longer class identifier. Amrita’s public CSE curriculum lists `22ADM211` as **Leadership from Ramayana**. Use that as a test case for title and code display. Verify the source of each other title in the actual portal or another official course listing before showing it. [Amrita CSE curriculum](https://www.amrita.edu/program/btech-computer-science-and-engineering/)
+- Sakai’s official documentation describes Resources as a course-site tool for folders, files, and links. That establishes the general UI model. Verify how this Amrita deployment opens a course, whether Resources appears, and whether navigation uses a link, form, popup, or frame. Use normal student navigation on an account the owner signs into. [Sakai Resources documentation](https://sakai.screenstepslive.com/s/sakai_help/m/127913/l/1916993-what-is-the-resources-tool)
+- Ask the owner to sign in on the test phone when you reach the login screen. Use the portal’s normal sign-in and session handling. Keep credentials, session cookies, identifying screenshots, and live student records out of source, fixtures, logs, and reports. If login or portal permission blocks live testing, keep moving on the native UI and synthetic fixtures, and report the exact blocked step.
+
+## 3. Build the mobile course and resource flow
+
+- Add **Campus → AUMS** with **Open Coimbatore AUMS**. Open the official entry in the existing app browser and give the user an **Open in browser** fallback if sign-in or layout fails. Link the campus directory if other campuses need an entry point. Scope the first tested mobile layout to Coimbatore.
+- On the authenticated dashboard, present reachable courses as a vertical list or cards with a full, wrapping **course title** and a secondary **course code**. Add search by title or code. Read official titles from the visible portal, accessible labels, or a verified official listing. Show the code and any available section when the title is missing. Use a stable site or section identifier to distinguish courses that share a code or a truncated label.
+- Give each course a clear **Open course** action and a **Resources** action when the portal exposes that route. If Resources is only reachable from the course menu, open the correct course and make its Resources action easy to find there. Resolve shortcuts from the portal’s real navigation and preserve the active course, original request, and authorized session.
+- Make resource folder names and filenames wrap. Distinguish folders, files, and external links, and preserve Back navigation through nested folders. Reuse the Android save picker for downloads. Handle empty folders, missing Resources, expired sessions, and failed downloads with a useful message or the original portal view.
+- Prioritize courses and resources on narrow screens. Keep secondary portal sections such as announcements and calendar reachable. Keep a way to restore the original layout if the mobile changes interfere with a page.
+- Prefer a small AUMS-specific GeckoView content script for restyling verified authenticated pages. Keep its origin and page checks explicit. Keep the existing attendance and feedback bridge scoped to its current portal. If a new native bridge is required, validate its own origin, sender, page context, and payload. Keep this feature focused on browsing courses and opening or saving resources.
+
+## 4. Test and hand back
+
+- Add a sanitized fixture and focused regression tests for repeated truncated labels, full titles, code-only fallback, duplicate codes across sections, missing Resources, and nested folders. Use fake course and file data for fixture work. Test session expiry and original-layout fallback.
+- Run `./test.sh`, `./browser-test.sh`, `git diff --check`, and `./gradlew --offline --no-daemon assembleRelease lintRelease` with the repo’s Android SDK and JDK. Report any tool that could not run and any failing checks.
+- On the Android test phone over ADB, verify the Semester picker and updater in light and dark mode. Check course and resource layouts at roughly 320, 360, and 412 dp where available, including larger text and portrait Back navigation. Exercise normal sign-in, a course with a full title and code, its Resources route, a nested folder, and one user-initiated file download. Use two courses with similar labels if the account has them.
+- Recheck saved attendance, historical semester selection, background refresh, both feedback lists, Campus navigation, bus-pass export, and Check for updates. Build a signed APK after the checks pass. Leave release publication for a separate request.
+- Report the changed files, verified URLs and selectors, the exact commands and test results, the APK path, and any portal behavior you could not verify. Distinguish fixture results from live results.
