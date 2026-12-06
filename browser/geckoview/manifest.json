@@ -1,7 +1,7 @@
 {
   "manifest_version": 2,
   "name": "Amrita Attendance and Feedback",
-  "version": "1.13",
+  "version": "1.15",
   "browser_specific_settings": {
     "gecko": {
       "id": "feedback-helper@amrita-attendance"
@@ -34,6 +34,11 @@
       "js": ["aums-core.js", "aums-mobile.js"],
       "run_at": "document_idle",
       "all_frames": true
+    },
+    {
+      "matches": ["https://aumscb.amrita.edu/cas/login*"],
+      "js": ["aums-login.js"],
+      "run_at": "document_idle"
     },
     {
       "matches": ["https://aumscb.amrita.edu/aums/Jsp/StudentGrade/*", "https://aumscb.amrita.edu/aums/Jsp/Marks/*", "https://aumscb.amrita.edu/aums/Jsp/StudentCourseRegistration/*"],

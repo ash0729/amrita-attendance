@@ -240,14 +240,20 @@ test('marks: a semester without a table shows the empty note and sends nothing',
   assert((await sentCount()) === before, 'semester without a table was sent');
 });
 
-test('registration: heading, course boxes, total credits; Print Report is never clicked', async () => {
+test('registration: every semester is read in one parallel pass, with its credits', async () => {
   await resetSession();
+  await setLayout('mobile');
   await nav(`${BASE}${REG}`);
-  await ev(`localStorage.setItem('__e2e_aumsTitles', '{}'); true`);
+  await waitFor('both semesters', async () => {
+    const values = (await sent()).filter((m) => m.kind === 'registration').map((m) => m.semValue);
+    return values.includes('7') && values.includes('8');
+  });
+  const regs = (await sent()).filter((m) => m.kind === 'registration');
+  const sem1 = regs.find((m) => m.semValue === '7'), sem2 = regs.find((m) => m.semValue === '8');
+  assert(sem1.semLabel === '1' && sem1.data.totalCredits === '4.5' && sem1.data.courses.length === 2, 'sem 1: ' + JSON.stringify(sem1));
+  assert(sem2.semLabel === '2' && sem2.data.totalCredits === '4.0' && sem2.data.courses[0].code === '21FAK201', 'sem 2: ' + JSON.stringify(sem2));
+  assert(await ev(`document.getElementById('aamr-fetch-all').textContent`) === 'Fetch every semester', 'fetch-all chip missing');
   await choose('7');
-  await waitFor('one registration message', async () => (await sentCount()) === 1);
-  const [m] = await sent();
-  assert(m.kind === 'registration' && m.data.totalCredits === '4.5' && m.data.courses.length === 2, 'message');
   await waitFor('registration view', async () => (await viewBoxes()).length === 3);
   assert(JSON.stringify(await viewHeadings()) === JSON.stringify(['Semester 1 courses']), 'heading');
   const boxes = await viewBoxes();
@@ -260,6 +266,21 @@ test('registration: heading, course boxes, total credits; Print Report is never 
   assert(titles && titles['21FAK101'] && titles['21FAK101'].title === 'Fake Course' && titles['21FAK101'].sem === '1', 'titles: ' + JSON.stringify(titles));
   assert(await ev(`sessionStorage.getItem('printClicked')`) === null, 'Print Report was clicked');
   await shot('registration-360.png');
+});
+
+test('registration: a second visit reuses the pass; the chip forces another one', async () => {
+  await resetSession();
+  await setLayout('mobile');
+  await nav(`${BASE}${REG}`);
+  await waitFor('first pass', async () => (await sent()).filter((m) => m.kind === 'registration').length === 2);
+  const before = await sentCount();
+  await nav(`${BASE}${REG}`);
+  await sleep(800);
+  assert((await sentCount()) === before, 'cached semesters were fetched again');
+  await ev(`document.getElementById('aamr-fetch-all').click()`);
+  await waitFor('forced pass', async () => (await sentCount()) >= before + 2, 10000);
+  const last = (await sent()).slice(-2);
+  assert(last.every((m) => m.kind === 'registration'), 'forced pass sent something else: ' + JSON.stringify(last.map((m) => m.kind)));
 });
 
 test('original layout: table visible and nothing of ours on the page; phone layout hides the table again', async () => {

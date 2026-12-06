@@ -74,6 +74,7 @@ final class CampusTab {
         LinearLayout list = a.list;
         list.removeAllViews();
         applyTitle();
+        viewSwitch(list);
         if (aumsView) {
             aums(list);
             a.status.setText("Coimbatore courses, grades and marks");
@@ -105,7 +106,36 @@ final class CampusTab {
     private void toggleView() {
         aumsView = !aumsView;
         p.edit().putString("campusView", aumsView ? "aums" : "campus").apply();
+        a.list.performHapticFeedback(android.view.HapticFeedbackConstants.KEYBOARD_TAP);
         render(true);
+        a.scrollTop();
+    }
+
+    /** Explicit Campus ⇄ AUMS switch, so the two views are discoverable without tapping the title. */
+    private void viewSwitch(LinearLayout list) {
+        LinearLayout bar = new LinearLayout(a);
+        bar.setOrientation(LinearLayout.HORIZONTAL);
+        bar.setPadding(a.dp(5), a.dp(5), a.dp(5), a.dp(5));
+        bar.setBackground(Glass.surface(a, Glass.RADIUS_PILL));
+        LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(-1, -2);
+        lp.setMargins(0, a.dp(4), 0, a.dp(8));
+        bar.setLayoutParams(lp);
+        bar.addView(seg("Campus", !aumsView), new LinearLayout.LayoutParams(0, a.dp(40), 1));
+        bar.addView(seg("AUMS", aumsView), new LinearLayout.LayoutParams(0, a.dp(40), 1));
+        list.addView(bar);
+    }
+
+    private TextView seg(String label, boolean on) {
+        TextView t = a.text(label, 14, on ? MainActivity.ACCENT : MainActivity.DIM, true);
+        t.setGravity(Gravity.CENTER);
+        t.setMinHeight(a.dp(40));
+        if (on) {
+            t.setBackground(Glass.lift(a, Glass.RADIUS_PILL));
+            t.setContentDescription(label + ", selected");
+        }
+        Glass.pressable(t);
+        t.setOnClickListener(v -> { if (!on) toggleView(); });
+        return t;
     }
 
     // ------------------------------------------------------------------------------------------ cards
@@ -789,9 +819,9 @@ final class CampusTab {
 
     private TextView header(String title, Long time) {
         TextView t = a.text(title.toUpperCase(Locale.getDefault()) + (time != null && time > 0 ? "  ·  IMPORTED " + ago(time).toUpperCase(Locale.getDefault()) : ""),
-                12, MainActivity.DIM, true);
-        t.setLetterSpacing(0.06f);
-        t.setPadding(a.dp(4), a.dp(20), 0, a.dp(2));
+                11, MainActivity.DIM, true);
+        t.setLetterSpacing(0.11f);
+        t.setPadding(a.dp(6), a.dp(22), 0, a.dp(4));
         return t;
     }
 

@@ -8,6 +8,7 @@ import android.graphics.Color;
 import android.graphics.Typeface;
 import android.os.Bundle;
 import android.view.Gravity;
+import android.view.HapticFeedbackConstants;
 import android.view.View;
 import android.widget.FrameLayout;
 import android.widget.LinearLayout;
@@ -47,13 +48,14 @@ public class MainActivity extends Activity {
     static boolean dark = true;
 
     LinearLayout list;
+    ScrollView scroll;
     TextView titleView, status;
     SharedPreferences prefs;
     boolean feedbackMode;
     boolean campusMode;
     CampusTab campus;
     Glass.Backdrop backdrop;
-    Glass.Segmented nav;
+    Glass.NavBar nav;
     int kind; // 0 = course feedback, 1 = class TLP feedback
     private long autoAttempt = -AUTO_REFRESH_MS;
     private boolean refreshAfterOfficial;
@@ -89,18 +91,24 @@ public class MainActivity extends Activity {
         content.setClipChildren(false);
         stage.addView(content, new FrameLayout.LayoutParams(-1, -1));
 
-        // Header: title + live status on the left, refresh on the right.
+        // Header: eyebrow + title + live status on the left, refresh and menu on the right.
         LinearLayout bar = new LinearLayout(this);
         bar.setOrientation(LinearLayout.HORIZONTAL);
         bar.setGravity(Gravity.CENTER_VERTICAL);
-        bar.setPadding(dp(20), dp(13), dp(20), dp(8));
+        bar.setPadding(dp(20), dp(13), dp(20), dp(6));
         bar.setClipChildren(false);
         LinearLayout titles = new LinearLayout(this);
         titles.setOrientation(LinearLayout.VERTICAL);
-        titleView = text("Attendance", 30, TXT, true);
+        TextView eyebrow = text("AMRITA ATTENDANCE", 10, ACCENT, true);
+        eyebrow.setLetterSpacing(0.18f);
+        titleView = text("Attendance", 31, TXT, true);
         titleView.setTypeface(Typeface.create("sans-serif", Typeface.BOLD));
-        status = text("", 13, DIM, false);
-        status.setPadding(0, dp(2), 0, 0);
+        titleView.setLetterSpacing(-0.01f);
+        titleView.setLineSpacing(0f, 0.98f);
+        status = text("", 12, DIM, false);
+        status.setPadding(0, dp(3), 0, 0);
+        status.setMaxLines(2);
+        titles.addView(eyebrow);
         titles.addView(titleView);
         titles.addView(status);
         bar.addView(titles, new LinearLayout.LayoutParams(0, -2, 1));
@@ -134,39 +142,34 @@ public class MainActivity extends Activity {
         content.addView(bar);
 
         FrameLayout body = new FrameLayout(this);
-        ScrollView scroll = new ScrollView(this);
+        scroll = new ScrollView(this);
         scroll.setVerticalScrollBarEnabled(false);
         scroll.setOverScrollMode(View.OVER_SCROLL_NEVER);
         scroll.setClipToPadding(false);
         scroll.setClipChildren(false);
         list = new LinearLayout(this);
         list.setOrientation(LinearLayout.VERTICAL);
-        list.setPadding(dp(20), dp(5), dp(20), dp(110));
+        list.setPadding(dp(20), dp(6), dp(20), dp(112));
         list.setClipChildren(false);
-        scroll.addView(list);
+        // One centred column: full width on a phone, a readable measure on a tablet or foldable.
+        Glass.Column column = new Glass.Column(this, 620);
+        column.addView(list, new FrameLayout.LayoutParams(-1, -2));
+        scroll.addView(column, new ScrollView.LayoutParams(-1, -2));
         body.addView(scroll);
 
         content.addView(body, new LinearLayout.LayoutParams(-1, 0, 1));
 
         // Floating glass tab bar: blurs the stage behind it on API 31+, plain glass elsewhere.
-        nav = new Glass.Segmented(this, 99, false, 14, 5);
+        nav = new Glass.NavBar(this, 16);
         nav.setSource(stage, null);
-        String[] names = new String[3];
-        names[POS_ATTENDANCE] = "Attendance";
-        names[POS_CAMPUS] = "Campus";
-        names[POS_FEEDBACK] = "Feedback";
+        String[] names = {"Attendance", "Campus", "Feedback"};
+        int[] icons = {Glass.IC_ATTENDANCE, Glass.IC_CAMPUS, Glass.IC_FEEDBACK};
         for (int i = 0; i < 3; i++) {
-            TextView t = text(names[i], 13, DIM, false);
-            t.setTypeface(Glass.medium());
-            t.setGravity(Gravity.CENTER);
-            t.setPadding(0, dp(14), 0, dp(14));
-            Glass.pressable(t);
             final int which = i;
-            t.setOnClickListener(v -> setTab(which));
-            nav.addTab(t);
+            nav.add(names[i], icons[i], v -> setTab(which));
         }
         final FrameLayout.LayoutParams nlp = new FrameLayout.LayoutParams(-1, -2, Gravity.BOTTOM);
-        nlp.setMargins(dp(20), 0, dp(20), dp(13));
+        nlp.setMargins(dp(18), 0, dp(18), dp(14));
         root.addView(nav, nlp);
         root.setOnApplyWindowInsetsListener((v, ins) -> {
             nlp.bottomMargin = dp(13) + ins.getSystemWindowInsetBottom();
@@ -207,7 +210,7 @@ public class MainActivity extends Activity {
             BG = 0xFFF5F6F8; TXT = 0xFF0B0B0F; DIM = 0x990B0B0F; TER = 0x610B0B0F; ACCENT = accent.lightAccent;
             GOOD = 0xFF1A9D4A; WARN = 0xFFC77700; BAD = 0xFFD92D20; ON_GOOD = Color.WHITE;
         }
-        ON_SEL = dark ? ACCENT : Color.WHITE; // dark: orange label on grey glass
+        ON_SEL = Color.WHITE; // every preset's fill is dark enough for white
         Glass.BASE = BG;
     }
 
@@ -237,8 +240,15 @@ public class MainActivity extends Activity {
         nav.select(campusMode ? POS_CAMPUS : feedbackMode ? POS_FEEDBACK : POS_ATTENDANCE, true);
     }
 
+    /** Back to the top whenever the tab or the Campus view changes. */
+    void scrollTop() {
+        if (scroll != null) scroll.scrollTo(0, 0);
+    }
+
     /** Takes one of the POS_ constants. */
     void setTab(int tab) {
+        if (nav != null) nav.performHapticFeedback(HapticFeedbackConstants.KEYBOARD_TAP);
+        scrollTop();
         if (tab == POS_CAMPUS) {
             if (!campusMode) enterCampus();
             return;
@@ -367,11 +377,25 @@ public class MainActivity extends Activity {
 
     private void addAttendanceTermPicker(JSONArray names, JSONArray ids, String term) {
         if (names == null || (names.length() < 2 && preferredAttendanceId().isEmpty())) return;
-        LinearLayout t = card();
-        t.addView(text("Default semester", 12, DIM, false));
         String caption = preferredAttendanceId().isEmpty() && !currentTermName().equals(term)
                 ? term + " (viewing)" : term;
-        t.addView(text(caption + " ▾", 16, TXT, true));
+        LinearLayout t = card();
+        t.setOrientation(LinearLayout.HORIZONTAL);
+        t.setGravity(Gravity.CENTER_VERTICAL);
+        t.setPadding(dp(18), dp(12), dp(14), dp(12));
+        LinearLayout labels = new LinearLayout(this);
+        labels.setOrientation(LinearLayout.VERTICAL);
+        TextView cap = text("SEMESTER", 10, DIM, true);
+        cap.setLetterSpacing(0.13f);
+        labels.addView(cap);
+        TextView value = text(caption, 15, TXT, true);
+        value.setSingleLine(true);
+        value.setEllipsize(android.text.TextUtils.TruncateAt.END);
+        labels.addView(value);
+        t.addView(labels, new LinearLayout.LayoutParams(0, -2, 1));
+        TextView chevron = text("\u25BE", 16, ACCENT, true);
+        chevron.setGravity(Gravity.CENTER);
+        t.addView(chevron, new LinearLayout.LayoutParams(dp(38), dp(38)));
         t.setContentDescription("Semester, " + term + ", change default");
         Glass.pressable(t);
         t.setOnClickListener(v -> pickAttTerm(names, ids));
@@ -449,46 +473,93 @@ public class MainActivity extends Activity {
             }
 
             double overall = T == 0 ? 0 : 100.0 * A / T;
+            int overallCol = colorFor(overall);
+
+            // Hero: ring on the left, the term total and the "how many can I miss" advice on the right.
             LinearLayout head = card();
-            head.setOrientation(LinearLayout.HORIZONTAL);
-            head.setGravity(Gravity.CENTER_VERTICAL);
-            Glass.Ring ring = new Glass.Ring(this);
-            head.addView(ring, new LinearLayout.LayoutParams(dp(89), dp(89)));
+            head.setPadding(dp(21), dp(20), dp(21), dp(16));
+            LinearLayout hero = new LinearLayout(this);
+            hero.setGravity(Gravity.CENTER_VERTICAL);
+            Glass.Ring ring = new Glass.Ring(this, 9, 22);
+            hero.addView(ring, new LinearLayout.LayoutParams(dp(106), dp(106)));
             LinearLayout col = new LinearLayout(this);
             col.setOrientation(LinearLayout.VERTICAL);
-            col.setPadding(dp(21), 0, 0, 0);
-            col.addView(text("Overall attendance", 13, DIM, false));
-            col.addView(text(A + " of " + T + " classes", 20, TXT, true));
-            col.addView(pill(advice(A, T), overall >= 80 ? DIM : colorFor(overall)));
-            head.addView(col, new LinearLayout.LayoutParams(0, -2, 1));
+            col.setPadding(dp(20), 0, 0, 0);
+            TextView over = text("OVERALL ATTENDANCE", 10, DIM, true);
+            over.setLetterSpacing(0.13f);
+            col.addView(over);
+            TextView counts = text(A + " of " + T, 30, TXT, true);
+            counts.setTypeface(Typeface.create("sans-serif", Typeface.BOLD));
+            counts.setLetterSpacing(-0.01f);
+            col.addView(counts);
+            col.addView(text("classes attended this semester", 12, DIM, false));
+            col.addView(pill(advice(A, T), overall >= 80 ? DIM : overallCol));
+            hero.addView(col, new LinearLayout.LayoutParams(0, -2, 1));
+            head.addView(hero);
+
+            View line = new View(this);
+            line.setBackground(Glass.divider(this));
+            LinearLayout.LayoutParams lineParams = new LinearLayout.LayoutParams(-1, dp(1));
+            lineParams.topMargin = dp(16);
+            head.addView(line, lineParams);
+
+            LinearLayout stats = new LinearLayout(this);
+            stats.setPadding(0, dp(13), 0, 0);
+            stats.addView(stat("Attended", String.valueOf(A), dark ? TXT : ACCENT));
+            stats.addView(stat("Missed", String.valueOf(T - A), T - A > 0 ? TXT : GOOD));
+            stats.addView(stat("Target", TARGET + "%", DIM));
+            head.addView(stats);
             list.addView(head);
-            ring.set(overall, colorFor(overall));
+            ring.set(overall, overallCol);
 
             for (int i = 0; i < courses.length(); i++) {
                 JSONObject c = courses.getJSONObject(i);
                 int t = c.getInt("total"), a = c.getInt("attended");
                 double p = c.getDouble("pct");
-                int col2 = colorFor(p);
+                int col2 = t == 0 ? TER : colorFor(p); // an ungraded course is neutral, not a failure
+
                 LinearLayout card = card();
-                card.addView(text(c.getString("name"), 16, TXT, true));
+                LinearLayout top = new LinearLayout(this);
+                top.setGravity(Gravity.CENTER_VERTICAL | Gravity.TOP);
+                TextView name = text(c.getString("name"), 16, TXT, true);
+                name.setMaxLines(2);
+                name.setEllipsize(android.text.TextUtils.TruncateAt.END);
+                top.addView(name, new LinearLayout.LayoutParams(0, -2, 1));
+
+                TextView pct = text("", 15, col2, true);
+                pct.setGravity(Gravity.CENTER);
+                pct.setMinWidth(dp(66));
+                pct.setPadding(dp(11), dp(6), dp(11), dp(6));
+                pct.setBackground(Glass.pill(this, col2));
+                LinearLayout.LayoutParams pctParams = new LinearLayout.LayoutParams(-2, -2);
+                pctParams.setMarginStart(dp(12));
+                top.addView(pct, pctParams);
+                Glass.countUp(pct, p, col2);
+                card.addView(top);
+
                 String faculty = c.getString("faculty");
-                card.addView(text(faculty.isEmpty() ? c.getString("code")
-                        : c.getString("code") + " \u00B7 " + faculty, 12, DIM, false));
-                LinearLayout row = new LinearLayout(this);
-                row.setGravity(Gravity.CENTER_VERTICAL);
-                row.setPadding(0, dp(13), 0, dp(8));
-                TextView pct = text("", 22, col2, false);
-                pct.setTypeface(Glass.light());
-                Glass.countUp(pct, p, p >= 80 ? TXT : col2);
-                row.addView(pct);
-                TextView counts = text(a + "/" + t + " · absent " + c.getInt("absent"), 13, DIM, false);
-                counts.setGravity(Gravity.END);
-                row.addView(counts, new LinearLayout.LayoutParams(0, -2, 1));
-                card.addView(row);
+                TextView meta = text(faculty.isEmpty() ? c.getString("code")
+                        : c.getString("code") + " \u00B7 " + faculty, 12, DIM, false);
+                meta.setSingleLine(true);
+                meta.setEllipsize(android.text.TextUtils.TruncateAt.END);
+                meta.setPadding(0, dp(3), 0, 0);
+                card.addView(meta);
+
+                LinearLayout footer = new LinearLayout(this);
+                footer.setGravity(Gravity.CENTER_VERTICAL);
+                footer.setPadding(0, dp(13), 0, 0);
+                TextView details = text(a + "/" + t + " classes \u00B7 " + c.getInt("absent") + " absent", 12, DIM, false);
+                details.setSingleLine(true);
+                details.setEllipsize(android.text.TextUtils.TruncateAt.END);
+                footer.addView(details, new LinearLayout.LayoutParams(0, -2, 1));
+                footer.addView(pill(cardAdvice(a, t), p >= 80 ? DIM : col2, 0));
+                card.addView(footer);
+
                 Glass.Bar bar = new Glass.Bar(this, TARGET);
-                card.addView(bar, new LinearLayout.LayoutParams(-1, dp(8)));
+                LinearLayout.LayoutParams barParams = new LinearLayout.LayoutParams(-1, dp(8));
+                barParams.topMargin = dp(12);
+                card.addView(bar, barParams);
                 bar.set(p, col2);
-                card.addView(pill(advice(a, t), p >= 80 ? DIM : col2));
                 list.addView(card);
             }
             TextView fetch = action("Update attendance with Firefox", false);
@@ -504,6 +575,7 @@ public class MainActivity extends Activity {
 
     /** Classes that can still be missed, or must be attended, to sit at TARGET%. */
     static String advice(int a, int t) {
+        if (t <= 0) return "No classes recorded yet";
         // a/(t+n) >= T/100  ->  n <= (100a - T t) / T
         int slack = 100 * a - TARGET * t;
         if (slack >= 0) {
@@ -515,13 +587,26 @@ public class MainActivity extends Activity {
         return "Attend next " + x + " class" + (x == 1 ? "" : "es") + " to reach " + TARGET + "%";
     }
 
+    /** The same advice in two or three words, for the tight footer of a course card. */
+    static String cardAdvice(int a, int t) {
+        if (t <= 0) return "No classes";
+        int slack = 100 * a - TARGET * t;
+        if (slack >= 0) {
+            int n = slack / TARGET;
+            return n == 0 ? "On the edge" : "Can miss " + n;
+        }
+        int x = (int) Math.ceil((double) -slack / (100 - TARGET));
+        return "Attend " + x + " more";
+    }
+
     static int colorFor(double p) { return p >= 80 ? (dark ? GOOD : ACCENT) : p >= TARGET ? WARN : BAD; }
 
     TextView action(String label, boolean primary) {
         TextView t = text(label, 14, primary ? ON_SEL : TXT, true);
         t.setGravity(Gravity.CENTER);
-        t.setPadding(0, dp(13), 0, dp(13));
-        t.setBackground(primary ? Glass.selected(this, 99, ACCENT) : Glass.surface(this, 99));
+        t.setMinHeight(dp(48));
+        t.setPadding(dp(18), dp(13), dp(18), dp(13));
+        t.setBackground(primary ? Glass.selected(this, Glass.RADIUS_PILL, ACCENT) : Glass.surface(this, Glass.RADIUS_PILL));
         Glass.pressable(t);
         return t;
     }
@@ -660,8 +745,8 @@ public class MainActivity extends Activity {
     LinearLayout card() {
         LinearLayout l = new LinearLayout(this);
         l.setOrientation(LinearLayout.VERTICAL);
-        l.setPadding(dp(20), dp(16), dp(20), dp(16));
-        l.setBackground(Glass.card(this, 21));
+        l.setPadding(dp(20), dp(17), dp(20), dp(17));
+        l.setBackground(Glass.card(this, Glass.RADIUS_CARD));
         l.setClipChildren(false);
         LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(-1, -2);
         lp.setMargins(0, dp(6), 0, dp(6));
@@ -685,14 +770,31 @@ public class MainActivity extends Activity {
     }
 
     /** Small tinted label: status and advice text. */
-    TextView pill(String s, int color) {
+    TextView pill(String s, int color) { return pill(s, color, 8); }
+
+    TextView pill(String s, int color, int topMarginDp) {
         TextView t = text(s, 12, color, true);
         t.setPadding(dp(13), dp(5), dp(13), dp(5));
         t.setBackground(Glass.pill(this, color));
         LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(-2, -2);
-        lp.setMargins(0, dp(8), 0, 0);
+        lp.setMargins(0, dp(topMarginDp), 0, 0);
         t.setLayoutParams(lp);
         return t;
+    }
+
+    /** One number with a small uppercase caption, used in the hero's stat row. */
+    private LinearLayout stat(String label, String value, int color) {
+        LinearLayout c = new LinearLayout(this);
+        c.setOrientation(LinearLayout.VERTICAL);
+        c.setLayoutParams(new LinearLayout.LayoutParams(0, -2, 1));
+        TextView v = text(value, 18, color, true);
+        v.setTypeface(Glass.medium());
+        c.addView(v);
+        TextView l = text(label.toUpperCase(java.util.Locale.getDefault()), 10, DIM, true);
+        l.setLetterSpacing(0.1f);
+        l.setPadding(0, dp(1), 0, 0);
+        c.addView(l);
+        return c;
     }
 
     TextView text(String s, int sp, int color, boolean bold) {

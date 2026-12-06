@@ -46,6 +46,8 @@ The **Open in app browser** button opens a browser screen powered by [Mozilla Ge
 
 The browser keeps its cookies inside the app. They are separate from Android WebView, Firefox, and Chrome, so a sign-in saved by one of those will not carry over. Since 23 November 2026 students.amrita.edu has shown Firefox a "Please use Chrome or Safari browser" page. The app browser sends a Chrome for Android User-Agent. The portal may still block the embedded browser in other ways.
 
+On the sign-in page the browser helps without ever touching your details. The two fields are marked so the phone's saved sign-in is offered, and the caret lands in the first empty field. The app never reads, stores or submits the form; the page's own **LOGIN** button does that, and cookies stay inside the app.
+
 On the attendance page, the browser reads the visible table locally. Tap **Use attendance · [term]** to send it to the app, where the numbers are saved and shown in the attendance cards. There is no copy/paste step.
 
 The app bundles [`browser/amrita-feedback.user.js`](browser/amrita-feedback.user.js) as a built-in GeckoView extension. From the Feedback tab, choose **Course feedback** or **Class TLP feedback**. The helper appears on those portal pages, so there is no separate extension or bookmarklet to install.
@@ -85,19 +87,24 @@ AUMS course titles
 
 - In **Campus**, tap **AUMS courses and records**. Use **Search course catalog** to look up a title or code offline.
 - Expand a saved semester to see course-level grades, registration and marks as they become available.
+- Open the Registration page once and the app reads every semester's course credits in the background, three requests at a time, without you switching the picker. **Fetch every semester** on that page runs the pass again.
 - Course tiles, semester reports and saved Campus records use the title supplied by AUMS when available. The offline [curriculum catalog](catalog/README.md) supplies names for 7,165 codes. For a course tile with an unknown or conflicting title, tap **Verify title** to confirm a catalog suggestion or enter the title from AUMS Registration. The app remembers your choice for that class on the device.
 - The Android build bundles only the lookup dictionary. Source tables, correction history and the catalog checks are in the `catalog` directory. Run `node catalog/test-lookup.mjs` to validate the data.
 
 CGPA calculator
 
 - Open **⋮ → CGPA calculator** or **Campus → AUMS → Estimate CGPA through Semester 3**.
-- For each semester, enter its SGPA and graded credits or add individual course letter grades/grade points and their credits. Saved AUMS SGPA and registration totals can prefill the editable form. Confirm they match the credits counted toward GPA.
+- For each semester, enter its SGPA and graded credits or add individual course letter grades/grade points and their credits. Saved AUMS SGPA and registration totals prefill the form, and saved registration courses prefill the course rows (credits, plus the published grade when available). A semester with a published SGPA but no saved registration of its own is weighed with the newest saved registration total and says so on the row. Confirm they match the credits counted toward GPA.
 - The calculator weights by graded credits, saves drafts on the phone, and does not change official AUMS results. See the [Amrita B.Tech regulations](https://intranet.cb.amrita.edu/download/DeanEngg/Regulations/BTech-ASE-regulations-2023.pdf) for the grading scale.
 
 Look and feel
 
-- Frosted-glass cards over a quiet background, with a progress ring, bars, and cards that slide in.
-- Follows the phone: black glass in dark mode, white glass in light mode.
+- Liquid-glass surfaces over a quiet backdrop: cards, pills and the floating tab bar share one soft glass material, lit by the accent colour.
+- AMOLED-black glass in dark mode, clean white glass in light mode. Text stays readable in both.
+- Attendance opens with a large overall ring, the attended/total count and a stat row (attended, missed, target). Course cards carry a percentage badge, a bar with a tick at 75%, and a short "Can miss 2" or "Attend 3 more" line.
+- A floating bottom bar with an icon and label per tab; the selection pill slides to your tab and the phone gives a light haptic tap.
+- Light, warm animations: the ring draws itself, numbers count up, and cards settle in. The frosted backdrop is throttled so it does not run the battery down.
+- One centred column capped at a comfortable width, so tablets and foldables get the same layout without edge-to-edge cards.
 - Adaptive launcher icon, with a themed version for Android 13 and newer.
 
 Privacy
@@ -149,6 +156,8 @@ For 2.1, Campus got a second view: tap the Campus title and it switches to AUMS.
 Not tested for 2.1: nested Resources folders and file downloads. Every course I could open had an empty Resources folder (40 of them), so those only ran against fake pages in `./browser-test.sh`, served by `test/mock-aums.py`. Also not tried: other campuses, which only get a link to Amrita's AUMS directory, and phones narrower than the A059, which I checked in headless Chromium at 320 and 360 px but not on a device. I didn't recheck the feedback lists or the bus pass for this release.
 
 For the browser helper: `./browser-test.sh` runs eight end-to-end checks in headless Chromium against `test/mock-portal.py`, a local copy of the page shapes the app was written against (userscript and bookmarklet modes, manual final submission, end-of-form OTP, the loop guard, TLP, and a blocked frame). On the phone I ran a whole course in Brave against that mock with real taps, from Send OTP to Finish and back to the list. Not tested: the real portal (its markup may have moved since the block), Firefox with Violentmonkey, and whether students.amrita.edu allows itself to be framed. If it doesn't, the bookmarklet says so and points you to Firefox.
+
+For the redesign, the app kept its native Java structure and its stored data. A debug build was installed side by side on the A059 (`com.ash.attendance.debug`), and the attendance, Campus, AUMS, Feedback, menu and CGPA screens were checked in dark and light mode over USB ADB. The overall ring, the stat row, the course cards, the floating tab bar and the Campus ⇄ AUMS switch all render in both themes. Going back to the browser, the sign-in page shows the saved username and password already filled, so the session keeps working after a cold start. `node test/aums-login.e2e.mjs` covers the sign-in helper: it marks the fields, focuses the first empty one, writes no value, and leaves pages without a form alone. All host suites pass: 353 Java checks across the campus, update, AUMS, login, theme, CGPA and term tests, plus 35 core, 26 records, 27 mobile, 13 records e2e and 8 feedback checks.
 
 ## A note on answers
 

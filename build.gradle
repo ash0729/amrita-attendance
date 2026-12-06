@@ -96,6 +96,7 @@ tasks.register('prepareEmbeddedFeedback', Sync) {
     from('browser/geckoview/aums-core.js')
     from('browser/geckoview/aums-mobile.js')
     from('browser/geckoview/aums-records.js')
+    from('browser/geckoview/aums-login.js')
     into(layout.buildDirectory.dir('generated/gecko-assets/geckoview-feedback'))
 }
 

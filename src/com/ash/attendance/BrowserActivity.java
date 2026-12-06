@@ -152,8 +152,9 @@ public final class BrowserActivity extends Activity {
         address.setInputType(InputType.TYPE_CLASS_TEXT | InputType.TYPE_TEXT_VARIATION_URI);
         address.setImeOptions(EditorInfo.IME_ACTION_GO);
         address.setSelectAllOnFocus(true);
-        address.setPadding(dp(16), 0, dp(16), 0);
-        address.setBackground(Glass.surface(this, 99));
+        address.setPadding(dp(14), 0, dp(16), 0);
+        address.setCompoundDrawablePadding(dp(8));
+        address.setBackground(Glass.surface(this, Glass.RADIUS_PILL));
         address.setOnEditorActionListener((v, action, event) -> {
             if (action == EditorInfo.IME_ACTION_GO
                     || (event != null && event.getKeyCode() == KeyEvent.KEYCODE_ENTER
@@ -291,7 +292,7 @@ public final class BrowserActivity extends Activity {
             }
 
             @Override public void onProgressChange(GeckoSession current, int value) {
-                if (current == session) progress.setProgress(value);
+                if (current == session) progress.setProgress(value, true);
             }
 
             @Override public void onPageStop(GeckoSession current, boolean success) {
@@ -716,6 +717,9 @@ public final class BrowserActivity extends Activity {
 
     private void updateExternal() {
         Uri uri = Uri.parse(pageUrl);
+        boolean secure = "https".equalsIgnoreCase(uri.getScheme());
+        address.setCompoundDrawables(Glass.dot(this, secure ? MainActivity.GOOD : MainActivity.WARN, 7), null, null, null);
+        address.setContentDescription(secure ? "Secure address" : "Address");
         boolean signIn = isMicrosoftSignIn(uri);
         boolean downloadPage = isDownloads(pageUrl) || hasDownloadsOpener();
         boolean canSavePass = busPassReady && isBusPass(pageUrl);

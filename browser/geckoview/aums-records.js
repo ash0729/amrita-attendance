@@ -1,7 +1,8 @@
 // Reads the semester results on the three AUMS result pages (grades, marks, registration) and sends the semester the
 // user picked to the app over native messaging. In the phone layout it also shows that semester as a list of white
-// boxes in place of the original table. Runs only in the AUMS frame, only on those three exact paths, and never
-// clicks or submits anything itself: changing the semester is the page's own form submit.
+// boxes in place of the original table. Runs only in the AUMS frame, only on those three exact paths. The semester
+// picker stays the page's own form submit; the only requests this script makes itself are the parallel, same-origin
+// registration fetches that read every semester's course credits in one pass without reloading the page.
 (function () {
   'use strict';
 
@@ -14,6 +15,10 @@
   const SEL_ID = 'htmlPageTopContainer_selectStep';
   const MAX_JSON = 60000;
   const MAX_NAME = 120;
+  // One registration pass reads every semester; already-saved semesters are skipped for a month, the chip forces.
+  const REG_CACHE_KEY = 'aamrRegistrationSaved';
+  const REG_CACHE_MS = 30 * 24 * 60 * 60 * 1000;
+  const ALL_CONCURRENCY = 3;
   const Core = typeof module !== 'undefined' && module.exports ? require('./aums-core.js') : globalThis.AumsCore;
   const NUM = /^\d{1,3}(\.\d{1,2})?$/;
   const MARK = /^(\d{1,3}(\.\d{1,2})?|NP)$/;
@@ -132,6 +137,7 @@
   const CHAIN = 'aamr-chain';
   let phone = true;        // 'mobile' is the default; in 'original' nothing this script adds stays on the page
   let fadeTimer = 0;
+  let collecting = false;
 
   function isAumsFrame() {
     if (globalThis.AumsCore && typeof globalThis.AumsCore.isAumsHost === 'function') {
@@ -168,11 +174,12 @@
     return t ? tableRows(t) : null;
   }
 
-  function findCgpa() {
-    const span = Array.from(document.querySelectorAll('span')).find(s => clean(s.textContent) === 'Current CGPA');
+  function findCgpa(root) {
+    const doc = root || document;
+    const span = Array.from(doc.querySelectorAll('span')).find(s => clean(s.textContent) === 'Current CGPA');
     const label = span && span.closest('label');
     if (!label) return null;
-    const labels = Array.from(document.querySelectorAll('label'));
+    const labels = Array.from(doc.querySelectorAll('label'));
     const next = labels[labels.indexOf(label) + 1];
     return next ? clean(next.textContent) : null;
   }
@@ -243,7 +250,105 @@
     const message = { type: 'aumsRecord', kind, semValue: s.semValue, semLabel: s.label, data };
     if (JSON.stringify(message).length > MAX_JSON) return { state: 'failed', label: s.label, reason: 'too much data' };
     const reply = await send(message);
+    if (reply === 'saved' && kind === 'registration') rememberRegistration(s.semValue);
     return reply === 'saved' ? { state: 'saved', label: s.label } : { state: 'failed', label: s.label, reason: reply };
+  }
+
+  /** Every numeric semester in the picker, in display order. */
+  function semesterOptions() {
+    const sel = selectEl();
+    if (!sel) return [];
+    return Array.from(sel.options)
+      .map(o => ({ value: o.value, label: clean(o.textContent) }))
+      .filter(o => /^\d{1,4}$/.test(o.value) && /^\d{1,2}$/.test(o.label));
+  }
+
+  /** Parses a fetched copy of this page exactly like the live one; null when that semester has no table. */
+  function parseFetched(html) {
+    const doc = new DOMParser().parseFromString(html, 'text/html');
+    for (const t of doc.querySelectorAll('table[border="1"]')) {
+      const rows = normalize(Array.from(t.rows, tr => Array.from(tr.cells, c => c.textContent)));
+      if (!findHeader(rows, REQUIRED[kind])) continue;
+      const data = kind === 'grades' ? parseGrades(rows, findCgpa(doc))
+        : kind === 'marks' ? parseMarks(rows) : parseRegistration(rows);
+      return hasData(data) ? data : null;
+    }
+    return null;
+  }
+
+  /** The page's own form post with another semester selected, the same submit its picker makes, without a reload. */
+  async function fetchSemester(value) {
+    const sel = selectEl();
+    const form = sel && (sel.form || sel.closest('form'));
+    if (!form) return null;
+    // The page submits urlencoded; FormData would go multipart and the JSP ignores it.
+    const body = new URLSearchParams();
+    for (const [k, v] of new FormData(form)) if (typeof v === 'string') body.append(k, v);
+    body.set(SEL_ID, value);
+    const res = await fetch(form.action || location.href, {
+      method: 'POST', body: body.toString(), credentials: 'same-origin',
+      headers: { 'Content-Type': 'application/x-www-form-urlencoded;charset=UTF-8' }
+    });
+    if (!res.ok) return null;
+    return res.text();
+  }
+
+  function registrationKnown(value) {
+    try {
+      const saved = JSON.parse(localStorage.getItem(REG_CACHE_KEY) || '{}')[value] || 0;
+      return Date.now() - saved < REG_CACHE_MS;
+    } catch (e) { return false; }
+  }
+
+  function rememberRegistration(value) {
+    try {
+      const saved = JSON.parse(localStorage.getItem(REG_CACHE_KEY) || '{}');
+      saved[value] = Date.now();
+      localStorage.setItem(REG_CACHE_KEY, JSON.stringify(saved));
+    } catch (e) { /* storage full or blocked */ }
+  }
+
+  /**
+   * Course credits for every semester in one pass: the registration pages are fetched in parallel from this one page
+   * with this session's own form, so the app gets every semester without the user opening each of them.
+   */
+  async function collectRegistration(force) {
+    if (!phone || kind !== 'registration' || collecting) return;
+    const options = semesterOptions();
+    if (options.length < 2) return;
+    const current = selection();
+    const todo = options.filter(o => !(current.valid && o.value === current.semValue)
+      && (force || !registrationKnown(o.value)));
+    if (!todo.length) return;
+    collecting = true;
+    const total = todo.length;
+    let done = 0, saved = 0;
+    const progress = () => say(`Reading every semester… ${done}/${total}`, total > 1);
+    progress();
+    const worker = async () => {
+      while (todo.length) {
+        const option = todo.shift();
+        try {
+          const html = await fetchSemester(option.value);
+          const data = html && parseFetched(html);
+          if (data) {
+            await rememberTitles(data.courses, option.label);
+            const message = { type: 'aumsRecord', kind, semValue: option.value, semLabel: option.label, data };
+            if (JSON.stringify(message).length <= MAX_JSON && await send(message) === 'saved') {
+              rememberRegistration(option.value);
+              saved++;
+            }
+          }
+        } catch (e) { /* one semester failing must not stop the rest */ }
+        done++;
+        progress();
+      }
+    };
+    try {
+      await Promise.all(Array.from({ length: Math.min(ALL_CONCURRENCY, total) }, worker));
+    } finally { collecting = false; }
+    if (saved) say(`Saved ${saved} more semester${saved === 1 ? '' : 's'} with course credits`, true);
+    else if (total) say('No other semester had a course list', true);
   }
 
   // ---------------------------------------------------------------- phone view
@@ -289,6 +394,10 @@ html.aamr-phone #htmlPageTopContainer_selectStep + .select2-container { display:
 #aamr-view .aamr-exam { display: flex; justify-content: space-between; align-items: baseline; gap: 12px; margin-top: 8px; font-size: 15px; }
 #aamr-view .aamr-exam-value { flex: 0 0 auto; text-align: right; font-weight: 600; }
 #aamr-view .aamr-exam-value.aamr-np { color: #6b6f80; font-weight: 500; }
+#aamr-fetch-all { display: block; margin: 10px auto 0; padding: 10px 18px; border: 0; border-radius: 16px;
+  background: #ffffff; color: var(--aamx-accent, #b0103f); color-scheme: light; cursor: pointer;
+  font: 600 14px system-ui, -apple-system, "Segoe UI", sans-serif; box-shadow: 0 1px 4px rgba(30,40,90,.07); }
+#aamr-fetch-all:disabled { opacity: .55; cursor: default; }
 `;
 
   function ensureStyle() {
@@ -387,7 +496,7 @@ html.aamr-phone #htmlPageTopContainer_selectStep + .select2-container { display:
     document.querySelectorAll('.' + CHAIN).forEach(n => n.classList.remove(CHAIN));
     document.querySelectorAll('.aamr-field').forEach(n => n.classList.remove('aamr-field'));
     document.querySelectorAll('.aamr-hide').forEach(n => n.classList.remove('aamr-hide'));
-    ['aamr-view', 'aamr-status'].forEach(id => { const n = document.getElementById(id); if (n) n.remove(); });
+    ['aamr-view', 'aamr-status', 'aamr-fetch-all'].forEach(id => { const n = document.getElementById(id); if (n) n.remove(); });
   }
 
   // The phone view repeats what the page shows, so the page's own banner, the student details (grid items holding
@@ -443,8 +552,23 @@ html.aamr-phone #htmlPageTopContainer_selectStep + .select2-container { display:
     const s2 = sel.nextElementSibling && sel.nextElementSibling.classList.contains('select2-container') ? sel.nextElementSibling : null;
     const anchor = field && field.contains(sel) ? field : (s2 || sel);
     anchor.insertAdjacentElement('afterend', view);
+    if (kind === 'registration') view.insertAdjacentElement('afterend', fetchAllChip());
     hidePageDetails(sel, view);
     renderView(view).catch(() => { view.textContent = ''; view.appendChild(note('Could not show this page.')[0]); });
+  }
+
+  /** Re-runs the all-semester pass on demand, for when a semester changed after the cached pass. */
+  function fetchAllChip() {
+    const b = el('button', null, 'Fetch every semester');
+    b.id = 'aamr-fetch-all';
+    b.type = 'button';
+    b.setAttribute('aria-label', 'Read the course credits of every semester again');
+    b.addEventListener('click', () => {
+      if (b.disabled) return;
+      b.disabled = true;
+      collectRegistration(true).finally(() => { b.disabled = false; });
+    });
+    return b;
   }
 
   function setLayout(v) {
@@ -500,6 +624,7 @@ html.aamr-phone #htmlPageTopContainer_selectStep + .select2-container { display:
     watchLayout();
     storeGet(LAYOUT_KEY)
       .then((v) => { setLayout(v); return autoCapture(); })
+      .then(() => collectRegistration(false))
       .catch(e => say("Couldn't save: " + clean(e && e.message), false));
   }
 
