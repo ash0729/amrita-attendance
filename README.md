@@ -2,15 +2,13 @@
 
 An Android app for the Amrita student portal. It shows your attendance without the sideways scrolling, and it fills in the course feedback forms so you don't spend an evening tapping through them.
 
-Screens with student records use fictional sample data.
+![Amrita Attendance 2.2 in dark mode, showing attendance, the semester CGPA calculator, and AUMS](screenshots/v2.2-dark-mode.png)
 
-| Attendance in dark mode | Attendance in light mode | Campus and AUMS |
-|---|---|---|
-| ![Attendance in dark mode](screenshots/demo/attendance-dark.svg) | ![Attendance in light mode](screenshots/demo/attendance-light.svg) | ![Campus and AUMS](screenshots/demo/campus.svg) |
+Real screenshots from the Android app, with fictional attendance and semester records.
 
-| Semester CGPA calculator | AUMS semester grades | AUMS sign-in |
+| Light mode demo | AUMS semester grades demo | AUMS sign-in demo |
 |---|---|---|
-| ![Semester CGPA calculator](screenshots/demo/cgpa.svg) | ![AUMS semester grades](screenshots/demo/grades.svg) | ![AUMS sign-in](screenshots/demo/sign-in.svg) |
+| ![Attendance in light mode](screenshots/demo/attendance-light.svg) | ![AUMS semester grades](screenshots/demo/grades.svg) | ![AUMS sign-in](screenshots/demo/sign-in.svg) |
 
 | Course feedback | Feedback helper | Campus before sign-in |
 |---|---|---|
