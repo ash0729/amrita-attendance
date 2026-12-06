@@ -9,8 +9,14 @@ An Android app for the Amrita student portal. It shows your attendance without t
 | ![Attendance](docs/screenshots/1.6/1-attendance.png) | ![Missed classes by day](docs/screenshots/1.6/3-campus-days.png) | ![Campus tab](docs/screenshots/1.6/2-campus.png) |
 | **Portal home in the app browser** | **Hide parts of a page** | **Portal attendance, phone layout** |
 | ![Portal home](docs/screenshots/1.6/4-portal-home.png) | ![Hide parts of a page](docs/screenshots/1.6/6-hide.png) | ![Portal attendance](docs/screenshots/1.6/7-portal-attendance.png) |
-| **AUMS courses (2.1)** | **AUMS grades, one semester (grades blurred)** | |
-| ![AUMS courses](docs/screenshots/2.1/1-aums-courses.png) | ![AUMS grades](docs/screenshots/2.1/2-aums-grades.png) | |
+| **AUMS courses (2.1)** | **AUMS grades, one semester (grades blurred)** | **Semester CGPA calculator (2.2)** |
+| ![AUMS courses](docs/screenshots/2.1/1-aums-courses.png) | ![AUMS grades](docs/screenshots/2.1/2-aums-grades.png) | ![CGPA sheet](screenshots/cgpa.png) |
+| **Attendance — dark (2.2)** | **Attendance — light (2.2)** | **Campus ⇄ AUMS (2.2)** |
+| ![Attendance dark 2.2](screenshots/final-dark.png) | ![Attendance light 2.2](screenshots/final-light.png) | ![Campus 2.2](screenshots/campus-dark.png) |
+| **Course feedback (2.2)** | **Overflow menu (2.2)** | **AUMS sign-in, saved credentials (2.2)** |
+| ![Course feedback](screenshots/feedback.png) | ![Overflow menu](screenshots/menu.png) | ![AUMS sign-in](screenshots/logincheck2.png) |
+
+Every 2.2 capture, including the in-app browser passes, is in the [screenshot gallery](screenshots/index.html) (open it locally, or browse the [folder](screenshots/)).
 
 **[Download the APK](https://github.com/ash0729/amrita-attendance/releases/latest)** (Android 8.0 or newer, arm64, about 90 MB because it carries its own Firefox engine for the app browser).
 
