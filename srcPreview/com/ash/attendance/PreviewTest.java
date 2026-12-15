@@ -74,38 +74,44 @@ public class PreviewTest {
                 shot(root, mode + "-" + new String[]{"home", "campus", "aums", "more"}[tab]);
             }
             a.setTab(MainActivity.POS_ATTENDANCE);
-            View course = find(root, "Design Studio");
-            while (!course.isClickable()) course = (View) course.getParent();
-            assertTrue(course.performClick());
-            Dialog details = ShadowDialog.getLatestDialog();
-            View sheet = details.getWindow().getDecorView();
+            click(root, "Design Studio");
+            View sheet = root;
             shot(sheet, mode + "-course");
-            assertTrue(find(sheet, "Verify Title").performClick());
+            click(sheet, "Verify Title");
             dialog(mode + "-picker");
             assertTrue(find(sheet, "Course Info").performClick());
             assertTrue(find(sheet, "Resources").performClick());
             assertNotNull(find(sheet, "Studio notes"));
-            details.dismiss();
+            a.onBackPressed();
+            assertNotNull(find(root, "My Courses"));
             AcademicDashboard.resources(a);
-            Dialog library = ShadowDialog.getLatestDialog();
-            View content = library.getWindow().getDecorView();
+            View content = root;
             shot(content, mode + "-resources");
             assertTrue(find(content, "Slides").performClick());
             assertNotNull(find(content, "Lab slides"));
             assertNull(find(content, "Studio notes"));
-            library.dismiss();
+            a.onBackPressed();
             a.pickThemeColour();
             dialog(mode + "-themes");
             AcademicAlerts.settings(a);
             dialog(mode + "-alerts");
             AcademicDashboard.show(a);
-            dialog(mode + "-academics");
+            shot(root, mode + "-academics");
+            a.onBackPressed();
             CgpaDialog.show(a);
             dialog(mode + "-calculator");
         }
     }
 
+    private void click(View root, String label) {
+        View target = find(root, label);
+        assertNotNull(label, target);
+        while (!target.isClickable()) target = (View) target.getParent();
+        assertTrue(target.performClick());
+    }
+
     private TextView find(View view, String text) {
+        if (view.getVisibility() != View.VISIBLE) return null;
         if (view instanceof TextView t && t.getText().toString().equals(text)) return t;
         if (view instanceof ViewGroup group) for (int i = 0; i < group.getChildCount(); i++) {
             TextView result = find(group.getChildAt(i), text);

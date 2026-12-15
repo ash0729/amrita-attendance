@@ -32,6 +32,7 @@ final class Glass {
     static ThemeColors.Palette palette = ThemeColors.NIGHT;
     static int fill = ThemeColors.byId(null).lightAccent;
     static final int XS = 4, GAP = 8, PAD = 12, INSET = 16, GUTTER = 18, ROOM = 24, TARGET = 48;
+    static final int PAGE_WIDTH = 620, PAGE_TITLE = 26, RULE = 2;
     static final int META = 12, CAPTION = 13, LABEL = 14, BODY = 15, LEAD = 16,
             SECTION = 22, DISPLAY = 34, NUMBER = 42;
     static final int PRESS_MS = 80, ENTER_MS = 160;

@@ -31,8 +31,7 @@ final class AcademicDashboard {
     private final MainActivity a;
     private final Map<String, Course> courses = new LinkedHashMap<>();
     private final LinearLayout body;
-    private final ScrollView scroll;
-    private final AlertDialog dialog;
+    final ScrollView scroll;
     private List<AcademicStudy.Item> items;
     private String selected = "";
     private int homeScroll;
@@ -83,32 +82,52 @@ final class AcademicDashboard {
         a = activity;
         body = column();
         scroll = new ScrollView(a);
-        scroll.addView(body);
-        dialog = new AlertDialog.Builder(a).setTitle("Academics").setView(scroll)
-                .setNegativeButton("Close", null).setPositiveButton("Open AUMS", (d, w) ->
-                        a.openCampusBrowser(CampusTab.AUMS_ENTRY)).create();
+        Glass.Column column = new Glass.Column(a, Glass.PAGE_WIDTH);
+        column.addView(body);
+        scroll.addView(column);
+        scroll.setVerticalScrollBarEnabled(false);
     }
 
     private void open() {
         load();
-        dialog.show();
-        GlassDialog.style(a, dialog);
-        if (dialog.getWindow() != null) dialog.getWindow().setLayout(-1,
-                Math.round(a.getResources().getDisplayMetrics().heightPixels * .88f));
-        dialog.getButton(AlertDialog.BUTTON_NEGATIVE).setOnClickListener(v -> {
-            back();
-        });
-        dialog.setOnKeyListener((d, key, event) -> {
-            if (key != android.view.KeyEvent.KEYCODE_BACK || selected.isEmpty()) return false;
-            if (event.getAction() == android.view.KeyEvent.ACTION_UP) back();
-            return true;
-        });
+        a.showDashboard(this);
         if (!direct) home();
     }
 
-    private void back() {
-        if (direct || selected.isEmpty()) dialog.dismiss();
+    void back() {
+        if (direct || selected.isEmpty()) a.showDashboard(null);
         else home();
+    }
+
+    private void page(String title, Course course) {
+        body.removeAllViews();
+        LinearLayout bar = new LinearLayout(a);
+        bar.setGravity(Gravity.CENTER_VERTICAL);
+        View back = Glass.iconButton(a, Glass.IC_BACK, TXT, "Back", v -> back());
+        back.setBackground(null);
+        bar.addView(back, new LinearLayout.LayoutParams(a.dp(Glass.TARGET), a.dp(Glass.TARGET)));
+        TextView label = a.text(course == null ? title : course.code, Glass.LEAD, ACCENT, true);
+        if (course == null) Glass.heading(label, Glass.PAGE_TITLE);
+        bar.addView(label, new LinearLayout.LayoutParams(0, -2, 1));
+        body.addView(bar);
+        if (course != null) {
+            if (!course.credits.isEmpty()) {
+                TextView credits = a.pill(course.credits + " credits", ACCENT, 0);
+                (Glass.narrow(a) ? body : bar).addView(credits);
+            }
+            TextView name = a.text(title, Glass.DISPLAY, TXT, true);
+            Glass.heading(name, Glass.narrow(a) ? Glass.PAGE_TITLE : Glass.DISPLAY);
+            body.addView(name);
+            note(course.group);
+        }
+        if (android.os.Build.VERSION.SDK_INT >= 28) scroll.setAccessibilityPaneTitle(title);
+        Glass.enter(body);
+    }
+
+    private void portal(Course c) {
+        String url = c == null || c.site == null ? "" : c.site.optString("course");
+        body.addView(a.link(Glass.IC_LINK, "Open in AUMS", "", v ->
+                a.openCampusBrowser(StudyRules.allowed(url) ? url : CampusTab.AUMS_ENTRY)));
     }
 
     private static final class Course {
@@ -204,9 +223,7 @@ final class AcademicDashboard {
 
     private void home() {
         selected = "";
-        dialog.setTitle("Academics");
-        dialog.getButton(AlertDialog.BUTTON_NEGATIVE).setText("Close");
-        body.removeAllViews();
+        page("Academics", null);
         LinearLayout overview = a.hero("Upcoming & overdue");
         overview.addView(a.text(AcademicProfile.online(a) ? "Saved on this phone · open AUMS to refresh"
                 : "Offline · saved on this phone", Glass.CAPTION, ON_SEL, false));
@@ -246,6 +263,7 @@ final class AcademicDashboard {
                 card(c.title, c.stats(), () -> detail(c));
             }
         }
+        portal(null);
         scroll.post(() -> scroll.scrollTo(0, homeScroll));
     }
 
@@ -267,7 +285,7 @@ final class AcademicDashboard {
                 if (first) heading("Attendance · " + saved.optString("term"));
                 first = false;
                 card(row.optString("name"), risk == 3 ? "Below " + MainActivity.TARGET + "%" : "One absence from shortage",
-                        () -> { dialog.dismiss(); a.setTab(MainActivity.POS_ATTENDANCE); });
+                        () -> { a.setTab(MainActivity.POS_ATTENDANCE); });
             }
         } catch (Exception malformed) { note("Could not read saved attendance."); }
     }
@@ -281,24 +299,8 @@ final class AcademicDashboard {
     private void coursePage(Course c) {
         if (selected.isEmpty()) homeScroll = scroll.getScrollY();
         selected = c.id;
-        dialog.setTitle("Course Details");
-        dialog.getButton(AlertDialog.BUTTON_NEGATIVE).setText(direct ? "Close" : "Back");
-        body.removeAllViews();
-        LinearLayout head = new LinearLayout(a);
-        head.setGravity(Gravity.CENTER_VERTICAL);
-        head.addView(Glass.iconButton(a, Glass.IC_BACK, TXT, "Back", v -> back()),
-                new LinearLayout.LayoutParams(a.dp(Glass.TARGET), a.dp(Glass.TARGET)));
-        TextView code = a.text(c.code, Glass.LABEL, ACCENT, true);
-        code.setPadding(a.dp(Glass.PAD), 0, 0, 0);
-        head.addView(code, new LinearLayout.LayoutParams(0, -2, 1));
-        body.addView(head);
-        heading(c.title);
-        if (!c.credits.isEmpty()) body.addView(a.pill(c.credits + " credits", ACCENT));
-        note(c.group);
-        chips(new String[]{"Attendance", "Course Info", "Resources"}, tab, index -> {
-            tab = index;
-            coursePage(c);
-        });
+        page(c.title, c);
+        tabs(c);
         if (tab == 0) {
             JSONObject row = c.attendance;
             if (row != null) {
@@ -306,7 +308,7 @@ final class AcademicDashboard {
                         row.optInt("absent"), row.optInt("leave")));
             } else {
                 note("Attendance is saved separately by semester. Check the term on Home.");
-                action(body, "View attendance", () -> { dialog.dismiss(); a.setTab(POS_ATTENDANCE); });
+                action(body, "View attendance", () -> { a.setTab(POS_ATTENDANCE); });
             }
         } else if (tab == 1) {
             if (c.attendance != null && !c.attendance.optString("faculty").isEmpty())
@@ -324,7 +326,11 @@ final class AcademicDashboard {
         } else {
             library(c);
         }
-        if (tab != 2) action(body, "Verify Title", () -> verify(c));
+        if (tab != 2) {
+            heading("Course title");
+            body.addView(a.link(Glass.IC_BOOK, "Verify Title", c.title, v -> verify(c)));
+        }
+        portal(c);
         scroll.post(() -> scroll.scrollTo(0, 0));
     }
 
@@ -349,7 +355,7 @@ final class AcademicDashboard {
         if (!saved.isEmpty()) choices.add(saved);
         String[] labels = choices.toArray(new String[0]);
         int checked = saved.isEmpty() ? 0 : java.util.Arrays.asList(labels).indexOf(saved);
-        GlassDialog.show(a, new AlertDialog.Builder(a).setTitle("Verify Title · " + c.code)
+        GlassDialog.show(a, new AlertDialog.Builder(a).setTitle("Verify Title")
                 .setAdapter(GlassDialog.choices(a, labels, checked), (d, i) -> {
                     a.prefs.edit().putString(key, i == 0 ? null : labels[i]).apply();
                     c.title = a.campus.courseName(c.id, c.code, c.sourceTitle);
@@ -357,6 +363,41 @@ final class AcademicDashboard {
                     else if (a.campusMode) a.campus.render(false);
                     coursePage(c);
                 }).setNegativeButton("Cancel", null));
+    }
+
+    private void tabs(Course c) {
+        HorizontalScrollView viewport = new HorizontalScrollView(a);
+        viewport.setHorizontalScrollBarEnabled(false);
+        viewport.setFillViewport(true);
+        LinearLayout row = new LinearLayout(a);
+        String[] labels = {"Attendance", "Course Info", "Resources"};
+        for (int i = 0; i < labels.length; i++) {
+            int index = i;
+            TextView item = a.text(labels[i], Glass.LABEL, i == tab ? ACCENT : DIM, true);
+            item.setGravity(Gravity.CENTER);
+            item.setPadding(a.dp(Glass.GAP), 0, a.dp(Glass.GAP), 0);
+            item.setSelected(i == tab);
+            item.setOnClickListener(v -> {
+                if (index != tab) {
+                    tab = index;
+                    coursePage(c);
+                }
+            });
+            Glass.pressable(item);
+            LinearLayout cell = new LinearLayout(a);
+            cell.setOrientation(LinearLayout.VERTICAL);
+            cell.addView(item, new LinearLayout.LayoutParams(-1, -2));
+            View line = new View(a);
+            line.setBackgroundColor(i == tab ? ACCENT : Glass.palette.edge());
+            cell.addView(line, new LinearLayout.LayoutParams(-1, a.dp(Glass.RULE)));
+            row.addView(cell, new LinearLayout.LayoutParams(-2, -2, 1));
+            if (i == tab) viewport.post(() -> viewport.scrollTo(cell.getLeft()
+                    - (viewport.getWidth() - cell.getWidth()) / 2, 0));
+        }
+        viewport.addView(row);
+        LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(-1, -2);
+        lp.bottomMargin = a.dp(Glass.PAD);
+        body.addView(viewport, lp);
     }
 
     private void chips(String[] names, int current, java.util.function.IntConsumer choose) {
@@ -382,11 +423,9 @@ final class AcademicDashboard {
         if (c == null) {
             if (selected.isEmpty()) homeScroll = scroll.getScrollY();
             selected = "library";
-            dialog.setTitle("Notes & Resources");
-            dialog.getButton(AlertDialog.BUTTON_NEGATIVE).setText(direct ? "Close" : "Back");
-            body.removeAllViews();
+            page("Notes & Resources", null);
         } else {
-            if (c.site != null) for (String key : new String[]{"course", "resources", "assignments"}) {
+            if (c.site != null) for (String key : new String[]{"resources", "assignments"}) {
                 String url = c.site.optString(key);
                 if (StudyRules.allowed(url)) action(body, "Open " + key + " in AUMS", () -> openLink(url));
             }
@@ -425,7 +464,6 @@ final class AcademicDashboard {
 
     private void openLink(String url) {
         if (!StudyRules.allowed(url)) return;
-        dialog.dismiss();
         a.openCampusBrowser(url);
     }
 

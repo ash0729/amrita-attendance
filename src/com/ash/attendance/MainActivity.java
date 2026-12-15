@@ -53,6 +53,22 @@ public class MainActivity extends Activity {
     boolean campusMode;
     CampusTab campus;
     Glass.NavBar nav;
+    private FrameLayout root;
+    private LinearLayout shell;
+    private AcademicDashboard dashboard;
+    private int insetTop, insetBottom;
+
+    void showDashboard(AcademicDashboard next) {
+        if (dashboard != null) root.removeView(dashboard.scroll);
+        dashboard = next;
+        shell.setVisibility(next == null ? View.VISIBLE : View.INVISIBLE);
+        if (next == null) {
+            Glass.enter(shell);
+        } else {
+            next.scroll.setPadding(0, insetTop, 0, insetBottom);
+            root.addView(next.scroll, new FrameLayout.LayoutParams(-1, -1));
+        }
+    }
     int kind; // 0 = course feedback, 1 = class TLP feedback
     private long autoAttempt = -AUTO_REFRESH_MS;
     private boolean refreshAfterOfficial;
@@ -77,11 +93,11 @@ public class MainActivity extends Activity {
             getWindow().getDecorView().setSystemUiVisibility(f);
         }
 
-        FrameLayout root = new FrameLayout(this);
+        root = new FrameLayout(this);
         Glass.Backdrop backdrop = new Glass.Backdrop(this);
         root.addView(backdrop, new FrameLayout.LayoutParams(-1, -1));
 
-        LinearLayout shell = new LinearLayout(this);
+        shell = new LinearLayout(this);
         shell.setOrientation(LinearLayout.VERTICAL);
         root.addView(shell, new FrameLayout.LayoutParams(-1, -1));
 
@@ -152,7 +168,10 @@ public class MainActivity extends Activity {
 
         root.setOnApplyWindowInsetsListener((v, ins) -> {
             bar.setPadding(dp(Glass.GUTTER), dp(14) + ins.getSystemWindowInsetTop(), dp(Glass.GUTTER), dp(10));
-            nav.setBottomInset(ins.getSystemWindowInsetBottom());
+            insetTop = ins.getSystemWindowInsetTop();
+            insetBottom = ins.getSystemWindowInsetBottom();
+            nav.setBottomInset(insetBottom);
+            if (dashboard != null) dashboard.scroll.setPadding(0, insetTop, 0, insetBottom);
             return ins.consumeSystemWindowInsets();
         });
         updateNav();
@@ -256,6 +275,7 @@ public class MainActivity extends Activity {
 
     /** Takes one of the POS_ constants. */
     void setTab(int tab) {
+        if (dashboard != null) showDashboard(null);
         if (nav != null && nav.isLaidOut()) nav.performHapticFeedback(HapticFeedbackConstants.KEYBOARD_TAP);
         scrollTop();
         this.tab = tab;
@@ -276,7 +296,8 @@ public class MainActivity extends Activity {
     boolean onHome() { return tab == POS_ATTENDANCE; }
 
     @Override public void onBackPressed() {
-        if (feedbackMode) setTab(POS_MORE);
+        if (dashboard != null) dashboard.back();
+        else if (feedbackMode) setTab(POS_MORE);
         else if (!onHome()) setTab(POS_ATTENDANCE);
         else super.onBackPressed();
     }
