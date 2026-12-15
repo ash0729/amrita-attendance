@@ -43,12 +43,12 @@ public final class ThemeColorsTest {
             checks++;
             if (!hex.matches("^#[0-9a-f]{6}$")) { failed++; System.out.println("FAIL webHex " + n + ": " + hex); }
         }
-        eq("null id is classic", "classic", ThemeColors.byId(null).id);
-        eq("unknown id is classic", "classic", ThemeColors.byId("x").id);
-        eq("default id is classic", ThemeColors.DEFAULT_ID, ThemeColors.byId(null).id);
+        eq("null id is editorial", "editorial", ThemeColors.byId(null).id);
+        eq("unknown id is editorial", "editorial", ThemeColors.byId("x").id);
+        eq("default id is editorial", ThemeColors.DEFAULT_ID, ThemeColors.byId(null).id);
         eq("known id", "teal", ThemeColors.byId("teal").id);
         eq("classic web hex", "#b0103f", ThemeColors.webHex(ThemeColors.byId("classic")));
-        eq("list size", 9, ThemeColors.all().size());
+        eq("list size", 10, ThemeColors.all().size());
         System.out.println(checks + " checks, " + failed + " failed");
         if (failed > 0) System.exit(1);
     }

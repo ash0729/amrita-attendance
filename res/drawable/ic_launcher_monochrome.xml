@@ -1,13 +1,5 @@
-<?xml version="1.0" encoding="utf-8"?>
-<!-- Single-colour version for Android 13+ themed icons. -->
+<!-- An open register, with the right page folded into a tick. -->
 <vector xmlns:android="http://schemas.android.com/apk/res/android"
-    android:width="108dp" android:height="108dp"
-    android:viewportWidth="108" android:viewportHeight="108">
-    <path android:pathData="M32,54a22,22 0 1,0 44,0a22,22 0 1,0 -44,0"
-        android:strokeColor="#55000000" android:strokeWidth="6"/>
-    <path android:pathData="M54,32A22,22 0 1 1 32,54"
-        android:strokeColor="#FF000000" android:strokeWidth="6" android:strokeLineCap="round"/>
-    <path android:pathData="M45,55L51.5,61.5L63.5,47"
-        android:strokeColor="#FF000000" android:strokeWidth="4.5"
-        android:strokeLineCap="round" android:strokeLineJoin="round"/>
+    android:width="108dp" android:height="108dp" android:viewportWidth="108" android:viewportHeight="108">
+    <path android:fillColor="#FAF9F7" android:pathData="M29,34 Q42,32 51,39 L51,76 Q42,69 29,71Z M56,39 Q65,32 79,34 V40 L61,59 L56,54Z M56,66 L61,71 L79,52 V71 Q65,69 56,76Z"/>
 </vector>

@@ -28,20 +28,30 @@ final class ThemeColors {
         }
     }
 
-    static final String DEFAULT_ID = "classic";
+    static final String DEFAULT_ID = "editorial";
+
+    // Foreground accents and filled surfaces have different contrast requirements.
+    record Palette(int base, int card, int control, int edge, int ink, int muted,
+                   int good, int warn, int bad) {}
+    static final Palette NIGHT = new Palette(0xFF0B0B0C, 0xFF19181A, 0xFF252326, 0xFF403B40,
+            0xFFFAF9F7, 0xFFC0B9BE, 0xFF78DEAD, 0xFFFFCC76, 0xFFFF9393);
+    static final Palette DAY = new Palette(0xFFFAF9F7, 0xFFFFFFFF, 0xFFF3F0EF, 0xFFDED9D8,
+            0xFF19171A, 0xFF5F585C, 0xFF11633F, 0xFF824600, 0xFFA41F32);
+    static final int PAPER = 0xFFFFFFFF;
 
     private static final List<Preset> PRESETS = Collections.unmodifiableList(Arrays.asList(
-            new Preset("classic", "Classic", 0xFF0967F4, 0xFFFFA048, 0xFFB0103F),
+            new Preset(DEFAULT_ID, "Editorial Contrast", 0xFF8E1F3D, 0xFFFFA4B8, 0xFF8E1F3D),
+            new Preset("classic", "Classic", 0xFF0755C7, 0xFFFFA048, 0xFFB0103F),
             new Preset("crimson", "Amrita crimson", 0xFFA50E3C, 0xFFFF6B8B, 0xFFA50E3C),
-            new Preset("blue", "Blue", 0xFF0A5CD6, 0xFF4DA3FF, 0xFF0A5CD6),
-            new Preset("orange", "Orange", 0xFFB93C0A, 0xFFFFA048, 0xFFB93C0A),
-            new Preset("green", "Green", 0xFF1A7F37, 0xFF3FD47A, 0xFF197E36),
+            new Preset("blue", "Blue", 0xFF0A51BF, 0xFF4DA3FF, 0xFF0A51BF),
+            new Preset("orange", "Orange", 0xFFA43409, 0xFFFFA048, 0xFFA43409),
+            new Preset("green", "Green", 0xFF116536, 0xFF3FD47A, 0xFF14662E),
             new Preset("purple", "Purple", 0xFF6E40C9, 0xFFB392F0, 0xFF6E40C9),
-            new Preset("teal", "Teal", 0xFF0F766E, 0xFF2DD4BF, 0xFF0F766E),
-            new Preset("pink", "Pink", 0xFFC2185B, 0xFFFF6FA5, 0xFFC2185B),
+            new Preset("teal", "Teal", 0xFF0C625B, 0xFF2DD4BF, 0xFF0C625B),
+            new Preset("pink", "Pink", 0xFFAD134D, 0xFFFF6FA5, 0xFFAD134D),
             new Preset("graphite", "Graphite", 0xFF3A3F4B, 0xFFC9CDD6, 0xFF3A3F4B)));
 
-    /** The preset with this id; null, blank or unknown ids give Classic. */
+    /** The preset with this id; null, blank or unknown ids give Editorial Contrast. */
     static Preset byId(String id) {
         if (id != null) {
             for (Preset p : PRESETS) if (p.id.equals(id)) return p;
