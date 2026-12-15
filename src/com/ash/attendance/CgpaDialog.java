@@ -7,24 +7,24 @@ import android.text.InputType;
 import android.view.Gravity;
 import android.view.View;
 import android.widget.EditText;
+import android.widget.FrameLayout;
 import android.widget.LinearLayout;
 import android.widget.ScrollView;
 import android.widget.TextView;
+
 import java.util.ArrayList;
+
 import org.json.JSONArray;
 import org.json.JSONException;
 import org.json.JSONObject;
 
 final class CgpaDialog {
     private static final int MAX_COURSES = 40;
-    // v3 also fills a semester's credits from the newest saved registration when that semester's own registration
-    // was never saved, so bumping the key drops the older draft that predates it.
     private static final String DRAFT = "draft_v3";
     private final Activity activity;
     private final SharedPreferences prefs;
     private final Semester[] terms = new Semester[3];
     private final TextView result;
-    /** Total credits of the newest saved AUMS registration; stand-in for semesters without one. */
     private String assumedCredits = "";
 
     static void show(Activity activity) { new CgpaDialog(activity).open(); }
@@ -32,16 +32,22 @@ final class CgpaDialog {
     private CgpaDialog(Activity activity) {
         this.activity = activity;
         prefs = activity.getSharedPreferences("cgpa_calculator", Activity.MODE_PRIVATE);
-        result = label("", 15);
+        result = Glass.tnum(label("", 14));
+        result.setTypeface(Glass.semibold());
         result.setTextColor(MainActivity.ACCENT);
+        result.setBackground(Glass.tag(activity, MainActivity.ACCENT, 12));
+        result.setPadding(dp(14), dp(10), dp(14), dp(10));
         result.setAccessibilityLiveRegion(View.ACCESSIBILITY_LIVE_REGION_POLITE);
         result.setVisibility(View.GONE);
     }
 
     private void open() {
         LinearLayout content = column();
-        content.setPadding(dp(20), dp(4), dp(20), dp(8));
-        content.addView(label("Enter each semester’s SGPA and graded credits, or add all its graded courses. Include failed courses; omit non-GPA courses. Use expected grades for a projection. Check that the credit totals match your graded credits.", 14));
+        content.setPadding(dp(18), dp(6), dp(18), dp(10));
+        TextView intro = dim("Enter SGPA and graded credits, or switch a semester to course grades.");
+        intro.setPadding(0, 0, 0, dp(8));
+        content.addView(intro);
+
         assumedCredits = newestRegistrationCredits();
         JSONArray drafts;
         try { drafts = new JSONArray(prefs.getString(DRAFT, "[]")); }
@@ -51,21 +57,26 @@ final class CgpaDialog {
             terms[i] = new Semester(i + 1, draft == null ? fromAums(i + 1) : draft);
             content.addView(terms[i].panel);
         }
+
         ScrollView scroll = new ScrollView(activity);
+        scroll.setVerticalScrollBarEnabled(false);
         scroll.addView(content);
+
         LinearLayout container = column();
         container.addView(scroll, new LinearLayout.LayoutParams(-1, 0, 1f));
-        result.setPadding(dp(20), dp(8), dp(20), dp(8));
-        container.addView(result);
+        LinearLayout.LayoutParams rlp = new LinearLayout.LayoutParams(-1, -2);
+        rlp.setMargins(dp(18), dp(6), dp(18), dp(4));
+        container.addView(result, rlp);
+
         AlertDialog dialog = new AlertDialog.Builder(activity)
-                .setTitle("CGPA calculator · Semesters 1–3").setView(container)
+                .setTitle("CGPA calculator").setView(container)
                 .setNegativeButton("Close", null).setPositiveButton("Calculate", null).create();
         dialog.setOnDismissListener(d -> saveDraft());
         dialog.show();
         GlassDialog.style(activity, dialog);
         if (dialog.getWindow() != null) {
-            dialog.getWindow().setDimAmount(.85f);
-            dialog.getWindow().setLayout(-1, Math.round(activity.getResources().getDisplayMetrics().heightPixels * .88f));
+            dialog.getWindow().setDimAmount(.75f);
+            dialog.getWindow().setLayout(-1, Math.round(activity.getResources().getDisplayMetrics().heightPixels * .86f));
             dialog.getWindow().setSoftInputMode(android.view.WindowManager.LayoutParams.SOFT_INPUT_ADJUST_RESIZE
                     | android.view.WindowManager.LayoutParams.SOFT_INPUT_STATE_ALWAYS_HIDDEN);
         }
@@ -117,8 +128,6 @@ final class CgpaDialog {
                         draft.put("credits", registered).put("prefilledCredits", registered);
                     } catch (IllegalArgumentException ignored) { }
                 }
-                // Typing only the SGPA is enough: without this semester's own registration, weigh it with the
-                // newest saved one and say so on the row, so the credit box is never a blank wall.
                 if (!draft.has("credits") && hasSgpa && !assumedCredits.isEmpty()) {
                     draft.put("credits", assumedCredits).put("prefilledCredits", assumedCredits)
                             .put("assumedCredits", assumedCredits);
@@ -126,8 +135,6 @@ final class CgpaDialog {
                 JSONArray courses = mergedCourses(grades, registration);
                 if (courses.length() > 0) {
                     draft.put("courses", courses);
-                    // A semester without a published SGPA opens on the course rows: its credits are already
-                    // filled, so the user only picks the expected grade instead of retyping every course.
                     draft.put("usingCourses", !hasSgpa);
                 }
             } catch (JSONException e) { throw new IllegalStateException(e); }
@@ -163,7 +170,7 @@ final class CgpaDialog {
         }
         JSONArray out = new JSONArray();
         for (JSONObject row : byCode.values()) {
-            if (!row.has("credits")) continue; // a course without credits cannot be weighted
+            if (!row.has("credits")) continue;
             String code = row.optString("code"), name = row.optString("name").trim();
             out.put(new JSONObject().put("points", row.optString("points"))
                     .put("credits", row.optString("credits"))
@@ -181,7 +188,6 @@ final class CgpaDialog {
         return row;
     }
 
-    /** True when a saved AUMS credit string is a positive number the calculator can weight. */
     private boolean countsTowardGpa(String raw) {
         try { CgpaCalculator.credits(raw); return true; }
         catch (IllegalArgumentException e) { return false; }
@@ -204,8 +210,8 @@ final class CgpaDialog {
                 if (through != term.number - 1) gap = true;
                 through = term.number;
                 all.combine(totals);
-                if (breakdown.length() > 0) breakdown.append("  •  ");
-                breakdown.append("Sem ").append(term.number).append(": ").append(totals.average());
+                if (breakdown.length() > 0) breakdown.append("  \u00B7  ");
+                breakdown.append("Sem ").append(term.number).append(" ").append(totals.average());
             } catch (IllegalArgumentException e) {
                 showResult("Semester " + term.number + ": " + e.getMessage());
                 scroll.smoothScrollTo(0, term.panel.getTop());
@@ -214,7 +220,7 @@ final class CgpaDialog {
         }
         if (!all.hasCredits()) { showResult("Enter at least Semester 1 to calculate."); return; }
         if (gap) { showResult("Fill every semester up to Semester " + through + " for a cumulative estimate.\n" + breakdown); return; }
-        showResult("Estimated CGPA through Semester " + through + ": " + all.average() + " / 10\n" + breakdown);
+        showResult("Estimated CGPA (Sem 1\u2013" + through + "): " + all.average() + " / 10\n" + breakdown);
     }
 
     private void showResult(String message) { result.setText(message); result.setVisibility(View.VISIBLE); }
@@ -231,37 +237,75 @@ final class CgpaDialog {
         final EditText sgpa, credits;
         final String prefilledCredits, assumed;
         final ArrayList<Row> inputs = new ArrayList<>();
-        final TextView bySgpa = pill("SGPA"), byCourse = pill("Course grades"), add = pill("Add course");
+        final TextView bySgpa = segTab("SGPA"), byCourse = segTab("Courses"), add = tonalButton("+ Add course");
         boolean usingCourses;
 
         Semester(int number, JSONObject draft) {
             this.number = number;
             prefilledCredits = draft.optString("prefilledCredits");
             assumed = draft.optString("assumedCredits");
-            panel.setPadding(0, dp(16), 0, 0);
-            TextView heading = label("Semester " + number, 19);
-            heading.setTypeface(Glass.medium());
-            panel.addView(heading);
+
+            panel.setBackground(Glass.card(activity, 14));
+            panel.setPadding(dp(14), dp(12), dp(14), dp(12));
+            LinearLayout.LayoutParams plp = new LinearLayout.LayoutParams(-1, -2);
+            plp.setMargins(0, dp(5), 0, dp(5));
+            panel.setLayoutParams(plp);
+
+            // Header row: "Semester N" on left, compact segmented toggle on right.
+            LinearLayout head = line();
+            head.setGravity(Gravity.CENTER_VERTICAL);
+            TextView heading = label("Semester " + number, 15);
+            heading.setTypeface(Glass.semibold());
+            head.addView(heading, new LinearLayout.LayoutParams(0, -2, 1));
+
             LinearLayout modes = line();
-            weighted(modes, bySgpa, 1);
-            weighted(modes, byCourse, 1);
-            panel.addView(modes);
-            sgpa = entry("SGPA (0–10)", "Semester " + number + " SGPA", true, draft.optString("sgpa"));
-            credits = entry("Graded credits", "Semester " + number + " graded credits", true, draft.optString("credits"));
+            modes.setBackground(Glass.surface(activity, 9));
+            modes.setPadding(dp(3), dp(3), dp(3), dp(3));
+            modes.addView(bySgpa, new LinearLayout.LayoutParams(-2, dp(30)));
+            modes.addView(byCourse, new LinearLayout.LayoutParams(-2, dp(30)));
+            head.addView(modes);
+            panel.addView(head);
+
+            // SGPA mode: labelled boxed inputs side by side.
+            sgpa = entry("0.00 – 10", "Semester " + number + " SGPA", true, draft.optString("sgpa"));
+            credits = entry("20", "Semester " + number + " graded credits", true, draft.optString("credits"));
             LinearLayout directRow = line();
-            weighted(directRow, sgpa, 1);
-            weighted(directRow, credits, 1);
+            directRow.setPadding(0, dp(10), 0, 0);
+
+            LinearLayout leftCol = column();
+            leftCol.addView(fieldLabel("SGPA"));
+            leftCol.addView(sgpa);
+            LinearLayout.LayoutParams lcp = new LinearLayout.LayoutParams(0, -2, 1);
+            lcp.setMarginEnd(dp(4));
+            directRow.addView(leftCol, lcp);
+
+            LinearLayout rightCol = column();
+            rightCol.addView(fieldLabel("Graded credits"));
+            rightCol.addView(credits);
+            LinearLayout.LayoutParams rcp = new LinearLayout.LayoutParams(0, -2, 1);
+            rcp.setMarginStart(dp(4));
+            directRow.addView(rightCol, rcp);
+
             direct.addView(directRow);
             if (!assumed.isEmpty()) {
-                TextView note = label("Credits " + assumed + " assumed from your saved registration. Tap the box to change.", 12);
-                note.setTextColor(MainActivity.DIM);
+                TextView note = dim("Credits (" + assumed + ") assumed from newest saved registration.");
+                note.setTextSize(11);
+                note.setPadding(0, dp(6), 0, 0);
                 direct.addView(note);
             }
             panel.addView(direct);
-            course.addView(dim("Enter the grade and credits for each course. A+ = 9.5."));
+
+            // Course grades mode
+            TextView chint = dim("Grade (O, A+, A… or points) & credits. A+ = 9.5.");
+            chint.setTextSize(12);
+            chint.setPadding(0, dp(8), 0, dp(4));
+            course.addView(chint);
             course.addView(rows);
-            course.addView(add);
+            LinearLayout.LayoutParams alp = new LinearLayout.LayoutParams(-1, -2);
+            alp.topMargin = dp(8);
+            course.addView(add, alp);
             panel.addView(course);
+
             JSONArray stored = draft.optJSONArray("courses");
             if (stored != null) for (int j = 0; j < Math.min(MAX_COURSES, stored.length()); j++) {
                 JSONObject item = stored.optJSONObject(j);
@@ -280,9 +324,8 @@ final class CgpaDialog {
             usingCourses = byCourses;
             direct.setVisibility(byCourses ? View.GONE : View.VISIBLE);
             course.setVisibility(byCourses ? View.VISIBLE : View.GONE);
-            // The lit half is the mode you are in; the dim half switches you to the other one.
-            stylePill(bySgpa, !byCourses);
-            stylePill(byCourse, byCourses);
+            styleSeg(bySgpa, !byCourses);
+            styleSeg(byCourse, byCourses);
             result.setVisibility(View.GONE);
         }
 
@@ -323,8 +366,6 @@ final class CgpaDialog {
                 t.add(CgpaCalculator.gpa(grade), CgpaCalculator.credits(c));
                 return t;
             }
-            // Credits alone are not a grade: a term that is registered but not graded yet must not block the
-            // semesters behind it, so it reads as empty and the CGPA covers the graded terms only.
             if (!anyGrade()) return t;
             for (int i = 0; i < inputs.size(); i++) {
                 Row row = inputs.get(i);
@@ -338,7 +379,6 @@ final class CgpaDialog {
             return t;
         }
 
-        /** True when at least one course row carries a grade. */
         boolean anyGrade() {
             for (Row row : inputs) if (!value(row.grade).isEmpty()) return true;
             return false;
@@ -364,25 +404,31 @@ final class CgpaDialog {
         final String name;
         final LinearLayout block = column();
         final LinearLayout line = line();
-        final TextView caption;
         final EditText grade, credits;
-        final TextView remove = pill("×");
+        final FrameLayout remove;
 
         Row(int semester, String g, String c, String name) {
             this.name = name == null ? "" : name.trim();
-            grade = entry("Grade or points", "Semester " + semester + " course grade", false, g);
-            credits = entry("Credits", "Course credits", true, c);
-            if (this.name.isEmpty()) {
-                caption = null;
-            } else {
-                caption = dim(this.name);
+            block.setPadding(0, dp(6), 0, dp(2));
+            grade = entry("Grade", "Semester " + semester + " course grade", false, g);
+            credits = entry("Cr", "Course credits", true, c);
+            if (!this.name.isEmpty()) {
+                TextView caption = dim(this.name);
+                caption.setTextSize(12);
+                caption.setPadding(0, 0, 0, dp(3));
                 block.addView(caption);
             }
-            weighted(line, grade, 2);
-            weighted(line, credits, 1);
-            remove.setTextSize(18);
-            remove.setGravity(Gravity.CENTER);
-            line.addView(remove, new LinearLayout.LayoutParams(dp(44), dp(44)));
+            line.setGravity(Gravity.CENTER_VERTICAL);
+            LinearLayout.LayoutParams gp = new LinearLayout.LayoutParams(0, -2, 2);
+            gp.setMarginEnd(dp(6));
+            line.addView(grade, gp);
+
+            LinearLayout.LayoutParams cp = new LinearLayout.LayoutParams(0, -2, 1);
+            cp.setMarginEnd(dp(6));
+            line.addView(credits, cp);
+
+            remove = Glass.iconButton(activity, Glass.IC_CLOSE, MainActivity.DIM, "Remove course", null);
+            line.addView(remove, new LinearLayout.LayoutParams(dp(40), dp(40)));
             block.addView(line);
         }
     }
@@ -393,8 +439,12 @@ final class CgpaDialog {
         view.setContentDescription(name);
         view.setSingleLine(true);
         view.setTextColor(MainActivity.TXT);
-        view.setHintTextColor(MainActivity.DIM);
-        view.setTextSize(16);
+        view.setHintTextColor(MainActivity.TER);
+        view.setTextSize(15);
+        view.setFontFeatureSettings("tnum");
+        view.setBackground(Glass.input(activity));
+        view.setMinHeight(dp(42));
+        view.setPadding(dp(12), dp(8), dp(12), dp(8));
         view.setInputType(decimal ? InputType.TYPE_CLASS_NUMBER | InputType.TYPE_NUMBER_FLAG_DECIMAL
                 : InputType.TYPE_CLASS_TEXT | InputType.TYPE_TEXT_FLAG_CAP_CHARACTERS | InputType.TYPE_TEXT_FLAG_NO_SUGGESTIONS);
         view.setFilters(new android.text.InputFilter[]{new android.text.InputFilter.LengthFilter(15)});
@@ -407,29 +457,46 @@ final class CgpaDialog {
         return view;
     }
 
+    private TextView fieldLabel(String text) {
+        TextView v = dim(text);
+        v.setTextSize(11);
+        v.setPadding(dp(2), 0, 0, dp(4));
+        return v;
+    }
+
     private String value(EditText input) { return input.getText().toString().trim(); }
     private int dp(int value) { return Math.round(value * activity.getResources().getDisplayMetrics().density); }
     private LinearLayout column() { LinearLayout v = new LinearLayout(activity); v.setOrientation(LinearLayout.VERTICAL); return v; }
     private LinearLayout line() { return new LinearLayout(activity); }
-    private void weighted(LinearLayout parent, View child, int weight) { parent.addView(child, new LinearLayout.LayoutParams(0, -2, weight)); }
 
-    /** A glass segment: the mode buttons, Add course and the row delete key. */
-    private TextView pill(String title) {
+    private TextView segTab(String title) {
         TextView v = new TextView(activity);
         v.setText(title);
-        v.setTextSize(13);
-        v.setTypeface(Glass.medium());
+        v.setTextSize(12);
         v.setGravity(Gravity.CENTER);
-        v.setMinHeight(dp(44));
-        v.setPadding(dp(10), dp(11), dp(10), dp(11));
-        stylePill(v, false);
+        v.setPadding(dp(12), 0, dp(12), 0);
         Glass.pressable(v);
         return v;
     }
 
-    private void stylePill(TextView v, boolean lit) {
-        v.setBackground(lit ? Glass.selected(activity, 99, MainActivity.ACCENT) : Glass.surface(activity, 99));
-        v.setTextColor(lit ? MainActivity.ON_SEL : MainActivity.DIM);
+    private void styleSeg(TextView v, boolean lit) {
+        v.setBackground(lit ? Glass.lift(activity, 7) : null);
+        v.setTextColor(lit ? MainActivity.TXT : MainActivity.DIM);
+        v.setTypeface(lit ? Glass.semibold() : Glass.medium());
+    }
+
+    private TextView tonalButton(String title) {
+        TextView v = new TextView(activity);
+        v.setText(title);
+        v.setTextSize(13);
+        v.setTypeface(Glass.medium());
+        v.setTextColor(MainActivity.ACCENT);
+        v.setGravity(Gravity.CENTER);
+        v.setMinHeight(dp(40));
+        v.setPadding(dp(12), dp(8), dp(12), dp(8));
+        v.setBackground(Glass.surface(activity, 10));
+        Glass.pressable(v);
+        return v;
     }
 
     private TextView label(String text, int size) {

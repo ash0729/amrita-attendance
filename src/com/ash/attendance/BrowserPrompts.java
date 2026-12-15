@@ -353,8 +353,12 @@ final class BrowserPrompts implements PromptDelegate {
         EditText e = new EditText(activity);
         e.setInputType(type);
         e.setSingleLine(true);
+        e.setTextSize(15);
         e.setTextColor(MainActivity.TXT);
         e.setHintTextColor(MainActivity.DIM);
+        e.setBackground(Glass.input(activity));
+        e.setMinHeight(Glass.dp(activity, 42));
+        e.setPadding(Glass.dp(activity, 12), Glass.dp(activity, 8), Glass.dp(activity, 12), Glass.dp(activity, 8));
         if (value != null) e.setText(value);
         e.setSelectAllOnFocus(true);
         return e;

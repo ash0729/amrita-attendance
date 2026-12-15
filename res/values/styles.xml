@@ -1,8 +1,7 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
-    <!-- Light phone theme: white glass. -->
     <style name="AppTheme" parent="android:Theme.Material.Light.NoActionBar">
         <item name="android:windowBackground">@android:color/white</item>
-        <item name="android:colorAccent">#FF0A6CFF</item>
+        <item name="android:colorAccent">#FF0967F4</item>
     </style>
 </resources>

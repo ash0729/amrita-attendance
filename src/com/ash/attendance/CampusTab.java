@@ -4,14 +4,10 @@ import android.app.AlertDialog;
 import android.content.ActivityNotFoundException;
 import android.content.Intent;
 import android.content.SharedPreferences;
-import android.graphics.Typeface;
 import android.net.Uri;
 import android.text.Editable;
 import android.text.InputType;
-import android.text.SpannableString;
-import android.text.Spanned;
 import android.text.TextWatcher;
-import android.text.style.ForegroundColorSpan;
 import android.view.Gravity;
 import android.view.View;
 import android.view.WindowManager;
@@ -47,22 +43,23 @@ import java.util.Set;
 import java.util.TreeMap;
 import java.util.TreeSet;
 
-/** The Campus tab: imported day attendance, hostel details, passes and other saved pages, drawn as glass cards. */
+/** The Campus tab: imported day attendance, hostel details, passes, and AUMS records. */
 final class CampusTab {
     static final String PORTAL = "https://" + MainActivity.HOST + "/";
     static final String AUMS_ENTRY = "https://aumscb.amrita.edu/aums/Jsp/Core_Common/index.jsp?task=off";
     static final String AUMS_DIRECTORY = "https://www.amrita.edu/aums/";
+    private static final String DAY_MONTH = "campus.day.month";
     private static final int SHOWN = 8;
     private static final int COURSE_RESULTS_LIMIT = 40;
 
     private final MainActivity a;
     private final SharedPreferences p;
     private JSONObject courseCatalog;
-    private String month;                       // picked class-attendance month, yyyy-MM
-    private final Set<String> open = new HashSet<>();   // expanded generic tables
-    private final Set<String> all = new HashSet<>();    // sections showing every row
-    private final Set<String> openSems = new HashSet<>(); // AUMS semesters with their details expanded
-    private boolean aumsView;                   // the title switch: AUMS instead of Campus
+    private String month;
+    private final Set<String> open = new HashSet<>();
+    private final Set<String> all = new HashSet<>();
+    private final Set<String> openSems = new HashSet<>();
+    private boolean aumsView;
 
     CampusTab(MainActivity a) {
         this.a = a;
@@ -73,7 +70,7 @@ final class CampusTab {
     void render(boolean animate) {
         LinearLayout list = a.list;
         list.removeAllViews();
-        applyTitle();
+        a.setTitle(aumsView ? "AUMS" : "Campus");
         viewSwitch(list);
         if (aumsView) {
             aums(list);
@@ -89,20 +86,6 @@ final class CampusTab {
         if (animate) Glass.enter(list);
     }
 
-    /** The big title is the Campus ⇄ AUMS switch while the Campus tab is open. */
-    private void applyTitle() {
-        final String name = aumsView ? "AUMS" : "Campus";
-        SpannableString s = new SpannableString(name + " \u25BE");
-        s.setSpan(new ForegroundColorSpan(MainActivity.DIM), name.length(), s.length(), Spanned.SPAN_EXCLUSIVE_EXCLUSIVE);
-        TextView title = a.titleView;
-        title.setText(s, TextView.BufferType.SPANNABLE);
-        title.setMinHeight(a.dp(48));
-        title.setContentDescription(aumsView ? "AUMS. Double-tap to switch to Campus"
-                : "Campus. Double-tap to switch to AUMS");
-        Glass.pressable(title);
-        title.setOnClickListener(v -> toggleView());
-    }
-
     private void toggleView() {
         aumsView = !aumsView;
         p.edit().putString("campusView", aumsView ? "aums" : "campus").apply();
@@ -111,26 +94,27 @@ final class CampusTab {
         a.scrollTop();
     }
 
-    /** Explicit Campus ⇄ AUMS switch, so the two views are discoverable without tapping the title. */
+    /** Clean two-segment switch with concentric corners (12dp outer, 9dp inner). */
     private void viewSwitch(LinearLayout list) {
         LinearLayout bar = new LinearLayout(a);
         bar.setOrientation(LinearLayout.HORIZONTAL);
-        bar.setPadding(a.dp(5), a.dp(5), a.dp(5), a.dp(5));
-        bar.setBackground(Glass.surface(a, Glass.RADIUS_PILL));
+        bar.setPadding(a.dp(4), a.dp(4), a.dp(4), a.dp(4));
+        bar.setBackground(Glass.surface(a, Glass.RADIUS_CONTROL));
         LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(-1, -2);
-        lp.setMargins(0, a.dp(4), 0, a.dp(8));
+        lp.setMargins(0, a.dp(2), 0, a.dp(8));
         bar.setLayoutParams(lp);
-        bar.addView(seg("Campus", !aumsView), new LinearLayout.LayoutParams(0, a.dp(40), 1));
-        bar.addView(seg("AUMS", aumsView), new LinearLayout.LayoutParams(0, a.dp(40), 1));
+        bar.addView(seg("Campus", !aumsView), new LinearLayout.LayoutParams(0, a.dp(36), 1));
+        bar.addView(seg("AUMS", aumsView), new LinearLayout.LayoutParams(0, a.dp(36), 1));
         list.addView(bar);
     }
 
     private TextView seg(String label, boolean on) {
-        TextView t = a.text(label, 14, on ? MainActivity.ACCENT : MainActivity.DIM, true);
+        TextView t = a.text(label, 14, on ? MainActivity.TXT : MainActivity.DIM, true);
+        t.setTypeface(on ? Glass.semibold() : Glass.medium());
         t.setGravity(Gravity.CENTER);
-        t.setMinHeight(a.dp(40));
+        t.setMinHeight(a.dp(36));
         if (on) {
-            t.setBackground(Glass.lift(a, Glass.RADIUS_PILL));
+            t.setBackground(Glass.lift(a, 9));
             t.setContentDescription(label + ", selected");
         }
         Glass.pressable(t);
@@ -141,41 +125,93 @@ final class CampusTab {
     // ------------------------------------------------------------------------------------------ cards
 
     private void top(LinearLayout list) {
-        List<TextView> actions = new ArrayList<>();
-        actions.add(button("Open portal in app browser", true, v -> a.openCampusBrowser(PORTAL)));
-        actions.add(button("AUMS courses and records", false, v -> toggleView()));
-        if (officialInstalled()) actions.add(button("Open myAmrita", false, v -> a.openOfficial()));
-        list.addView(a.introCard("Campus", "Open a portal page in the app browser, then tap “Use this page” to keep a copy "
-                + "here. Nothing is sent anywhere.", actions.toArray(new TextView[0])));
+        LinearLayout c = a.card();
+        TextView h = a.text("Portal capture", 16, MainActivity.TXT, true);
+        h.setTypeface(Glass.semibold());
+        c.addView(h);
+        TextView body = a.text("Open any portal page in the browser and tap \u201CUse this page\u201D to keep an offline copy here.",
+                13, MainActivity.DIM, false);
+        body.setPadding(0, a.dp(4), 0, 0);
+        c.addView(body);
+
+        TextView primary = button("Open portal in browser", true, v -> a.openCampusBrowser(PORTAL));
+        c.addView(primary, gap(14));
+
+        if (officialInstalled()) {
+            LinearLayout row = new LinearLayout(a);
+            row.setOrientation(LinearLayout.HORIZONTAL);
+            TextView aumsBtn = secondaryCompact("AUMS records", v -> toggleView());
+            TextView appBtn = secondaryCompact("Open myAmrita", v -> a.openOfficial());
+            LinearLayout.LayoutParams lp1 = new LinearLayout.LayoutParams(0, -2, 1);
+            lp1.setMarginEnd(a.dp(4));
+            LinearLayout.LayoutParams lp2 = new LinearLayout.LayoutParams(0, -2, 1);
+            lp2.setMarginStart(a.dp(4));
+            row.addView(aumsBtn, lp1);
+            row.addView(appBtn, lp2);
+            c.addView(row, gap(8));
+        } else {
+            c.addView(button("AUMS courses & records", false, v -> toggleView()), gap(8));
+        }
+        list.addView(c);
     }
 
     private void aums(LinearLayout list) {
-        TextView open = button("Open Coimbatore AUMS", true, v -> a.openCampusBrowser(AUMS_ENTRY));
-        TextView browser = button("Open in external browser", false, v -> openInBrowser(AUMS_ENTRY));
-        TextView catalog = button("Search course catalog", false, v -> showCourseCatalog());
-        LinearLayout c = a.introCard("Courses and resources", "Sign in to see your courses, grades and marks.",
-                open, catalog, browser);
-        TextView other = a.text("Other campuses", 13, MainActivity.ACCENT, true);
+        LinearLayout c = a.card();
+        TextView h = a.text("Coimbatore AUMS", 16, MainActivity.TXT, true);
+        h.setTypeface(Glass.semibold());
+        c.addView(h);
+        TextView sub = a.text("Sign in to sync your courses, grades and marks.", 13, MainActivity.DIM, false);
+        sub.setPadding(0, a.dp(4), 0, 0);
+        c.addView(sub);
+
+        c.addView(button("Open Coimbatore AUMS", true, v -> a.openCampusBrowser(AUMS_ENTRY)), gap(14));
+
+        LinearLayout row = new LinearLayout(a);
+        row.setOrientation(LinearLayout.HORIZONTAL);
+        TextView catalog = secondaryCompact("Course catalog", v -> showCourseCatalog());
+        TextView browser = secondaryCompact("External browser", v -> openInBrowser(AUMS_ENTRY));
+        LinearLayout.LayoutParams lp1 = new LinearLayout.LayoutParams(0, -2, 1);
+        lp1.setMarginEnd(a.dp(4));
+        LinearLayout.LayoutParams lp2 = new LinearLayout.LayoutParams(0, -2, 1);
+        lp2.setMarginStart(a.dp(4));
+        row.addView(catalog, lp1);
+        row.addView(browser, lp2);
+        c.addView(row, gap(8));
+
+        TextView other = a.text("Other campuses \u203A", 13, MainActivity.ACCENT, true);
         other.setGravity(Gravity.CENTER);
-        other.setMinHeight(a.dp(48));
-        other.setPadding(a.dp(12), a.dp(12), a.dp(12), a.dp(12));
+        other.setMinHeight(a.dp(40));
+        other.setPadding(a.dp(8), a.dp(8), a.dp(8), a.dp(2));
         other.setOnClickListener(v -> a.openCampusBrowser(AUMS_DIRECTORY));
         Glass.pressable(other);
-        c.addView(other, new LinearLayout.LayoutParams(-1, -2));
+        c.addView(other, gap(4));
         list.addView(c);
+
         list.addView(header("Saved records", null));
         aumsRecords(list);
         if (LoginVault.has(a)) list.addView(forgetLogin());
     }
 
+    private TextView secondaryCompact(String label, View.OnClickListener l) {
+        TextView t = a.text(label, 13, MainActivity.TXT, true);
+        t.setTypeface(Glass.medium());
+        t.setGravity(Gravity.CENTER);
+        t.setMinHeight(a.dp(42));
+        t.setPadding(a.dp(10), a.dp(9), a.dp(10), a.dp(9));
+        t.setBackground(Glass.surface(a, Glass.RADIUS_CONTROL));
+        Glass.pressable(t);
+        t.setOnClickListener(l);
+        return t;
+    }
+
     private View forgetLogin() {
         LinearLayout c = a.card();
-        c.addView(a.text("Saved AUMS sign-in is on this phone, encrypted. It is filled in when you sign in to Coimbatore AUMS.", 13,
-                MainActivity.DIM, false));
-        TextView forget = a.text("Forget saved AUMS sign-in", 13, MainActivity.BAD, true);
+        c.addView(a.text("Saved AUMS sign-in is encrypted on this device and filled when signing in.",
+                13, MainActivity.DIM, false));
+        TextView forget = a.text("Forget saved sign-in", 13, MainActivity.BAD, true);
         forget.setGravity(Gravity.CENTER);
-        forget.setMinHeight(a.dp(48));
-        forget.setPadding(a.dp(12), a.dp(12), a.dp(12), a.dp(12));
+        forget.setMinHeight(a.dp(40));
+        forget.setPadding(a.dp(8), a.dp(10), a.dp(8), a.dp(4));
         Glass.pressable(forget);
         forget.setOnClickListener(v -> confirmForgetLogin());
         c.addView(forget, new LinearLayout.LayoutParams(-1, -2));
@@ -192,7 +228,6 @@ final class CampusTab {
 
     // ------------------------------------------------------------------------------------------ AUMS records
 
-    /** Private copies of the AUMS grades, marks and registration the user saved from the app browser. */
     private void aumsRecords(LinearLayout list) {
         JSONObject root = AumsStore.load(a);
         JSONObject sems = root.optJSONObject("sems");
@@ -201,12 +236,16 @@ final class CampusTab {
             Iterator<String> it = sems.keys();
             while (it.hasNext()) keys.add(it.next());
         }
-        Collections.sort(keys, (x, y) -> Integer.compare(order(y), order(x)));   // newest semester first
-        TextView estimate = a.action("Estimate CGPA through Semester 3", false);
-        estimate.setOnClickListener(v -> CgpaDialog.show(a));
-        list.addView(estimate);
+        Collections.sort(keys, (x, y) -> Integer.compare(order(y), order(x)));
         if (keys.isEmpty()) {
-            list.addView(hint("No AUMS records saved yet."));
+            LinearLayout empty = a.card();
+            empty.addView(a.text("No AUMS records saved yet", 15, MainActivity.TXT, true));
+            TextView sub = a.text("Open Grades, Marks or Registration inside AUMS to save semesters locally.",
+                    13, MainActivity.DIM, false);
+            sub.setPadding(0, a.dp(4), 0, 0);
+            empty.addView(sub);
+            empty.addView(button("Open CGPA calculator", false, v -> CgpaDialog.show(a)), gap(12));
+            list.addView(empty);
         } else {
             list.addView(aumsCgpa(root));
             for (String k : keys) {
@@ -219,25 +258,41 @@ final class CampusTab {
 
     private View aumsCgpa(JSONObject root) {
         LinearLayout c = a.card();
-        c.addView(a.text("Current CGPA", 16, MainActivity.TXT, true));
+        LinearLayout top = new LinearLayout(a);
+        top.setGravity(Gravity.CENTER_VERTICAL);
+
+        LinearLayout left = new LinearLayout(a);
+        left.setOrientation(LinearLayout.VERTICAL);
+        left.addView(a.text("Current CGPA", 12, MainActivity.DIM, true));
+
         String cgpa = root.isNull("cgpa") ? "" : root.optString("cgpa");
-        // AUMS shows 0.0 until the Registrar publishes; records saved by 2.1 test builds may still hold it.
         try { if (Double.parseDouble(cgpa) <= 0) cgpa = ""; } catch (NumberFormatException e) { cgpa = ""; }
         if (cgpa.isEmpty()) {
-            TextView t = a.text("CGPA not published yet", 14, MainActivity.DIM, false);
-            t.setPadding(0, a.dp(5), 0, 0);
-            c.addView(t);
+            TextView t = a.text("Not published yet", 15, MainActivity.DIM, false);
+            t.setPadding(0, a.dp(3), 0, 0);
+            left.addView(t);
         } else {
-            TextView big = a.text(cgpa, 30, MainActivity.TXT, true);
-            big.setTypeface(Typeface.create("sans-serif", Typeface.BOLD));
-            c.addView(big);
+            TextView big = Glass.tnum(a.text(cgpa, 30, MainActivity.TXT, true));
+            big.setTypeface(Glass.semibold());
+            big.setPadding(0, a.dp(1), 0, 0);
+            left.addView(big);
         }
         long at = root.optLong("cgpaAt", 0);
         if (at > 0) {
             TextView t = a.text("Saved " + ago(at), 12, MainActivity.TER, false);
-            t.setPadding(0, a.dp(8), 0, 0);
-            c.addView(t);
+            t.setPadding(0, a.dp(2), 0, 0);
+            left.addView(t);
         }
+        top.addView(left, new LinearLayout.LayoutParams(0, -2, 1));
+
+        TextView calc = a.text("Estimate CGPA", 13, MainActivity.ACCENT, true);
+        calc.setTypeface(Glass.semibold());
+        calc.setPadding(a.dp(12), a.dp(8), a.dp(12), a.dp(8));
+        calc.setBackground(Glass.surface(a, 10));
+        Glass.pressable(calc);
+        calc.setOnClickListener(v -> CgpaDialog.show(a));
+        top.addView(calc);
+        c.addView(top);
         return c;
     }
 
@@ -273,17 +328,24 @@ final class CampusTab {
         catalog.keys().forEachRemaining(codes::add);
         LinearLayout content = new LinearLayout(a);
         content.setOrientation(LinearLayout.VERTICAL);
-        content.setPadding(a.dp(20), 0, a.dp(20), a.dp(8));
+        content.setPadding(a.dp(18), a.dp(6), a.dp(18), a.dp(8));
+
         EditText search = new EditText(a);
         search.setSingleLine(true);
         search.setInputType(InputType.TYPE_CLASS_TEXT | InputType.TYPE_TEXT_FLAG_NO_SUGGESTIONS);
         search.setHint("Search by course code or title");
+        search.setTextSize(15);
         search.setTextColor(MainActivity.TXT);
         search.setHintTextColor(MainActivity.DIM);
+        search.setBackground(Glass.input(a));
+        search.setMinHeight(a.dp(44));
+        search.setPadding(a.dp(14), a.dp(8), a.dp(14), a.dp(8));
         content.addView(search);
-        TextView status = a.text("", 13, MainActivity.DIM, false);
+
+        TextView status = a.text("", 12, MainActivity.DIM, false);
         status.setAccessibilityLiveRegion(View.ACCESSIBILITY_LIVE_REGION_POLITE);
         content.addView(status, gap(8));
+
         LinearLayout results = new LinearLayout(a);
         results.setOrientation(LinearLayout.VERTICAL);
         ScrollView scroll = new ScrollView(a);
@@ -316,10 +378,10 @@ final class CampusTab {
             return;
         }
         if (query.isEmpty()) {
-            status.setText("Search " + codes.size() + " courses. Titles are available offline.");
+            status.setText("Search " + codes.size() + " courses offline.");
             return;
         }
-        String codeQuery = Normalizer.normalize(query, Normalizer.Form.NFKC).toUpperCase(Locale.ROOT).replaceAll("\s+", "");
+        String codeQuery = Normalizer.normalize(query, Normalizer.Form.NFKC).toUpperCase(Locale.ROOT).replaceAll("\\s+", "");
         List<String> shown = new ArrayList<>();
         int count = 0;
         for (String code : codes) {
@@ -332,17 +394,48 @@ final class CampusTab {
         if (count == 0) status.setText("No matching courses.");
         else if (count > COURSE_RESULTS_LIMIT) status.setText("Showing " + COURSE_RESULTS_LIMIT + " of " + count + " matches.");
         else status.setText(count == 1 ? "1 match" : count + " matches");
-        for (String code : shown.subList(0, Math.min(shown.size(), COURSE_RESULTS_LIMIT))) {
-            results.addView(aumsCourseRow(catalog.optString(code), code));
+        List<String> slice = shown.subList(0, Math.min(shown.size(), COURSE_RESULTS_LIMIT));
+        for (int i = 0; i < slice.size(); i++) {
+            String code = slice.get(i);
+            if (i > 0) results.addView(rowDivider());
+            results.addView(aumsCourseRow(catalog.optString(code), code, null));
         }
     }
 
-    private View aumsCourseRow(String name, String details) {
+    private View rowDivider() {
+        View d = new View(a);
+        d.setBackground(Glass.divider(a));
+        d.setLayoutParams(new LinearLayout.LayoutParams(-1, Math.max(1, a.dp(1))));
+        return d;
+    }
+
+    private View aumsCourseRow(String name, String details, String grade) {
         LinearLayout row = new LinearLayout(a);
-        row.setOrientation(LinearLayout.VERTICAL);
-        row.setPadding(0, a.dp(10), 0, a.dp(6));
-        row.addView(a.text(name, 14, MainActivity.TXT, false));
-        if (!details.isEmpty()) row.addView(a.text(details, 12, MainActivity.DIM, false));
+        row.setOrientation(LinearLayout.HORIZONTAL);
+        row.setGravity(Gravity.CENTER_VERTICAL);
+        row.setPadding(0, a.dp(9), 0, a.dp(9));
+
+        LinearLayout left = new LinearLayout(a);
+        left.setOrientation(LinearLayout.VERTICAL);
+        left.addView(a.text(name, 14, MainActivity.TXT, true));
+        if (!details.isEmpty()) {
+            TextView det = Glass.tnum(a.text(details, 12, MainActivity.DIM, false));
+            det.setPadding(0, a.dp(2), 0, 0);
+            left.addView(det);
+        }
+        row.addView(left, new LinearLayout.LayoutParams(0, -2, 1));
+
+        if (grade != null && !grade.isEmpty()) {
+            int col = "F".equalsIgnoreCase(grade) || "FA".equalsIgnoreCase(grade)
+                    ? MainActivity.BAD : MainActivity.ACCENT;
+            TextView badge = a.text(grade, 12, col, true);
+            badge.setTypeface(Glass.semibold());
+            badge.setPadding(a.dp(9), a.dp(4), a.dp(9), a.dp(4));
+            badge.setBackground(Glass.tag(a, col, Glass.RADIUS_TAG));
+            LinearLayout.LayoutParams bp = new LinearLayout.LayoutParams(-2, -2);
+            bp.setMarginStart(a.dp(10));
+            row.addView(badge, bp);
+        }
         return row;
     }
 
@@ -352,21 +445,44 @@ final class CampusTab {
         JSONObject marks = sem.optJSONObject("marks");
         JSONObject registration = sem.optJSONObject("registration");
         LinearLayout c = a.card();
-        c.addView(a.text("Semester " + label, 16, MainActivity.TXT, true));
+
+        boolean open = openSems.contains(key);
+        LinearLayout head = new LinearLayout(a);
+        head.setOrientation(LinearLayout.HORIZONTAL);
+        head.setGravity(Gravity.CENTER_VERTICAL);
+
+        LinearLayout info = new LinearLayout(a);
+        info.setOrientation(LinearLayout.VERTICAL);
+        TextView title = a.text("Semester " + label, 16, MainActivity.TXT, true);
+        title.setTypeface(Glass.semibold());
+        info.addView(title);
+
         List<String> facts = new ArrayList<>();
         if (grades != null && !grades.isNull("sgpa")) facts.add("SGPA " + grades.optString("sgpa"));
         if (registration != null && !registration.isNull("totalCredits")) facts.add(registration.optString("totalCredits") + " credits");
         if (!facts.isEmpty()) {
-            TextView t = a.text(String.join(" · ", facts), 13, MainActivity.DIM, false);
-            t.setPadding(0, a.dp(5), 0, 0);
-            c.addView(t);
+            TextView t = Glass.tnum(a.text(String.join(" · ", facts), 13, MainActivity.DIM, false));
+            t.setPadding(0, a.dp(2), 0, 0);
+            info.addView(t);
         }
-        boolean open = openSems.contains(key);
-        TextView toggle = a.text(open ? "Hide details" : "Show details", 13, MainActivity.ACCENT, true);
-        toggle.setPadding(0, a.dp(12), 0, 0);
-        toggle.setOnClickListener(v -> { if (!openSems.remove(key)) openSems.add(key); render(false); });
-        c.addView(toggle);
+        head.addView(info, new LinearLayout.LayoutParams(0, -2, 1));
+
+        Glass.IconView chev = new Glass.IconView(a, open ? Glass.IC_CHEVRON_DOWN : Glass.IC_CHEVRON_RIGHT,
+                MainActivity.ACCENT, 18);
+        LinearLayout.LayoutParams cp = new LinearLayout.LayoutParams(a.dp(20), a.dp(20));
+        cp.setMarginStart(a.dp(10));
+        head.addView(chev, cp);
+        head.setOnClickListener(v -> { if (!openSems.remove(key)) openSems.add(key); render(false); });
+        Glass.pressable(head);
+        c.addView(head);
+
         if (!open) return c;
+
+        View div = rowDivider();
+        LinearLayout.LayoutParams dlp = new LinearLayout.LayoutParams(-1, Math.max(1, a.dp(1)));
+        dlp.topMargin = a.dp(10);
+        dlp.bottomMargin = a.dp(2);
+        c.addView(div, dlp);
 
         Map<String, String> nameOf = new HashMap<>();
         Map<String, String> gradeOf = new LinkedHashMap<>();
@@ -383,6 +499,7 @@ final class CampusTab {
                 if (hasPortalTitle(code, g.optString("name"))) nameOf.put(code, g.optString("name"));
             }
         }
+        int courseIndex = 0;
         if (registration != null) {
             JSONArray rc = registration.optJSONArray("courses");
             for (int i = 0; rc != null && i < rc.length(); i++) {
@@ -391,12 +508,16 @@ final class CampusTab {
                 String code = r.optString("code");
                 if (hasPortalTitle(code, r.optString("name"))) nameOf.put(code, r.optString("name"));
                 registered.add(code);
+                if (courseIndex++ > 0) c.addView(rowDivider());
                 addSavedCourse(c, code, nameOf.get(code), r.optString("credits"), gradeOf.get(code));
             }
         }
         for (Map.Entry<String, String> entry : gradeOf.entrySet()) {
             String code = entry.getKey();
-            if (!registered.contains(code)) addSavedCourse(c, code, nameOf.get(code), "", entry.getValue());
+            if (!registered.contains(code)) {
+                if (courseIndex++ > 0) c.addView(rowDivider());
+                addSavedCourse(c, code, nameOf.get(code), "", entry.getValue());
+            }
         }
         if (marks != null) {
             JSONArray mc = marks.optJSONArray("courses");
@@ -404,8 +525,8 @@ final class CampusTab {
             for (int i = 0; mc != null && i < mc.length(); i++) {
                 String code = mc.optString(i);
                 String name = courseName(code, nameOf.get(code));
-                TextView h = a.text(code.equals(name) ? code : code + " · " + name, 14, MainActivity.TXT, true);
-                h.setPadding(0, a.dp(14), 0, a.dp(2));
+                TextView h = a.text(code.equals(name) ? code : code + " · " + name, 13, MainActivity.TXT, true);
+                h.setPadding(0, a.dp(12), 0, a.dp(2));
                 c.addView(h);
                 for (int j = 0; exams != null && j < exams.length(); j++) {
                     JSONObject e = exams.optJSONObject(j);
@@ -413,9 +534,9 @@ final class CampusTab {
                     if (values == null || !values.has(code)) continue;
                     LinearLayout row = new LinearLayout(a);
                     row.setGravity(Gravity.CENTER_VERTICAL);
-                    row.addView(a.text(e.optString("name"), 14, MainActivity.DIM, false), new LinearLayout.LayoutParams(0, -2, 1));
-                    row.addView(a.text(values.optString(code), 14, MainActivity.TXT, true));
-                    c.addView(row, gap(6));
+                    row.addView(a.text(e.optString("name"), 13, MainActivity.DIM, false), new LinearLayout.LayoutParams(0, -2, 1));
+                    row.addView(Glass.tnum(a.text(values.optString(code), 13, MainActivity.TXT, true)));
+                    c.addView(row, gap(5));
                 }
             }
         }
@@ -426,26 +547,24 @@ final class CampusTab {
         String name = courseName(code, portalName);
         List<String> details = new ArrayList<>();
         if (!name.equals(code)) details.add(code);
-        if (!credits.isEmpty()) details.add(credits + " credits");
-        if (grade != null && !grade.isEmpty()) details.add("Grade " + grade);
-        card.addView(aumsCourseRow(name, String.join(" · ", details)));
+        if (!credits.isEmpty()) details.add(credits + " cr");
+        card.addView(aumsCourseRow(name, String.join(" · ", details), grade));
     }
 
     private View aumsUpdate(boolean any) {
         LinearLayout c = a.card();
-        TextView t = a.text("Open Grades, Marks or Registration and select a semester to save it to this phone.", 13,
-                MainActivity.DIM, false);
-        t.setPadding(0, a.dp(5), 0, 0);
+        TextView t = a.text("Open Grades, Marks or Registration in AUMS and select a semester to update saved records.",
+                13, MainActivity.DIM, false);
         c.addView(t);
-        c.addView(button("Update records", false, v -> a.openCampusBrowser(AUMS_ENTRY)), gap(13));
+        c.addView(button("Update records", false, v -> a.openCampusBrowser(AUMS_ENTRY)), gap(12));
         if (any) {
             TextView del = a.text("Delete saved AUMS records", 13, MainActivity.BAD, true);
             del.setGravity(Gravity.CENTER);
-            del.setMinHeight(a.dp(48));
-            del.setPadding(a.dp(12), a.dp(12), a.dp(12), a.dp(12));
+            del.setMinHeight(a.dp(40));
+            del.setPadding(a.dp(8), a.dp(10), a.dp(8), a.dp(2));
             Glass.pressable(del);
             del.setOnClickListener(v -> confirmDelete());
-            c.addView(del, new LinearLayout.LayoutParams(-1, -2));
+            c.addView(del, gap(4));
         }
         return c;
     }
@@ -470,14 +589,16 @@ final class CampusTab {
     private void filePass(LinearLayout list) {
         list.addView(header("Passes and leave", null));
         LinearLayout c = a.card();
-        c.addView(a.text("File a pass or leave", 16, MainActivity.TXT, true));
-        TextView t = a.text("Passes are filed on the official form so the warden can trace them.", 13,
-                MainActivity.DIM, false);
-        t.setPadding(0, a.dp(5), 0, 0);
+        TextView h = a.text("File a pass or leave", 16, MainActivity.TXT, true);
+        h.setTypeface(Glass.semibold());
+        c.addView(h);
+        TextView t = a.text("Passes are submitted through the official form so the warden can trace them.",
+                13, MainActivity.DIM, false);
+        t.setPadding(0, a.dp(4), 0, 0);
         c.addView(t);
         boolean app = officialInstalled();
-        c.addView(button(app ? "Open myAmrita" : "Open portal in app browser", true,
-                v -> { if (app) a.openOfficial(); else a.openCampusBrowser(PORTAL); }), gap(13));
+        c.addView(button(app ? "Open myAmrita" : "Open portal in browser", false,
+                v -> { if (app) a.openOfficial(); else a.openCampusBrowser(PORTAL); }), gap(12));
         list.addView(c);
     }
 
@@ -488,13 +609,12 @@ final class CampusTab {
         List<Map<String, String>> monthly = CampusStore.records(p.getString("campus_monthly", null));
         list.addView(header("Class attendance by day", day.isEmpty() ? null : p.getLong("campus_day_time", 0)));
         if (day.isEmpty()) {
-            list.addView(hint("No day-wise attendance yet. Open your day-wise or monthly attendance page in the app "
-                    + "browser and tap “Use this page”. Import one month at a time and they add up here."));
+            list.addView(hint("No day-wise data yet. Open your day-wise or monthly attendance page and tap \u201CUse this page\u201D."));
         } else {
             TreeSet<String> months = new TreeSet<>(Collections.reverseOrder());
             for (Map<String, String> m : day) months.add(m.get("date").substring(0, 7));
             String now = new SimpleDateFormat("yyyy-MM", Locale.ROOT).format(new Date());
-            if (month == null || !months.contains(month)) month = months.contains(now) ? now : months.first();
+            month = AttendanceTerm.resolveMonth(months, p.getString(DAY_MONTH, null), now);
             list.addView(monthChips(months));
 
             List<Map<String, String>> rows = new ArrayList<>();
@@ -530,14 +650,19 @@ final class CampusTab {
         row.setClipChildren(false);
         for (String m : months) {
             boolean sel = m.equals(month);
-            TextView c = a.text(monthName(m), 14, sel ? MainActivity.ON_SEL : MainActivity.TXT, true);
+            TextView c = a.text(monthName(m), 13, sel ? MainActivity.ON_SEL : MainActivity.TXT, true);
             c.setGravity(Gravity.CENTER);
-            c.setPadding(a.dp(18), a.dp(11), a.dp(18), a.dp(11));
-            c.setBackground(sel ? Glass.selected(a, 99, MainActivity.ACCENT) : Glass.surface(a, 99));
+            c.setPadding(a.dp(14), a.dp(8), a.dp(14), a.dp(8));
+            c.setBackground(sel ? Glass.selected(a, 10, MainActivity.ACCENT) : Glass.surface(a, 10));
             Glass.pressable(c);
-            c.setOnClickListener(v -> { month = m; render(false); });
+            c.setSelected(sel);
+            if (sel) c.post(() -> sv.scrollTo(Math.max(0, c.getLeft() - (sv.getWidth() - c.getWidth()) / 2), 0));
+            c.setOnClickListener(v -> {
+                p.edit().putString(DAY_MONTH, m).apply();
+                render(false);
+            });
             LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(-2, -2);
-            lp.setMargins(0, a.dp(2), a.dp(8), a.dp(8));
+            lp.setMargins(0, a.dp(2), a.dp(8), a.dp(6));
             row.addView(c, lp);
         }
         sv.addView(row);
@@ -555,25 +680,26 @@ final class CampusTab {
         LinearLayout c = a.card();
         c.setOrientation(LinearLayout.HORIZONTAL);
         c.setGravity(Gravity.CENTER_VERTICAL);
-        TextView big = a.text("", 30, MainActivity.TXT, true);
-        big.setTypeface(Typeface.create("sans-serif", Typeface.BOLD));
-        // The portal's Absent Report lists only missed classes; a percentage from it would read 0%.
+        TextView big = Glass.tnum(a.text("", 28, MainActivity.TXT, true));
+        big.setTypeface(Glass.semibold());
         if (pr + od == 0 && ab > 0) { big.setText(String.valueOf(ab)); big.setTextColor(MainActivity.BAD); }
         else Glass.countUp(big, pct, MainActivity.colorFor(pct));
         c.addView(big, new LinearLayout.LayoutParams(-2, -2));
         LinearLayout side = new LinearLayout(a);
         side.setOrientation(LinearLayout.VERTICAL);
-        side.setPadding(a.dp(18), 0, 0, 0);
+        side.setPadding(a.dp(16), 0, 0, 0);
         side.addView(a.text(monthName(month), 15, MainActivity.TXT, true));
-        side.addView(a.text(pr + od == 0 && ab > 0 ? (ab == 1 ? "class missed" : "classes missed")
-                : pr + " present · " + ab + " absent · " + od + " OD", 13, MainActivity.DIM, false));
+        side.addView(Glass.tnum(a.text(pr + od == 0 && ab > 0 ? (ab == 1 ? "class missed" : "classes missed")
+                : pr + " present · " + ab + " absent · " + od + " OD", 13, MainActivity.DIM, false)));
         c.addView(side, new LinearLayout.LayoutParams(0, -2, 1));
         list.addView(c);
     }
 
     private View dayCard(String date, List<Map<String, String>> recs) {
         LinearLayout c = a.card();
-        c.addView(a.text(dayName(date), 15, MainActivity.TXT, true));
+        TextView h = a.text(dayName(date), 15, MainActivity.TXT, true);
+        h.setTypeface(Glass.semibold());
+        c.addView(h);
         List<Map<String, String>> sorted = new ArrayList<>(recs);
         Collections.sort(sorted, new Comparator<Map<String, String>>() {
             @Override public int compare(Map<String, String> x, Map<String, String> y) {
@@ -606,10 +732,10 @@ final class CampusTab {
             l.add(d);
         }
         LinearLayout c = a.card();
-        c.addView(a.text("Missed", 16, MainActivity.TXT, true));
+        c.addView(a.text("Missed", 15, MainActivity.TXT, true));
         if (byCourse.isEmpty()) {
             TextView t = a.text("No missed classes in " + monthName(month) + ".", 13, MainActivity.DIM, false);
-            t.setPadding(0, a.dp(5), 0, 0);
+            t.setPadding(0, a.dp(4), 0, 0);
             c.addView(t);
         }
         for (Map.Entry<String, List<String>> e : byCourse.entrySet()) {
@@ -653,8 +779,7 @@ final class CampusTab {
 
         list.addView(header("Hostel and passes", null));
         if (info.isEmpty() && homePass.isEmpty() && att.isEmpty() && passes.isEmpty()) {
-            list.addView(hint("No hostel data yet. Open your hostel details or pass page in the app browser and tap "
-                    + "“Use this page”."));
+            list.addView(hint("No hostel data yet. Open your hostel or pass page in the browser and tap \u201CUse this page\u201D."));
             return;
         }
         if (!info.isEmpty()) {
@@ -673,12 +798,12 @@ final class CampusTab {
             LinearLayout c = a.card();
             c.setOrientation(LinearLayout.HORIZONTAL);
             c.setGravity(Gravity.CENTER_VERTICAL);
-            TextView big = a.text(homePass, 44, MainActivity.TXT, true);
-            big.setTypeface(Typeface.create("sans-serif", Typeface.BOLD));
+            TextView big = Glass.tnum(a.text(homePass, 38, MainActivity.TXT, true));
+            big.setTypeface(Glass.semibold());
             c.addView(big);
             LinearLayout side = new LinearLayout(a);
             side.setOrientation(LinearLayout.VERTICAL);
-            side.setPadding(a.dp(18), 0, 0, 0);
+            side.setPadding(a.dp(16), 0, 0, 0);
             side.addView(a.text("home passes this month", 15, MainActivity.TXT, true));
             side.addView(imported(p.getLong("campus_hostel_time", 0)));
             c.addView(side, new LinearLayout.LayoutParams(0, -2, 1));
@@ -708,9 +833,9 @@ final class CampusTab {
         }
         LinearLayout c = a.card();
         c.addView(a.text("Hostel attendance · " + monthName(mo), 16, MainActivity.TXT, true));
-        TextView t = a.text(pr + " present · " + ab + " absent · " + lv + " leave · " + ps + " pass",
-                13, MainActivity.DIM, false);
-        t.setPadding(0, a.dp(5), 0, 0);
+        TextView t = Glass.tnum(a.text(pr + " present · " + ab + " absent · " + lv + " leave · " + ps + " pass",
+                13, MainActivity.DIM, false));
+        t.setPadding(0, a.dp(4), 0, 0);
         c.addView(t);
         for (Map.Entry<String, String> e : odd.entrySet()) {
             LinearLayout row = new LinearLayout(a);
@@ -758,7 +883,7 @@ final class CampusTab {
         try { tables = new JSONArray(p.getString("campus_generic", "[]")); } catch (Exception e) { tables = new JSONArray(); }
         list.addView(header("Other saved pages", null));
         if (tables.length() == 0) {
-            list.addView(hint("Any other table you open in the app browser can be kept here too: tap “Use this page”."));
+            list.addView(hint("Any other portal table you save with \u201CUse this page\u201D appears here."));
             return;
         }
         for (int i = 0; i < tables.length(); i++) {
@@ -777,7 +902,8 @@ final class CampusTab {
             names.addView(a.text(title, 15, MainActivity.TXT, true));
             names.addView(a.text(n + (n == 1 ? " row" : " rows") + " · imported " + ago(t.optLong("time")), 12, MainActivity.DIM, false));
             head.addView(names, new LinearLayout.LayoutParams(0, -2, 1));
-            head.addView(a.text(isOpen ? "▾" : "▸", 18, MainActivity.DIM, false));
+            head.addView(new Glass.IconView(a, isOpen ? Glass.IC_CHEVRON_DOWN : Glass.IC_CHEVRON_RIGHT,
+                    MainActivity.DIM, 18), new LinearLayout.LayoutParams(a.dp(20), a.dp(20)));
             c.addView(head);
             if (isOpen && rows != null) {
                 JSONArray headers = t.optJSONArray("headers");
@@ -818,19 +944,19 @@ final class CampusTab {
     // ------------------------------------------------------------------------------------------ pieces
 
     private TextView header(String title, Long time) {
-        TextView t = a.text(title.toUpperCase(Locale.getDefault()) + (time != null && time > 0 ? "  ·  IMPORTED " + ago(time).toUpperCase(Locale.getDefault()) : ""),
-                11, MainActivity.DIM, true);
-        t.setLetterSpacing(0.11f);
-        t.setPadding(a.dp(6), a.dp(22), 0, a.dp(4));
+        String text = title + (time != null && time > 0 ? " · Imported " + ago(time) : "");
+        TextView t = a.text(text, 13, MainActivity.DIM, true);
+        t.setTypeface(Glass.semibold());
+        t.setPadding(a.dp(4), a.dp(16), 0, a.dp(4));
         return t;
     }
 
     private TextView hint(String s) {
         TextView t = a.text(s, 13, MainActivity.DIM, false);
-        t.setPadding(a.dp(20), a.dp(16), a.dp(20), a.dp(16));
-        t.setBackground(Glass.card(a, 21));
+        t.setPadding(a.dp(14), a.dp(12), a.dp(14), a.dp(12));
+        t.setBackground(Glass.surface(a, Glass.RADIUS_CONTROL));
         LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(-1, -2);
-        lp.setMargins(0, a.dp(6), 0, a.dp(6));
+        lp.setMargins(0, a.dp(4), 0, a.dp(4));
         t.setLayoutParams(lp);
         return t;
     }
@@ -856,9 +982,9 @@ final class CampusTab {
     }
 
     private TextView smallPill(String s, int color) {
-        TextView t = a.text(s, 12, color, true);
-        t.setPadding(a.dp(12), a.dp(4), a.dp(12), a.dp(4));
-        t.setBackground(Glass.pill(a, color));
+        TextView t = Glass.tnum(a.text(s, 12, color, true));
+        t.setPadding(a.dp(9), a.dp(4), a.dp(9), a.dp(4));
+        t.setBackground(Glass.tag(a, color, Glass.RADIUS_TAG));
         t.setLayoutParams(new LinearLayout.LayoutParams(-2, -2));
         return t;
     }
