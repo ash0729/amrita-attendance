@@ -8,3 +8,11 @@ T2 | Add month regression tests | Claude Code sonnet | AttendanceTermTest.java |
 G1 | Verify existing B.Tech calculator | Codex GPT-6.2 Sol | CgpaCalculator, CgpaDialog | A1 | check R.21 weighting and rounding | COMPLETE | inspect CGPA tests | Astra | ec50e5d + local changes
 R1 | Review persistence and refresh | Codex GPT-6.2 Sol | P1 files | P1 | verify lifecycle and flag wrong-term risks | COMPLETE | inspect actual patch | Astra | 223735d, 33f7e83 + P1-ui.patch
 D1 | Device smoke test | Codex GPT-6.3 Astra | debug APK | R1 | verify signature and cold start | COMPLETE | A059 ADB | Sol | 33f7e83 + P1-ui.patch
+B2 | Multi-run baseline | Codex Astra | debug APK | B1 | collect cold start, storage, RAM | COMPLETE | A059 | Sol | baseline median 583 ms
+P2 | Profile and semester storage, empty months | Codex integration | AcademicProfile, CampusStore, CampusTab, BrowserActivity, MainActivity | P1 | restore empty selection, isolate profiles | COMPLETE | JVM, Android | Sol | 5287b75
+G2 | Weighted planner, scenarios, targets | Codex Astra | Cgpa* | G1 | import, predict and save | COMPLETE | JVM, Android | Sol | d23a965
+N2 | Native dashboard and visible metadata | Codex Astra | AcademicDashboard, AcademicStudy, aums-study.js | A1 | offline course detail and official links | COMPLETE | Java, JS, fixtures | Sol | b61c147
+F2 | Offline files | Codex Astra | BrowserDownloads, OfflineFiles | B2 | safe open/share/delete/cancel | COMPLETE | JVM, Android compile | Sol | b30ceca
+S2 | Alerts and refresh | Codex integration | AcademicAlerts, AttendanceRefresh | P2 N2 | opt-in, dedupe, defer offline | COMPLETE | host and phone | Sol | 0eb672d
+D2 | Integration, regression and report | Codex Astra | APK, README, .agents, docs | G2 N2 F2 S2 | tested debug APK and evidence | COMPLETE | device, browser, host | Sol | 4cce470 + docs commit
+D3 | Per-profile SQLite store and legacy migration | Codex integration | StudyDatabase, AcademicStudy | N2 | atomic per-profile DB and old-store migration | COMPLETE | host, Android | self-review | 4cce470

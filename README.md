@@ -66,7 +66,8 @@ Attendance
 - One card per course: percentage, classes attended out of total, absences.
 - A ring for overall attendance, and a tick at 75% on every bar.
 - Tells you "Can miss 5 more classes" or "Attend next 3 classes to reach 75%". It uses present plus duty leave over total, which is how the portal gets its own percentage (I checked every course).
-- Choose **Default semester** to keep a term selected across restarts and refreshes. Use **Current semester (automatic)** to follow the current term again; saved attendance is kept separately per selected term.
+- Choose **Default semester** to keep a term selected across restarts and refreshes. Use **Current semester (automatic)** to follow the current term again.
+- The day-wise month selection is saved per semester and per local profile, and restored after a restart or a background refresh. Choosing a month with no records keeps that month selected and shows an empty state instead of jumping to another month.
 - Keeps the last attendance table available offline. When you open the app or return from myAmrita, it tries to refresh the current term in the background.
 - Tap Refresh to open the in-app browser when the portal needs you to sign in again.
 - The Campus tab can open the official myAmrita app.
@@ -98,8 +99,37 @@ AUMS course titles
 CGPA calculator
 
 - Open **⋮ → CGPA calculator** or **Campus → AUMS → Estimate CGPA through Semester 3**.
-- For each semester, enter its SGPA and graded credits or add individual course letter grades/grade points and their credits. Saved AUMS SGPA and registration totals prefill the form, and saved registration courses prefill the course rows (credits, plus the published grade when available). A semester with a published SGPA but no saved registration of its own is weighed with the newest saved registration total and says so on the row. Confirm they match the credits counted toward GPA.
-- The calculator weights by graded credits, saves drafts on the phone, and does not change official AUMS results. See the [Amrita B.Tech regulations](https://intranet.cb.amrita.edu/download/DeanEngg/Regulations/BTech-ASE-regulations-2023.pdf) for the grading scale.
+- Saved AUMS results and registration data prefill completed semesters with their SGPA, credits, course codes and grades. Official imported values, manual edits and predictions are labelled separately, and editing anything only changes the local calculator.
+- Enter an expected SGPA directly, or predict with individual course grades from a dropdown of the current semester's registered courses. Unanswered courses stay unselected and an incomplete prediction is marked as partial rather than filled with a default grade.
+- Enter a target CGPA to see the required next-semester SGPA, the required average across several remaining semesters, and whether the target is mathematically reachable. If credits are missing, the advice is qualified instead of assuming an unrelated semester's total.
+- Plan future semesters with SGPA or individual courses and custom credits, and save, rename, duplicate, compare and delete local what-if scenarios, such as **Best case** or **Target 8.0**.
+- Weighted calculations use the applicable graded credits, include failed courses as defined by the 2023 B.Tech regulations, exclude withdrawn courses from the total and round final averages to two decimals. See the [Amrita B.Tech regulations](https://intranet.cb.amrita.edu/download/DeanEngg/Regulations/BTech-ASE-regulations-2023.pdf) R.21 for the grading scale.
+
+Academic dashboard and course pages
+
+- The **Academic dashboard** opens from the Campus tab and shows cached courses, attendance warnings, assignments, notes and resources without reloading the portal. Every item links to its course, assignment or resource.
+- Each course has a native detail page with its code, section, credits, grades, marks, registered resources and assignments. Attendance warnings and totals appear on the dashboard and the Attendance tab.
+- While you browse official AUMS pages in the app browser, a read-only bridge caches the visible course pages, assignments, nested resource folders and hidden-resource flags. It only captures metadata from authorized amrita.edu pages, never submits forms or downloads files automatically, and keeps cached entries when a page is partial or in an unknown layout.
+- Courses are identified by stable site IDs and codes, not display titles alone, so similar titles, multiple sections and lecture/lab components stay separate. You can also add, edit and delete your own local notes and assignments for a course. Notes and assignments are plain local entries; they are never uploaded to AUMS.
+- Removed portal assignments are reconciled after a complete, count-verified assignment table; removed resources may remain in the local cache until refreshed from the portal (documented limitation).
+
+Offline files
+
+- **⋮ → Offline files** lists files you chose to download with their size and local status. Downloads require confirmation, show progress, can be cancelled or retried, detect duplicates, validate file type and size (256 MiB limit) and write into a location you choose with Android's file picker.
+- Downloaded files can be opened with a secure viewer, shared with another app, or deleted from the app after confirmation. Files stay profile-scoped and accessible offline.
+- Downloaded documents and portal content are treated as untrusted data: scripts are not executed, filenames are sanitized, unsafe MIME types/installers are rejected, and the file-provider only exposes the selected file. Opening depends on an installed Android viewer; cloud-backed providers may need a connection to reopen a file.
+
+Notifications and background refresh
+
+- **⋮ → Notifications** has independent opt-in switches for new assignments, deadlines within 24 hours, new resources, attendance below the target and one absence from a shortage, plus an attendance target percentage. Android 13+ notification permission is requested when you enable a category.
+- Notifications are de-duplicated per profile and per item; the first synchronization of a course establishes a baseline instead of notifying about historical items. Tapping a notification opens the relevant saved course or attendance screen.
+- An hourly JobScheduler job evaluates saved records when categories are enabled. It never opens the portal or starts a browser session, so background work defers portal refresh until the next authorized foreground session.
+
+Student profiles and offline storage
+
+- **⋮ → Student profile** keeps a separate GeckoView context, preference scope, attendance cache, CGPA draft, file list, notification state and academic database for each local student on the device. The default profile keeps existing preferences and storage without migration.
+- Academic snapshots (courses, assignments, resources, notes) are stored in a per-profile SQLite database with WAL and atomic batch writes. On first open, existing entries from the previous SharedPreferences store are copied into the database and the old store is left intact.
+- Failed downloads and failed synchronization never replace valid cached data. Cached content shows its last saved time and remains readable offline.
 
 Look and feel
 
@@ -162,6 +192,8 @@ Nested Resources folders and downloads were exercised against synthetic pages in
 For the browser helper: `./browser-test.sh` runs eight end-to-end checks in headless Chromium against `test/mock-portal.py`, a local copy of the page shapes the app was written against (userscript and bookmarklet modes, manual final submission, end-of-form OTP, the loop guard, TLP, and a blocked frame). On the phone I ran a whole course in Brave against that mock with real taps, from Send OTP to Finish and back to the list. Not tested: the real portal (its markup may have moved since the block), Firefox with Violentmonkey, and whether students.amrita.edu allows itself to be framed. If it doesn't, the bookmarklet says so and points you to Firefox.
 
 For the redesign, the app kept its native Java structure and its stored data. A debug build was installed side by side on the A059 (`com.ash.attendance.debug`), and the attendance, Campus, AUMS, Feedback, menu and CGPA screens were checked in dark and light mode over USB ADB. The overall ring, the stat row, the course cards, the floating tab bar and the Campus ⇄ AUMS switch all render in both themes. Going back to the browser, the sign-in page shows the saved username and password already filled, so the session keeps working after a cold start. `node test/aums-login.e2e.mjs` covers the sign-in helper: it marks the fields, focuses the first empty one, writes no value, and leaves pages without a form alone. All host suites pass: 353 Java checks across the campus, update, AUMS, login, theme, CGPA and term tests, plus 35 core, 26 records, 27 mobile, 13 records e2e and 8 feedback checks.
+
+For 2.3, the app adds the cached Academic dashboard and course pages, offline files, notification settings, local student profiles and a per-profile SQLite academic store with migration from the previous SharedPreferences store. The host suite passed (Campus 71, update 13, AUMS records 78, login 25, theme 69, CGPA assertions, attendance terms 20, alerts 9, document 27, study rule assertions), and the browser suite passed against local mock portals: 8 feedback, 3 login, 27 mobile, 13 records e2e and 13 offline study frame checks, plus 35 core and 26 records unit checks. On the A059 phone (Android API 37, arm64), the side-by-side `com.ash.attendance.debug` v2.3 (14) debug build passed 22 instrumented synthetic checks including the legacy-store migration and opened every tab and menu screen in a guarded smoke run with 0 crash/ANR events. Five cold starts on the final build had a median of 635 ms (the v2.2 five-run baseline was 583 ms; both are well under the 2 s target, and the UI rendered at a 90th-percentile 18 ms per frame in the run). The debug build is signed with the debug key because release signing is blocked: the keystore exists at `~/Backups/amrita-attendance.keystore`, but no password is configured in Gradle or the environment. Not verified on a live signed-in portal: authenticated AUMS import/capture, live downloads and the Android file picker, notification delivery, populated attendance restore after force-stop/reboot, and light-mode device rendering. Removed portal resources may linger in cache until refreshed from the portal. The existing primary app (`com.ash.attendance` v2.2, 13) was left installed and its data untouched.
 
 ## A note on answers
 

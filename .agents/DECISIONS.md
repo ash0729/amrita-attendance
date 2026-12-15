@@ -1,2 +1,4 @@
 # DECISIONS
 Retain strict verified semester IDs. Restore an explicit day-wise month only when present, otherwise use current month or newest available. Do not substitute previous semester data silently. Keep the existing ten changes unstaged. Test only the side-by-side debug package.
+Master supersedes P1 fallback. Explicit empty months remain selected. Separate local profiles use Gecko contexts and scoped preferences, retaining original stores for the default profile. Assignment and resource capture limited to authorized pages. No account secrets in evidence.
+Store academic snapshots per profile in SQLite (4cce470), migrating legacy SharedPreferences entries on first open while leaving the old store intact. Keep release signing blocked rather than guessing or exposing a keystore password; deliver a tested debug APK at dist/amrita-attendance-2.3-debug.apk.
