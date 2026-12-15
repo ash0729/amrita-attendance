@@ -52,7 +52,7 @@ public final class AcademicAlerts extends JobService {
             e.putBoolean("enabled", any).apply();
             dialog.dismiss();
             MainActivity.TARGET = Integer.parseInt(n);
-            if (!a.feedbackMode && !a.campusMode) a.showSaved();
+            if (a.onHome()) a.showSaved();
             schedule(a);
             if (any && Build.VERSION.SDK_INT >= 33 && a.checkSelfPermission(Manifest.permission.POST_NOTIFICATIONS) != 0)
                 a.requestPermissions(new String[]{Manifest.permission.POST_NOTIFICATIONS}, 304);

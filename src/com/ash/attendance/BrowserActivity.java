@@ -235,7 +235,7 @@ public final class BrowserActivity extends Activity {
         Button b = button(label, description);
         b.setTextSize(14);
         b.setTextColor(MainActivity.ON_SEL);
-        b.setBackground(Glass.selected(this, Glass.RADIUS_CONTROL, MainActivity.ACCENT));
+        b.setBackground(Glass.selected(this, Glass.RADIUS_CONTROL));
         b.setTypeface(Glass.semibold());
         b.setVisibility(View.GONE);
         return b;

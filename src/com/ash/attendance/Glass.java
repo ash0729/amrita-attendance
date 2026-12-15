@@ -1,8 +1,5 @@
 package com.ash.attendance;
 
-import android.graphics.LinearGradient;
-import android.graphics.RadialGradient;
-import android.graphics.Shader;
 import android.content.Context;
 import android.graphics.Canvas;
 import android.graphics.Color;
@@ -33,169 +30,53 @@ import android.widget.TextView;
 final class Glass {
     private Glass() { }
 
-    static int BASE = 0xFF0C0E13;
-    static boolean dark = true;
+    static ThemeColors.Palette palette = ThemeColors.NIGHT;
+    static int fill = ThemeColors.byId(null).lightAccent;
+    static final int GAP = 8, INSET = 16, TARGET = 48;
+    static final int META = 12, CAPTION = 13, LABEL = 14, BODY = 15, LEAD = 16,
+            SECTION = 22, DISPLAY = 34, NUMBER = 42;
+    static final int PRESS_MS = 80, ENTER_MS = 160;
+    static final float RADIUS_CARD = 18, RADIUS_SHEET = 20, RADIUS_CONTROL = 12, RADIUS_TAG = 8, RADIUS_PILL = 99;
 
-    /** Shared shape tokens. */
-    static final float RADIUS_CARD = 16, RADIUS_SHEET = 20, RADIUS_CONTROL = 12, RADIUS_TAG = 8, RADIUS_PILL = 99;
+    static boolean narrow(Context c) {
+        android.content.res.Configuration config = c.getResources().getConfiguration();
+        return config.screenWidthDp / config.fontScale < 340;
+    }
+
+    static Typeface display(Context c) { return c.getResources().getFont(R.font.dm_serif_display); }
+
+    static void heading(TextView view, int size) {
+        view.setTypeface(display(view.getContext()));
+        view.setTextSize(size);
+        view.setLineSpacing(0, 1);
+        if (Build.VERSION.SDK_INT >= 28) view.setAccessibilityHeading(true);
+    }
+
     static final int IC_ATTENDANCE = 0, IC_CAMPUS = 1, IC_FEEDBACK = 2,
             IC_REFRESH = 3, IC_MORE = 4, IC_CLOSE = 5, IC_BACK = 6,
-            IC_CHEVRON_DOWN = 7, IC_CHEVRON_RIGHT = 8, IC_CHECK = 9, IC_SEARCH = 10;
+            IC_CHEVRON_DOWN = 7, IC_CHEVRON_RIGHT = 8, IC_CHECK = 9, IC_SEARCH = 10,
+            IC_BOOK = 11, IC_PERSON = 12, IC_FILE = 13, IC_CLOCK = 14, IC_LINK = 15,
+            IC_GRAPH = 16, IC_HOME = 17, IC_PALETTE = 18, IC_DOWNLOAD = 19;
 
     static int dp(Context c, float v) { return Math.round(v * c.getResources().getDisplayMetrics().density); }
 
-    static final int SMALL = 0, LARGE = 1, LIFT = 2, TINT = 3, SOFT = 4;
-
-    /** Tonal control surface (buttons, chips, segments). */
-    static Drawable surface(Context c, float radiusDp) { return new Shape(c, SMALL, radiusDp, 0, false); }
-
-    /** Elevated card surface. */
-    static Drawable card(Context c, float radiusDp) { return new Shape(c, LARGE, radiusDp, 0, false); }
-
-    /** Solid accent-filled button or selected chip. */
-    static Drawable selected(Context c, float radiusDp, int accent) { return tinted(c, radiusDp, accent); }
-
-    /** Solid coloured surface. */
-    static Drawable tinted(Context c, float radiusDp, int color) { return new Shape(c, TINT, radiusDp, color, false); }
-
-    /** Raised active segment pill inside a segmented control track. */
-    static Drawable lift(Context c, float radiusDp) { return new Shape(c, LIFT, radiusDp, 0, false); }
-
-    /** Soft accent wash (used for active navigation indicator & subtle selections). */
-    static Drawable selection(Context c, int accent) { return new Shape(c, SOFT, RADIUS_PILL, accent, false); }
-
-    /** Clean rounded form field surface for EditText inputs. */
-    static Drawable input(Context c) {
+    private static Drawable shape(Context c, float radius, int color, int edge) {
         GradientDrawable g = new GradientDrawable();
-        g.setColor(dark ? 0xFF1A1D26 : 0xFFF5F6FA);
-        g.setCornerRadius(dp(c, 10));
-        g.setStroke(Math.max(1, dp(c, 1)), dark ? 0xFF2B3040 : 0xFFD5DAE6);
+        g.setCornerRadius(dp(c, radius));
+        g.setColor(color);
+        g.setStroke(1, edge);
         return g;
     }
 
-    /** Card highlights are computed only when bounds change. */
-    static final class Shape extends Drawable {
-        private final Paint fill = new Paint(Paint.ANTI_ALIAS_FLAG);
-        private final Paint border = new Paint(Paint.ANTI_ALIAS_FLAG);
-        private final Paint shadow = new Paint(Paint.ANTI_ALIAS_FLAG);
-        private final Path path = new Path();
-        private final RectF box = new RectF();
-        private final float radius, stroke, blur, dy;
-        private final int fillColor, borderColor, shadowColor;
-        private final boolean glass, night;
-
-        Shape(Context c, int kind, float radiusDp, int color, boolean flat) {
-            glass = kind == LARGE || kind == LIFT;
-            night = dark;
-            radius = dp(c, radiusDp);
-            stroke = Math.max(1f, dp(c, 1));
-            float density = c.getResources().getDisplayMetrics().density;
-            int fc, bc, sc = 0;
-            float bl = 10, off = 2;
-            if (dark) {
-                switch (kind) {
-                    case LIFT:
-                        fc = 0xFF252A38; bc = 0xFF353B4F; sc = 0x28000000; bl = 6; off = 1;
-                        break;
-                    case SOFT:
-                        fc = withAlpha(color, 0x24); bc = withAlpha(color, 0x45);
-                        break;
-                    case TINT:
-                        fc = color; bc = withAlpha(0xFFFFFFFF, 0x1A);
-                        break;
-                    case LARGE:
-                        fc = 0xFF14161D; bc = 0xFF232735;
-                        break;
-                    default: // SMALL
-                        fc = 0xFF1B1E28; bc = 0xFF2B3040;
-                        break;
-                }
-            } else {
-                switch (kind) {
-                    case LIFT:
-                        fc = 0xFFFFFFFF; bc = 0xFFDCE1EC; sc = 0x120F172A; bl = 6; off = 1;
-                        break;
-                    case SOFT:
-                        fc = withAlpha(color, 0x18); bc = withAlpha(color, 0x36);
-                        break;
-                    case TINT:
-                        fc = color; bc = 0x00000000;
-                        break;
-                    case LARGE:
-                        fc = 0xFFFFFFFF; bc = 0xFFE3E7F0; sc = flat ? 0 : 0x0D0F172A;
-                        break;
-                    default: // SMALL
-                        fc = 0xFFECEEF4; bc = 0xFFDCE1EC;
-                        break;
-                }
-            }
-            fillColor = fc;
-            borderColor = bc;
-            shadowColor = sc;
-            blur = bl * density;
-            dy = off * density;
-
-            fill.setColor(fillColor);
-            border.setStyle(Paint.Style.STROKE);
-            border.setStrokeWidth(stroke);
-            border.setColor(borderColor);
-            shadow.setColor(Color.BLACK);
-        }
-
-        @Override protected void onBoundsChange(Rect bounds) {
-            if (!glass || bounds.isEmpty()) return;
-            fill.setShader(new LinearGradient(bounds.left, bounds.top, bounds.right, bounds.bottom,
-                    night ? 0xDA282B33 : 0xF6FFFFFF, night ? 0xCB111319 : 0xCFF8FAFF, Shader.TileMode.CLAMP));
-            border.setShader(new LinearGradient(0, bounds.top, 0, bounds.bottom,
-                    night ? 0x48FFFFFF : 0xFFFFFFFF, night ? 0x12FFFFFF : 0x28778196, Shader.TileMode.CLAMP));
-        }
-
-        private float corner() { return Math.min(radius, Math.min(box.width(), box.height()) / 2f); }
-
-        @Override
-        public void draw(Canvas c) {
-            box.set(getBounds());
-            float r = corner();
-            if (Build.VERSION.SDK_INT >= 28 && Color.alpha(shadowColor) != 0) {
-                path.reset();
-                path.addRoundRect(box, r, r, Path.Direction.CW);
-                c.save();
-                c.clipOutPath(path);
-                shadow.setShadowLayer(blur, 0, dy, shadowColor);
-                c.drawRoundRect(box, r, r, shadow);
-                c.restore();
-            }
-            c.drawRoundRect(box, r, r, fill);
-            if (Color.alpha(borderColor) != 0) {
-                float h = stroke / 2f;
-                box.inset(h, h);
-                c.drawRoundRect(box, Math.max(0, r - h), Math.max(0, r - h), border);
-            }
-        }
-
-        @Override public void setAlpha(int a) { fill.setAlpha(a * Color.alpha(fillColor) / 255); }
-        @Override public void setColorFilter(ColorFilter f) { }
-        @Override public int getOpacity() { return PixelFormat.TRANSLUCENT; }
-    }
-
-    /** Clean modal sheet surface for dialogs. */
-    static Drawable sheet(Context c) {
-        GradientDrawable g = new GradientDrawable();
-        g.setColor(dark ? 0xFF161822 : 0xFFFFFFFF);
-        g.setCornerRadius(dp(c, RADIUS_SHEET));
-        g.setStroke(Math.max(1, dp(c, 1)), dark ? 0xFF282D3D : 0xFFE3E7F0);
-        return g;
-    }
-
-    /** Compact status tag: subtly tinted fill with a crisp hairline border. */
-    static Drawable pill(Context c, int color) { return tag(c, color, RADIUS_TAG); }
-
-    static Drawable tag(Context c, int color, float radiusDp) {
-        GradientDrawable g = new GradientDrawable();
-        g.setColor(withAlpha(color, dark ? 0x20 : 0x16));
-        g.setCornerRadius(dp(c, radiusDp));
-        g.setStroke(Math.max(1, dp(c, 1)), withAlpha(color, dark ? 0x40 : 0x33));
-        return g;
+    static Drawable surface(Context c, float radius) { return shape(c, radius, palette.control(), palette.edge()); }
+    static Drawable card(Context c, float radius) { return shape(c, radius, palette.card(), palette.edge()); }
+    static Drawable selected(Context c, float radius) { return shape(c, radius, fill, fill); }
+    static Drawable paper(Context c) { return shape(c, RADIUS_CONTROL, ThemeColors.PAPER, ThemeColors.PAPER); }
+    static Drawable input(Context c) { return surface(c, RADIUS_CONTROL); }
+    static Drawable sheet(Context c) { return card(c, RADIUS_SHEET); }
+    static Drawable pill(Context c, int color) { return tag(c, color, RADIUS_PILL); }
+    static Drawable tag(Context c, int color, float radius) {
+        return shape(c, radius, withAlpha(color, 12), withAlpha(color, 65));
     }
 
     /** Plain round dot for secure-connection and status markers. */
@@ -210,7 +91,7 @@ final class Glass {
 
     /** Hairline separator. */
     static Drawable divider(Context c) {
-        return new ColorDrawable(dark ? 0xFF232735 : 0xFFE6EAF2);
+        return new ColorDrawable(palette.edge());
     }
 
     /** Crisp Canvas-drawn line icons so controls never rely on inconsistent font glyphs. */
@@ -224,8 +105,27 @@ final class Glass {
         private final RectF arc = new RectF();
         private final int kind, size;
 
+        private final Path lineArt;
+
+        private static String art(int kind) {
+            return switch (kind) {
+                case IC_HOME -> "M3,10 L12,3 21,10 V21 H15 V14 H9 V21 H3Z";
+                case IC_BOOK -> "M12,6 Q7,3 2,5 V19 Q7,17 12,20 Q17,17 22,19 V5 Q17,3 12,6 V20";
+                case IC_PERSON -> "M8,7 a4,4 0 1,0 8,0 a4,4 0 1,0 -8,0 M4,21 Q4,14 12,14 T20,21";
+                case IC_FILE -> "M5,2 H14 L20,8 V22 H5Z M14,2 V8 H20 M9,13 H16 M9,17 H14";
+                case IC_CLOCK -> "M3,12 a9,9 0 1,0 18,0 a9,9 0 1,0 -18,0 M12,6 V12 L16,15";
+                case IC_LINK -> "M9,15 L15,9 M7,11 L4,14 A4,4 0 0,0 10,20 L13,17 M11,7 L14,4 A4,4 0 0,1 20,10 L17,13";
+                case IC_GRAPH -> "M4,4 V20 H21 M8,15 L12,10 15,13 21,6";
+                case IC_PALETTE -> "M12,3 A9,9 0 1,0 12,21 Q14,21 13,18 Q12,15 17,15 Q23,15 21,9 Q19,3 12,3 M7,11 h.5 M10,7 h.5 M15,8 h.5";
+                case IC_DOWNLOAD -> "M12,3 V15 M7,10 L12,15 17,10 M4,16 V21 H20 V16";
+                default -> null;
+            };
+        }
+
         Icon(Context c, int kind, int color, int size) {
             this.kind = kind;
+            String data = art(kind);
+            lineArt = data == null ? null : androidx.core.graphics.PathParser.createPathFromPathData(data);
             this.size = size;
             float stroke = Math.max(dp(c, 1.5f), size * 0.085f);
             p.setColor(color);
@@ -254,6 +154,21 @@ final class Glass {
             float pad = s * 0.17f, right = s - pad, bottom = s - pad, r = s * 0.14f;
             float top = pad + s * 0.04f;
             switch (kind) {
+                case IC_HOME:
+                case IC_BOOK:
+                case IC_PERSON:
+                case IC_FILE:
+                case IC_CLOCK:
+                case IC_LINK:
+                case IC_GRAPH:
+                case IC_PALETTE:
+                case IC_DOWNLOAD:
+                    c.scale(s / 24f, s / 24f);
+                    float oldStroke = p.getStrokeWidth();
+                    p.setStrokeWidth(1.75f);
+                    c.drawPath(lineArt, p);
+                    p.setStrokeWidth(oldStroke);
+                    break;
                 case IC_CAMPUS:
                     c.drawRoundRect(pad, top + s * 0.10f, right, bottom, r, r, p);
                     c.drawLine(pad, top + s * 0.30f, right, top + s * 0.30f, p);
@@ -358,16 +273,20 @@ final class Glass {
 
     /** Crisp tactile press feedback without bouncy overshoot. */
     static void pressable(View v) {
+        v.setMinimumHeight(dp(v.getContext(), TARGET));
+        v.setMinimumWidth(dp(v.getContext(), TARGET));
+        v.setFocusable(true);
         v.setOnTouchListener((x, e) -> {
+            if (!android.animation.ValueAnimator.areAnimatorsEnabled()) return false;
             switch (e.getActionMasked()) {
                 case MotionEvent.ACTION_DOWN:
-                    x.animate().alpha(0.76f).scaleX(0.985f).scaleY(0.985f)
-                            .setInterpolator(new DecelerateInterpolator()).setDuration(70).start();
+                    x.animate().scaleX(0.985f).scaleY(0.985f)
+                            .setInterpolator(new DecelerateInterpolator()).setDuration(PRESS_MS).start();
                     break;
                 case MotionEvent.ACTION_UP:
                 case MotionEvent.ACTION_CANCEL:
-                    x.animate().alpha(1f).scaleX(1f).scaleY(1f)
-                            .setInterpolator(new DecelerateInterpolator()).setDuration(140).start();
+                    x.animate().scaleX(1f).scaleY(1f)
+                            .setInterpolator(new DecelerateInterpolator()).setDuration(ENTER_MS).start();
                     break;
                 default:
                     break;
@@ -379,8 +298,10 @@ final class Glass {
     /** Subtle fade-in for fresh content; no sluggish staggered bouncing. */
     static void enter(ViewGroup parent) {
         parent.animate().cancel();
-        parent.setAlpha(0.82f);
-        parent.animate().alpha(1f).setDuration(105).setInterpolator(new DecelerateInterpolator(1.4f)).start();
+        parent.setAlpha(1f);
+        if (!android.animation.ValueAnimator.areAnimatorsEnabled()) return;
+        parent.setAlpha(0.9f);
+        parent.animate().alpha(1f).setDuration(ENTER_MS).setInterpolator(new DecelerateInterpolator(1.4f)).start();
     }
 
     /** Sets the formatted percentage immediately without spinning from zero on every tab switch. */
@@ -392,72 +313,16 @@ final class Glass {
 
     // ---------------------------------------------------------------------------------------------------
 
-    /** Static accent behind the translucent cards. */
     static final class Backdrop extends View {
-        private final Paint wash = new Paint();
-        Backdrop(Context c) { super(c); }
-        @Override protected void onSizeChanged(int w, int h, int oldW, int oldH) {
-            if (w > 0) wash.setShader(new RadialGradient(w * .95f, 0, w * 1.15f,
-                    withAlpha(MainActivity.ACCENT, dark ? 35 : 26), withAlpha(MainActivity.ACCENT, 0), Shader.TileMode.CLAMP));
-        }
-        @Override protected void onDraw(Canvas c) { c.drawColor(BASE); c.drawPaint(wash); }
+        Backdrop(Context c) { super(c); setBackgroundColor(palette.base()); }
     }
-
-    // ---------------------------------------------------------------------------------------------------
-
-    /** Circular progress with tabular percentage in the middle. */
-    static final class Ring extends View {
-        private final Paint track = new Paint(Paint.ANTI_ALIAS_FLAG), arc = new Paint(Paint.ANTI_ALIAS_FLAG),
-                label = new Paint(Paint.ANTI_ALIAS_FLAG);
-        private final RectF box = new RectF();
-        private float shown;
-        private int color = 0xFF22C55E;
-
-        Ring(Context c) { this(c, 7, 19); }
-
-        Ring(Context c, float strokeDp, float labelSp) {
-            super(c);
-            float stroke = dp(c, strokeDp);
-            track.setStyle(Paint.Style.STROKE);
-            track.setStrokeWidth(stroke);
-            track.setColor(dark ? 0x1AFFFFFF : 0x140F172A);
-            arc.setStyle(Paint.Style.STROKE);
-            arc.setStrokeWidth(stroke);
-            arc.setStrokeCap(Paint.Cap.ROUND);
-            label.setTextAlign(Paint.Align.CENTER);
-            label.setColor(MainActivity.TXT);
-            label.setTypeface(semibold());
-            label.setFontFeatureSettings("tnum");
-            label.setTextSize(dp(c, labelSp));
-        }
-
-        void set(double pct, int col) {
-            color = col;
-            arc.setColor(color);
-            shown = (float) pct;
-            invalidate();
-        }
-
-        @Override
-        protected void onDraw(Canvas c) {
-            float pad = track.getStrokeWidth() / 2f + dp(getContext(), 2);
-            box.set(pad, pad, getWidth() - pad, getHeight() - pad);
-            c.drawArc(box, 0, 360, false, track);
-            arc.setColor(color);
-            c.drawArc(box, -90, 360f * Math.min(shown, 100f) / 100f, false, arc);
-            float y = getHeight() / 2f - (label.descent() + label.ascent()) / 2f;
-            c.drawText(String.format("%.1f%%", shown), getWidth() / 2f, y, label);
-        }
-    }
-
-    // ---------------------------------------------------------------------------------------------------
 
     /** Crisp progress bar with a 75% target marker. */
     static final class Bar extends View {
         private final Paint p = new Paint(Paint.ANTI_ALIAS_FLAG);
         private final RectF r = new RectF();
         private float shown;
-        private int color = 0xFF22C55E;
+        private int color = ThemeColors.PAPER;
         private final float tick;
 
         Bar(Context c, float tickPct) {
@@ -474,7 +339,7 @@ final class Glass {
         @Override
         protected void onDraw(Canvas c) {
             float w = getWidth(), h = getHeight(), rad = h / 2f;
-            p.setColor(dark ? 0x16FFFFFF : 0x120F172A);
+            p.setColor(withAlpha(color, 65));
             r.set(0, 0, w, h);
             c.drawRoundRect(r, rad, rad, p);
             float fw = shown <= 0 ? 0 : Math.max(h, w * Math.min(shown, 100f) / 100f);
@@ -483,7 +348,7 @@ final class Glass {
                 r.set(0, 0, fw, h);
                 c.drawRoundRect(r, rad, rad, p);
             }
-            p.setColor(dark ? 0x80FFFFFF : 0x550F172A);
+            p.setColor(fill);
             float x = w * tick / 100f;
             float half = Math.max(1f, dp(getContext(), 0.75f));
             c.drawRect(x - half, 0, x + half, h, p);
@@ -536,7 +401,7 @@ final class Glass {
     static final class NavBar extends LinearLayout {
         private final LinearLayout row;
         private final View divider;
-        private final java.util.List<FrameLayout> indicators = new java.util.ArrayList<>();
+        private final java.util.List<LinearLayout> indicators = new java.util.ArrayList<>();
         private final java.util.List<IconView> icons = new java.util.ArrayList<>();
         private final java.util.List<TextView> labels = new java.util.ArrayList<>();
         private int sel;
@@ -544,12 +409,13 @@ final class Glass {
         NavBar(Context c, float unused) {
             super(c);
             setOrientation(VERTICAL);
-            setBackgroundColor(dark ? 0xFF101218 : 0xFFFFFFFF);
+            setBackgroundColor(palette.card());
             divider = new View(c);
-            divider.setBackgroundColor(dark ? 0xFF212533 : 0xFFE3E7F0);
-            addView(divider, new LayoutParams(-1, Math.max(1, dp(c, 1))));
+            divider.setBackgroundColor(palette.edge());
+            addView(divider, new LayoutParams(-1, 1));
             row = new LinearLayout(c);
             row.setOrientation(HORIZONTAL);
+            row.setBaselineAligned(false);
             row.setPadding(dp(c, 8), dp(c, 6), dp(c, 8), dp(c, 6));
             addView(row, new LayoutParams(-1, -2));
         }
@@ -575,7 +441,7 @@ final class Glass {
 
             TextView t = new TextView(c);
             t.setText(label);
-            t.setTextSize(11);
+            t.setTextSize(META);
             t.setTypeface(medium());
             t.setTextColor(MainActivity.DIM);
             t.setIncludeFontPadding(false);
@@ -585,8 +451,8 @@ final class Glass {
 
             item.setOnClickListener(onClick);
             pressable(item);
-            row.addView(item, new LinearLayout.LayoutParams(0, -2, 1));
-            indicators.add(pill);
+            row.addView(item, new LinearLayout.LayoutParams(0, -1, 1));
+            indicators.add(item);
             icons.add(icon);
             labels.add(t);
         }
@@ -596,11 +462,12 @@ final class Glass {
             Context c = getContext();
             for (int k = 0; k < labels.size(); k++) {
                 boolean active = k == i;
-                int color = active ? MainActivity.ACCENT : MainActivity.DIM;
+                int color = active ? ThemeColors.PAPER : MainActivity.DIM;
+                indicators.get(k).setSelected(active);
                 labels.get(k).setTextColor(color);
                 labels.get(k).setTypeface(active ? semibold() : medium());
                 icons.get(k).setColor(color);
-                indicators.get(k).setBackground(active ? selection(c, MainActivity.ACCENT) : null);
+                indicators.get(k).setBackground(active ? selected(c, RADIUS_SHEET) : null);
             }
         }
     }

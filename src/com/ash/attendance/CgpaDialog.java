@@ -467,7 +467,7 @@ final class CgpaDialog {
     }
 
     private void styleSeg(TextView v, boolean lit) {
-        v.setBackground(lit ? Glass.lift(activity, 7) : null);
+        v.setBackground(lit ? Glass.selected(activity, Glass.RADIUS_CONTROL) : null);
         v.setTextColor(lit ? MainActivity.TXT : MainActivity.DIM);
         v.setTypeface(lit ? Glass.semibold() : Glass.medium());
     }

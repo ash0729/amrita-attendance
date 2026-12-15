@@ -37,6 +37,8 @@ final class AcademicDashboard {
     private boolean allDue;
 
     static void show(MainActivity a) { new AcademicDashboard(a).open(); }
+    static void resources(MainActivity a) { show(a); }
+    static void showAttendance(MainActivity a, JSONObject row, String term) { show(a); }
     static void showItem(MainActivity a, String id) {
         AcademicDashboard dashboard = new AcademicDashboard(a);
         dashboard.open();
