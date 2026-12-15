@@ -719,6 +719,7 @@
       } catch (e) { accessible = false; }
       const st = frameStateOf(f);
       const now = Date.now();
+      if (st.aliveAt && now - st.aliveAt > Core.ALIVE_TTL_MS) { st.aliveGen = -1; st.aliveAt = 0; st.pingedAt = null; st.probe = null; }
       const alive = st.aliveGen === st.gen;
       if (!accessible && !alive && st.pingedAt == null) {
         st.pingedAt = now;
@@ -780,7 +781,7 @@
     } else if (tag === 'alive') {
       const f = frameOf(e.source);
       const st = f && frameState.get(f);
-      if (st && st.probe && e.data.probe === st.probe) st.aliveGen = st.gen;
+      if (st && st.probe && e.data.probe === st.probe) { st.aliveGen = st.gen; st.aliveAt = Date.now(); }
     } else if (tag === 'home') {
       goHomeHere();
     } else if (tag === 'homed' && IS_TOP) {

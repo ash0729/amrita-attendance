@@ -232,7 +232,10 @@ test('shouldReloadFrame never reloads a frame that answered the alive ping', () 
   const base = { srcAttr: '/portal', pageOrigin: origin, accessible: false, documentURI: null,
     alive: true, pingedAt: 0, lastReloadAt: null, reloadCount: 0, now: 100000 };
   assert.equal(Core.shouldReloadFrame(base), false);
-  assert.equal(Core.shouldReloadFrame({ ...base, accessible: true, documentURI: 'about:neterror' }), false);
+  // A readable frame is judged by what it shows: an earlier alive answer does not cover an error page shown now.
+  assert.equal(Core.shouldReloadFrame({ ...base, accessible: true, documentURI: 'about:neterror' }), true);
+  assert.equal(Core.shouldReloadFrame({ ...base, accessible: true, documentURI: origin + '/portal' }), false);
+  assert.equal(Core.ALIVE_TTL_MS, 10000);
 });
 
 test('shouldReloadFrame: an unreadable frame is broken only PING_WAIT_MS after an unanswered ping', () => {

@@ -185,6 +185,9 @@
   const RELOAD_GAP_MS = 15000;
   const RELOAD_MAX = 3;
   const PING_WAIT_MS = 2500;
+  // A live answer is trusted this long; then an unreadable frame is asked again (Gecko fires no load event for a
+  // network-error page shown in a frame, so liveness cannot depend on load events alone).
+  const ALIVE_TTL_MS = 10000;
   // o: {srcAttr, pageOrigin, accessible, documentURI, alive, pingedAt, lastReloadAt, reloadCount, now}
   function shouldReloadFrame(o) {
     const a = o || {};
@@ -192,8 +195,8 @@
     let target;
     try { target = new URL(a.srcAttr, a.pageOrigin); } catch (e) { return false; }
     if (target.origin !== a.pageOrigin || target.origin === 'null') return false;
-    if (a.alive === true) return false;
     const uri = typeof a.documentURI === 'string' ? a.documentURI : '';
+    // A readable frame is judged by what it shows; an earlier "alive" answer says nothing about an error page now.
     const silent = a.alive === false && typeof a.pingedAt === 'number' && (a.now || 0) - a.pingedAt >= PING_WAIT_MS;
     const broken = a.accessible ? (uri.startsWith('about:') && uri !== 'about:blank') : silent;
     if (!broken) return false;
@@ -273,6 +276,7 @@
     pageKind,
     shouldReloadFrame,
     PING_WAIT_MS,
+    ALIVE_TTL_MS,
     DEFAULT_ACCENT,
     isAccent,
     accentPress,
