@@ -24,7 +24,7 @@ final class AttendanceRefresh {
     private final String preferredTermId;
     private GeckoSession session;
     private boolean done;
-    private boolean checkedTerm;
+    private String requestedTermId;
     private boolean followedHome;
 
     AttendanceRefresh(String preferredTermId, Consumer<JSONObject> completed) {
@@ -68,16 +68,19 @@ final class AttendanceRefresh {
                 if (!"browser".equals(app) || sender.session != session || !sender.isTopLevel()) return null;
                 JSONObject data = readAttendance(message, sender.url);
                 if (data == null) return null;
-                if (!checkedTerm) {
-                    checkedTerm = true;
-                    String url = preferredTermId.isEmpty() ? currentTermUrl(data)
-                            : preferredTermId.equals(selectedTermId(data)) ? null : termUrl(preferredTermId);
-                    if (url != null) {
-                        session.loadUri(url);
+                String selected = selectedTermId(data);
+                if (requestedTermId == null) {
+                    String target = preferredTermId.isEmpty() ? currentTermId(data) : preferredTermId;
+                    if (target.isEmpty()) return null;
+                    requestedTermId = target;
+                    if (!target.equals(selected)) {
+                        session.loadUri(termUrl(target));
                         return null;
                     }
                 }
-                if (!AttendanceTerm.accepts(preferredTermId, selectedTermId(data))) return null;
+                // A previous document can report its table again while the new page loads.
+                if (!requestedTermId.equals(selected)) return null;
+                if (preferredTermId.isEmpty() && !MainActivity.currentTermName().equals(data.optString("term").trim())) return null;
                 handler.post(() -> finish(data));
                 return null;
             }
@@ -114,17 +117,22 @@ final class AttendanceRefresh {
                 ? AttendanceTerm.verifiedId(ids.optString(index), terms.optString(index), data.optString("term")) : "";
     }
 
-    static String currentTermUrl(JSONObject data) {
+    private static String currentTermId(JSONObject data) {
         JSONArray terms = data.optJSONArray("terms");
         JSONArray ids = data.optJSONArray("ids");
-        if (terms == null || ids == null) return null;
+        if (terms == null || ids == null) return "";
         String current = MainActivity.currentTermName();
         for (int i = 0; i < terms.length(); i++) {
             if (!current.equals(terms.optString(i).trim())) continue;
             String id = ids.optString(i).trim();
-            return id.isEmpty() || data.optInt("sel", -1) == i ? null : termUrl(id);
+            if (!id.isEmpty()) return id;
         }
-        return null;
+        return "";
+    }
+
+    static String currentTermUrl(JSONObject data) {
+        String id = currentTermId(data);
+        return id.isEmpty() || id.equals(selectedTermId(data)) ? null : termUrl(id);
     }
 
     static String termUrl(String id) {
