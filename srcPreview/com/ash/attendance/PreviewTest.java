@@ -43,6 +43,46 @@ public class PreviewTest {
         screens("large");
     }
 
+    @Test public void nightPresets() throws Exception { presets("night"); }
+
+    @Test @Config(qualifiers = "w390dp-h844dp-notnight-xhdpi")
+    public void dayPresets() throws Exception { presets("day"); }
+
+    private void presets(String mode) throws Exception {
+        var prefs = RuntimeEnvironment.getApplication().getSharedPreferences(MainActivity.THEME_PREFS, 0);
+        for (ThemeColors.Preset preset : ThemeColors.all()) {
+            prefs.edit().putString("accent", preset.id).apply();
+            try (var controller = Robolectric.buildActivity(MainActivity.class).setup()) {
+                MainActivity a = controller.get();
+                View root = a.findViewById(android.R.id.content);
+                assertEquals(preset.id, MainActivity.currentPreset(a).id);
+                assertEquals(mode.equals("night"), MainActivity.dark);
+                JSONObject row = new JSONObject().put("code", "TEST101").put("name", "Design Studio")
+                        .put("attended", 20).put("total", 20);
+                AcademicDashboard.showAttendance(a, row, "2026-2027 Even Semester");
+                shot(root, "preset-" + mode + "-" + preset.id);
+                assertNotNull(find(root, "2026-27 Even Sem"));
+                TextView selected = find(root, "Attendance");
+                assertTrue(selected.isSelected());
+                assertEquals(MainActivity.dark ? preset.darkAccent : preset.lightAccent, selected.getCurrentTextColor());
+                assertTrue(ThemeColors.contrast(selected.getCurrentTextColor(), MainActivity.BG) >= 4.5);
+                checkFill(find(root, "100.0%"), preset);
+                a.onBackPressed();
+                checkFill(find(root, "Home"), preset);
+                assertEquals(preset.id, prefs.getString("accent", null));
+            }
+        }
+    }
+
+    private void checkFill(TextView label, ThemeColors.Preset preset) {
+        View panel = label;
+        while (panel.getBackground() == null) panel = (View) panel.getParent();
+        var shape = (android.graphics.drawable.GradientDrawable) panel.getBackground();
+        int fill = shape.getColor().getDefaultColor();
+        assertEquals(preset.lightAccent, fill);
+        assertTrue(ThemeColors.contrast(label.getCurrentTextColor(), fill) >= 4.5);
+    }
+
     private void screens(String mode) throws Exception {
         try (var controller = Robolectric.buildActivity(MainActivity.class).setup()) {
             MainActivity a = controller.get();
@@ -95,6 +135,22 @@ public class PreviewTest {
             assertNotNull(find(root, "Laboratory"));
             assertTrue(find(root, "Show less").performClick());
             assertNull(find(root, "Laboratory"));
+            assertNotNull(find(root, "90.0%"));
+            AcademicDashboard.resources(a);
+            assertNull(find(root, "All"));
+            a.onBackPressed();
+            click(root, "Design Studio");
+            click(root, "Resources");
+            shot(root, mode + "-empty-resources");
+            assertNull(find(root, "All"));
+            TextView empty = find(root, "Nothing saved for this course yet. Add a note, assignment or resource on this device.");
+            assertNotNull(empty);
+            assertTrue(empty.getBottom() <= find(root, "Add to this course").getTop());
+            click(root, "Add to this course");
+            Dialog add = ShadowDialog.getLatestDialog();
+            assertTrue(add.isShowing());
+            add.dismiss();
+            a.onBackPressed();
             String courseId = "attendance:" + term + ":TEST101";
             assertTrue(AcademicStudy.saveLocal(a, null, courseId, "TEST101", "Note",
                     "Studio notes", "Check layout and typography.", "", "", false));
@@ -133,6 +189,9 @@ public class PreviewTest {
             AcademicDashboard.resources(a);
             shot(root, mode + "-resources");
             assertNotNull(find(root, "PPTX · TEST101"));
+            click(root, "Links");
+            assertNotNull(find(root, "No matching items. Choose All to see every saved item."));
+            click(root, "All");
             click(root, "Studio notes");
             Dialog note = ShadowDialog.getLatestDialog();
             assertTrue(note.isShowing());

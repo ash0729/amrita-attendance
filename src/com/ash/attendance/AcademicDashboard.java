@@ -472,27 +472,37 @@ final class AcademicDashboard {
                 String url = c.site.optString(key);
                 if (StudyRules.allowed(url)) action(body, "Open " + key + " in AUMS", () -> openLink(url));
             }
+        }
+        List<AcademicStudy.Item> available = new ArrayList<>();
+        for (AcademicStudy.Item item : items) {
+            if (c != null && !item.courseId.equals(c.id) && (c.site != null || !item.code.equals(c.code))) continue;
+            if (c == null && "Assignment".equals(item.kind)) continue;
+            if (courses.containsKey(item.courseId)) available.add(item);
+        }
+        if (available.isEmpty()) {
+            note(c == null ? "No saved materials yet. Open a course in AUMS to save its resources."
+                    : "Nothing saved for this course yet. Add a note, assignment or resource on this device.");
+        }
+        if (c != null) {
             String[] options = {"Assignment", "Note", "Resource"};
             action(body, "Add to this course", () -> GlassDialog.show(a, new AlertDialog.Builder(a)
                     .setTitle("Save on this device").setAdapter(GlassDialog.choices(a, options, -1),
                             (d, w) -> edit(c, null, options[w]))));
         }
-        chips(new String[]{"All", "Notes", "Slides", "Labs", "Links"}, filter, index -> {
-            filter = index;
-            if (c == null) library(null); else coursePage(c);
-        });
-        int count = 0;
-        for (AcademicStudy.Item i : items) {
-            if (c != null && !i.courseId.equals(c.id) && (c.site != null || !i.code.equals(c.code))) continue;
-            if (c == null && "Assignment".equals(i.kind)) continue;
-            if (!StudyRules.matchesFilter(filter, i.kind, i.title, i.url)) continue;
-            Course owner = courses.get(i.courseId);
-            if (owner == null) continue;
-            count++;
-            resourceRow(owner, i, c == null || owner != c);
+        if (!available.isEmpty()) {
+            chips(new String[]{"All", "Notes", "Slides", "Labs", "Links"}, filter, index -> {
+                filter = index;
+                if (c == null) library(null); else coursePage(c);
+            });
+            int count = 0;
+            for (AcademicStudy.Item item : available) {
+                if (!StudyRules.matchesFilter(filter, item.kind, item.title, item.url)) continue;
+                Course owner = courses.get(item.courseId);
+                resourceRow(owner, item, c == null || owner != c);
+                count++;
+            }
+            if (count == 0) note("No matching items. Choose All to see every saved item.");
         }
-        if (count == 0) note(filter == 0 ? "No saved materials yet. Open a course in AUMS to save its resources."
-                : "No matching items. Choose All to see every saved item.");
         note("Portal entries reflect pages you visited. Downloads require a connection.");
         action(body, "Offline files", () -> OfflineFiles.show(a));
         if (c == null) portal(null);
