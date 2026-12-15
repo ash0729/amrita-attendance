@@ -1,0 +1,2 @@
+Preserve ten local changes on ec50e5d. Read-only audits share the checkout. Separate implementation branches. Astra owns Android entry points, schema, interfaces, integration and exclusive ADB. No personal data in reports.
+1 Audit, baseline and coverage. 2 Persistence and CGPA. 3 Native AUMS cache and courses. 4 Sync, documents and notifications. 5 Integration and device regression. 6 Verified APK and report. Master specification requested.
