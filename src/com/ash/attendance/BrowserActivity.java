@@ -376,7 +376,7 @@ public final class BrowserActivity extends Activity {
                     if ("browser".equals(nativeApp) && sender.session == session
                             && message instanceof JSONObject study && "aumsStudy".equals(study.optString("type"))
                             && isAumsPage(sender.url)) {
-                        return GeckoResult.fromValue(AcademicStudy.capture(BrowserActivity.this, sender.url, study));
+                        return AcademicStudy.capturePage(BrowserActivity.this, sender.url, study);
                     }
                     // AUMS result pages sit in a child frame, so this branch does not require a top-level sender.
                     if ("browser".equals(nativeApp) && sender.session == session && message instanceof JSONObject

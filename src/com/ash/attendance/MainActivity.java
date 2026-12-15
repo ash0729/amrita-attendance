@@ -66,6 +66,7 @@ public class MainActivity extends Activity {
         super.onCreate(b);
         prefs = AcademicProfile.prefs(this, "att");
         TARGET = AcademicAlerts.prefs(this).getInt("target", 75);
+        AcademicStudy.warm(this);
         updater = new AppUpdater(this);
         applyTheme(this);
         getWindow().setStatusBarColor(BG);

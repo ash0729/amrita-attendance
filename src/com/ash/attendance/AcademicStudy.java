@@ -1,7 +1,7 @@
 package com.ash.attendance;
 
 import android.content.Context;
-import android.content.SharedPreferences;
+import android.database.sqlite.SQLiteException;
 
 import org.json.JSONArray;
 import org.json.JSONException;
@@ -19,10 +19,40 @@ import java.util.UUID;
 
 /** Account-local snapshots. Browser records and user-authored entries have disjoint keys. */
 final class AcademicStudy {
-    static final String PREFS = "academic_study";
     private AcademicStudy() { }
 
-    static SharedPreferences prefs(Context c) { return AcademicProfile.prefs(c, PREFS); }
+    private static final java.util.concurrent.ExecutorService IO = java.util.concurrent.Executors.newSingleThreadExecutor();
+
+    static void warm(Context c) {
+        Context app = c.getApplicationContext();
+        IO.execute(() -> {
+            try { StudyDatabase.get(app).getReadableDatabase(); }
+            catch (SQLiteException e) { android.util.Log.w("Study", "Could not open academic cache"); }
+        });
+    }
+
+    static org.mozilla.geckoview.GeckoResult<Object> capturePage(Context c, String url, JSONObject message) {
+        String id = AcademicProfile.id(c);
+        Context app = c.getApplicationContext();
+        org.mozilla.geckoview.GeckoResult<Object> response = new org.mozilla.geckoview.GeckoResult<>();
+        StudyDatabase db = StudyDatabase.get(c);
+        IO.execute(() -> {
+            try {
+                String result = capture(db, url, message);
+                if ("saved".equals(result) && id.equals(AcademicProfile.id(app))) AcademicAlerts.check(app);
+                response.complete(result);
+            } catch (SQLiteException error) { response.complete("unavailable"); }
+        });
+        return response;
+    }
+
+    static boolean delete(Context c, Item item) {
+        if (!item.local) return false;
+        try {
+            StudyDatabase.get(c).write(java.util.Collections.singletonMap(item.id, null));
+            return true;
+        } catch (SQLiteException e) { return false; }
+    }
 
     static final class Item {
         final String id, courseId, code, title, kind, detail, status, url, due;
@@ -48,7 +78,7 @@ final class AcademicStudy {
 
     static List<Item> items(Context c) {
         List<Item> result = new ArrayList<>();
-        for (Map.Entry<String, ?> e : prefs(c).getAll().entrySet()) {
+        for (Map.Entry<String, String> e : StudyDatabase.get(c).rows(false).entrySet()) {
             String key = e.getKey();
             if (!key.startsWith("local:") && !key.startsWith("portal:")) continue;
             try {
@@ -80,9 +110,9 @@ final class AcademicStudy {
             return false;
         try {
             JSONObject o = row(courseId, code, kind, title, detail, due, done ? "Done" : "", url);
-            prefs(c).edit().putString(old == null ? "local:" + UUID.randomUUID() : old.id, o.toString()).apply();
+            StudyDatabase.get(c).write(java.util.Collections.singletonMap(old == null ? "local:" + UUID.randomUUID() : old.id, o.toString()));
             return true;
-        } catch (JSONException e) { return false; }
+        } catch (JSONException | SQLiteException e) { return false; }
     }
 
     private static JSONObject row(String courseId, String code, String kind, String title, String detail,
@@ -95,7 +125,7 @@ final class AcademicStudy {
 
     static List<JSONObject> sites(Context c) {
         List<JSONObject> sites = new ArrayList<>();
-        for (Map.Entry<String, ?> e : prefs(c).getAll().entrySet()) {
+        for (Map.Entry<String, String> e : StudyDatabase.get(c).rows(true).entrySet()) {
             if (!e.getKey().startsWith("site:")) continue;
             try {
                 JSONObject site = new JSONObject(String.valueOf(e.getValue()));
@@ -117,7 +147,7 @@ final class AcademicStudy {
     }
 
     /** The trusted browser delegate checks the session and sender origin, including Sakai child frames. No outbound requests. */
-    static synchronized String capture(Context c, String url, JSONObject message) {
+    static synchronized String capture(StudyDatabase storage, String url, JSONObject message) {
         if (url == null || message.toString().length() > AumsRecords.MAX_MESSAGE) return "invalid";
         try {
             URI uri = URI.create(url);
@@ -126,14 +156,13 @@ final class AcademicStudy {
             boolean home = path.matches("/portal/?|/portal/site/(?:~|%7[Ee])[^/]+/?");
             JSONArray list = message.getJSONArray("sites");
             if (list.length() < 1 || list.length() > (home ? AumsRecords.MAX_ITEMS : 1)) return "invalid";
-            SharedPreferences storage = prefs(c);
-            SharedPreferences.Editor edit = storage.edit();
+            Map<String, String> edit = new java.util.HashMap<>();
             for (int j = 0; j < list.length(); j++) {
                 JSONObject data = list.getJSONObject(j);
                 String site = field(data, "site", 80), code = field(data, "code", 24);
                 if (!StudyRules.site(site) || !home && !StudyRules.page(path, site)) return "invalid";
                 String key = "site:" + site;
-                JSONObject saved = new JSONObject(storage.getString(key, "{}"));
+                JSONObject saved = new JSONObject(storage.read(key));
                 if (code.isEmpty()) code = saved.optString("code");
                 if (!AumsRecords.validCode(code) || saved.has("code") && !code.equals(saved.optString("code")))
                     return "invalid";
@@ -174,24 +203,24 @@ final class AcademicStudy {
                         String id = "portal:" + UUID.nameUUIDFromBytes(identity.getBytes(StandardCharsets.UTF_8));
                         if (!received.add(id) && complete) return "invalid";
                         JSONObject out = row(key, code, kind, title, detail, due, status, StudyRules.ORIGIN + link);
-                        edit.putString(id, out.toString());
+                        edit.put(id, out.toString());
                     }
                     // All fields have passed validation. Remove only portal assignments from this exact site.
                     // Empty confirmed lists also reconcile. Partial batches can only add or update.
                     if (complete) {
-                        for (Map.Entry<String, ?> entry : storage.getAll().entrySet()) {
+                        for (Map.Entry<String, String> entry : storage.rows(false).entrySet()) {
                             String oldKey = entry.getKey();
                             if (!oldKey.startsWith("portal:") || received.contains(oldKey)) continue;
                             JSONObject old = new JSONObject(String.valueOf(entry.getValue()));
                             if (key.equals(old.optString("courseId")) && "Assignment".equals(old.optString("kind")))
-                                edit.remove(oldKey);
+                                edit.put(oldKey, null);
                         }
                         saved.put("assignmentsAt", System.currentTimeMillis());
                     }
                 }
-                edit.putString(key, saved.toString());
+                edit.put(key, saved.toString());
             }
-            edit.apply();
+            storage.write(edit);
             return "saved";
         } catch (IllegalArgumentException | JSONException e) { return "invalid"; }
     }

@@ -33,6 +33,7 @@ public final class AcademicChecks extends Instrumentation {
         Bundle result = new Bundle();
         int status = Activity.RESULT_CANCELED;
         try {
+            AcademicProfile.registry(test).edit().putString("active", prefix).apply();
             SharedPreferences p = AcademicProfile.prefs(test, "att");
             String initial = CampusStore.scope(p);
             p.edit().putString("campus.day.month" + initial, "2025-02")
@@ -63,15 +64,33 @@ public final class AcademicChecks extends Instrumentation {
             AcademicProfile.registry(test).edit().putString("active", "second").apply();
             require(!AcademicProfile.prefs(test, "att").contains("campus.day.month" + scope));
             require(!AumsStore.load(test).has("sems"));
-            AcademicProfile.registry(test).edit().remove("active").apply();
+            AcademicProfile.registry(test).edit().putString("active", prefix).apply();
             require(AumsStore.load(test).has("sems"));
+            JSONObject legacy = new JSONObject().put("courseId", "course").put("code", "22CSE101")
+                    .put("kind", "Note").put("title", "Legacy note").put("detail", "")
+                    .put("due", "").put("status", "").put("url", "").put("dueAt", 0).put("savedAt", 1);
+            AcademicProfile.prefs(test, "academic_study").edit().putString("local:legacy", legacy.toString()).commit();
             require(AcademicStudy.saveLocal(test, null, "course", "22CSE101", "Assignment", "Example", "", "2026-12-20 10:00", "", false));
+            boolean migrated = false;
+            for (AcademicStudy.Item item : AcademicStudy.items(test)) migrated |= "local:legacy".equals(item.id);
+            require(migrated);
             require(AcademicStudy.pending(test).size() == 1);
-            require(AcademicStudy.capture(test, "https://example.org/", new JSONObject()).equals("invalid"));
+            require(AcademicStudy.capture(StudyDatabase.get(test), "https://example.org/", new JSONObject()).equals("invalid"));
+            StudyDatabase.closeTestDatabase(test);
+            boolean kept = false;
+            for (AcademicStudy.Item item : AcademicStudy.items(test)) kept |= "local:legacy".equals(item.id);
+            require(kept);
+            require(AcademicStudy.pending(test).size() == 1);
+            require(AcademicStudy.delete(test, AcademicStudy.pending(test).get(0)));
+            require(AcademicStudy.pending(test).isEmpty());
             status = Activity.RESULT_OK;
         } catch (Throwable error) {
             result.putString("error", error.getClass().getSimpleName() + " at check " + (checks + 1));
         } finally {
+            if (prefix.equals(AcademicProfile.id(test))) {
+                StudyDatabase.closeTestDatabase(test);
+                getTargetContext().deleteDatabase("study-" + prefix + ".db");
+            }
             for (String file : files) getTargetContext().deleteSharedPreferences(file);
             result.putInt("passed", checks);
             finish(status, result);

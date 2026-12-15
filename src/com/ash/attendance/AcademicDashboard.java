@@ -305,7 +305,7 @@ final class AcademicDashboard {
         if (old != null) editor.getButton(AlertDialog.BUTTON_NEUTRAL).setOnClickListener(v ->
                 GlassDialog.show(a, new AlertDialog.Builder(a).setTitle("Delete this entry?")
                         .setNegativeButton("Cancel", null).setPositiveButton("Delete", (d, which) -> {
-                            AcademicStudy.prefs(a).edit().remove(old.id).apply();
+                            if (!AcademicStudy.delete(a, old)) { title.setError("Could not delete this entry"); return; }
                             editor.dismiss();
                             items = AcademicStudy.items(a);
                             detail(c);
