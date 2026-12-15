@@ -33,9 +33,8 @@ public class MainActivity extends Activity {
             "https://students.amrita.edu/client/course-feedback-list",
             "https://students.amrita.edu/client/class-feedback"
     };
-    static final int TARGET = 75; // minimum attendance percentage
+    static int TARGET = 75; // minimum attendance percentage
     static final String THEME_PREFS = "theme"; // key "accent" holds a ThemeColors preset id
-    static final int WHATS_NEW_ID = 1; // bump to show the "What's new" popup again for everyone
     static final int PICK_ATTENDANCE = 41;
     static final int PICK_CAMPUS = 42;
     static final long AUTO_REFRESH_MS = 5 * 60 * 1000; // avoid spamming every resume/focus flicker
@@ -53,7 +52,6 @@ public class MainActivity extends Activity {
     boolean feedbackMode;
     boolean campusMode;
     CampusTab campus;
-    Glass.Backdrop backdrop;
     Glass.NavBar nav;
     int kind; // 0 = course feedback, 1 = class TLP feedback
     private long autoAttempt = -AUTO_REFRESH_MS;
@@ -66,7 +64,8 @@ public class MainActivity extends Activity {
     @Override
     protected void onCreate(Bundle b) {
         super.onCreate(b);
-        prefs = getSharedPreferences("att", MODE_PRIVATE);
+        prefs = AcademicProfile.prefs(this, "att");
+        TARGET = AcademicAlerts.prefs(this).getInt("target", 75);
         updater = new AppUpdater(this);
         applyTheme(this);
         getWindow().setStatusBarColor(BG);
@@ -78,7 +77,7 @@ public class MainActivity extends Activity {
         }
 
         FrameLayout root = new FrameLayout(this);
-        backdrop = new Glass.Backdrop(this);
+        Glass.Backdrop backdrop = new Glass.Backdrop(this);
         root.addView(backdrop, new FrameLayout.LayoutParams(-1, -1));
 
         LinearLayout shell = new LinearLayout(this);
@@ -107,21 +106,24 @@ public class MainActivity extends Activity {
         final FrameLayout refresh = Glass.iconButton(this, Glass.IC_REFRESH, TXT,
                 "Fetch from the in-app Firefox browser", v -> {
                     ((FrameLayout) v).getChildAt(0).animate().rotationBy(360f).setDuration(480).start();
-                    if (campusMode) campus.render(true);
+                    if (campusMode) campus.refresh();
                     else if (feedbackMode) openFeedback(kind);
                     else refresh();
                 });
-        bar.addView(refresh, new LinearLayout.LayoutParams(dp(40), dp(40)));
+        bar.addView(refresh, new LinearLayout.LayoutParams(dp(48), dp(48)));
 
         FrameLayout menu = Glass.iconButton(this, Glass.IC_MORE, TXT,
                 getString(R.string.app_menu), anchor -> GlassDialog.menu(this,
-                        new String[]{"CGPA calculator", "Theme colour", getString(R.string.update_check)},
+                        new String[]{"CGPA calculator", "Theme colour", "Student profile · " + AcademicProfile.label(this), "Offline files", "Notifications", getString(R.string.update_check)},
                         (d, i) -> {
                             if (i == 0) CgpaDialog.show(this);
                             else if (i == 1) pickThemeColour();
+                            else if (i == 2) AcademicProfile.choose(this);
+                            else if (i == 3) OfflineFiles.show(this);
+                            else if (i == 4) AcademicAlerts.settings(this);
                             else updater.check();
                         }));
-        LinearLayout.LayoutParams menuParams = new LinearLayout.LayoutParams(dp(40), dp(40));
+        LinearLayout.LayoutParams menuParams = new LinearLayout.LayoutParams(dp(48), dp(48));
         menuParams.setMarginStart(dp(8));
         bar.addView(menu, menuParams);
         shell.addView(bar);
@@ -159,6 +161,28 @@ public class MainActivity extends Activity {
         if (b != null && b.getBoolean("campusMode")) enterCampus();
         else if (b != null && b.getBoolean("feedbackMode")) { kind = b.getInt("kind"); setTab(POS_FEEDBACK); }
         else if (!showSaved()) showAttendanceHome();
+    }
+
+    @Override protected void onNewIntent(Intent intent) {
+        super.onNewIntent(intent);
+        setIntent(intent);
+        handleAlert();
+    }
+
+    private void handleAlert() {
+        Intent intent = getIntent();
+        String id = intent.getStringExtra("alertItem");
+        if (id == null) return;
+        intent.removeExtra("alertItem");
+        if (!AcademicProfile.id(this).equals(intent.getStringExtra("alertProfile"))) {
+            status.setText("This alert belongs to another student profile");
+            return;
+        }
+        if (id.isEmpty()) setTab(POS_ATTENDANCE);
+        else {
+            setTab(POS_CAMPUS);
+            AcademicDashboard.showItem(this, id);
+        }
     }
 
     @Override
@@ -218,6 +242,12 @@ public class MainActivity extends Activity {
         nav.select(campusMode ? POS_CAMPUS : feedbackMode ? POS_FEEDBACK : POS_ATTENDANCE, true);
     }
 
+    void changeProfile(String next) {
+        cancelAttendanceRefresh();
+        AcademicProfile.registry(this).edit().putString("active", next).apply();
+        recreate();
+    }
+
     void scrollTop() {
         if (scroll != null) scroll.scrollTo(0, 0);
     }
@@ -255,7 +285,7 @@ public class MainActivity extends Activity {
     }
 
     void refresh() {
-        if (campusMode) campus.render(true);
+        if (campusMode) campus.refresh();
         else if (feedbackMode) openFeedback(kind);
         else openAttendanceBrowser(URL);
     }
@@ -575,7 +605,7 @@ public class MainActivity extends Activity {
                 details.setEllipsize(android.text.TextUtils.TruncateAt.END);
                 footer.addView(details, new LinearLayout.LayoutParams(0, -2, 1));
 
-                TextView adv = text(cardAdvice(a, t), 12, p >= 80 ? GOOD : col2, true);
+                TextView adv = text(cardAdvice(a, t), 12, p >= Math.min(100, TARGET + 5) ? GOOD : col2, true);
                 adv.setPadding(dp(8), 0, 0, 0);
                 footer.addView(adv);
                 card.addView(footer);
@@ -589,7 +619,7 @@ public class MainActivity extends Activity {
             list.addView(fetch, fetchParams);
             Glass.enter(list);
         } catch (Exception e) {
-            status.setText("Error: " + e.getMessage());
+            status.setText("Could not display this attendance record");
         }
     }
 
@@ -617,13 +647,13 @@ public class MainActivity extends Activity {
         return "Attend " + x + " more";
     }
 
-    static int colorFor(double p) { return p >= 80 ? GOOD : p >= TARGET ? WARN : BAD; }
+    static int colorFor(double p) { return p >= Math.min(100, TARGET + 5) ? GOOD : p >= TARGET ? WARN : BAD; }
 
     TextView action(String label, boolean primary) {
         TextView t = text(label, 14, primary ? ON_SEL : TXT, true);
         t.setTypeface(primary ? Glass.semibold() : Glass.medium());
         t.setGravity(Gravity.CENTER);
-        t.setMinHeight(dp(46));
+        t.setMinHeight(dp(48));
         t.setPadding(dp(16), dp(11), dp(16), dp(11));
         t.setBackground(primary ? Glass.selected(this, Glass.RADIUS_CONTROL, ACCENT)
                 : Glass.surface(this, Glass.RADIUS_CONTROL));
@@ -652,7 +682,12 @@ public class MainActivity extends Activity {
     private void maybeAutoRefresh(boolean force) {
         long now = android.os.SystemClock.elapsedRealtime();
         if (attendanceRefresh != null || (!force && now - autoAttempt < AUTO_REFRESH_MS)) return;
+        if (!AcademicProfile.online(this)) {
+            if (showingCurrentAttendance()) status.setText("Offline · showing saved attendance");
+            return;
+        }
         autoAttempt = now;
+        prefs.edit().putLong("attendance.lastAttempt", System.currentTimeMillis()).apply();
         if (showingCurrentAttendance()) status.setText("Updating attendance…");
         attendanceRefresh = new AttendanceRefresh(preferredAttendanceId(), data -> {
             attendanceRefresh = null;
@@ -688,6 +723,7 @@ public class MainActivity extends Activity {
         boolean savedDefault = term.equals(currentTermName()) || (preferred.isEmpty() && !automatic && !prefs.contains("data"));
         if (savedDefault) edit.putString("data", data.toString()).putLong("time", now);
         edit.apply();
+        AcademicAlerts.attendance(this, data);
         return savedDefault || !preferred.isEmpty() || (!automatic && !id.isEmpty());
     }
 
@@ -710,6 +746,19 @@ public class MainActivity extends Activity {
         try {
             Campus.Page page = CampusStore.toPage(new JSONObject(json));
             Campus.Result r = Campus.classify(page);
+            if (!r.day.isEmpty() || !r.monthly.isEmpty()) {
+                String term = prefs.getString("attendance.term.name", currentTermName());
+                GlassDialog.show(this, new android.app.AlertDialog.Builder(this)
+                        .setTitle("Save attendance for " + term + "?")
+                        .setMessage("Check that the portal page belongs to this semester and profile (" + AcademicProfile.label(this) + ").")
+                        .setNegativeButton("Cancel", null)
+                        .setPositiveButton("Save", (d, w) -> {
+                            String saved = CampusStore.save(prefs, page, r, System.currentTimeMillis());
+                            if (campusMode) campus.render(false); else setTab(POS_CAMPUS);
+                            status.setText(saved);
+                        }));
+                return;
+            }
             note = CampusStore.save(prefs, page, r, System.currentTimeMillis());
         } catch (Exception e) {
             note = "Couldn't read that page";
@@ -834,44 +883,18 @@ public class MainActivity extends Activity {
     protected void onResume() {
         super.onResume();
         updater.onResume();
-        backdrop.start();
-        maybeAutoRefresh(refreshAfterOfficial);
+        AcademicAlerts.check(this);
+        if (refreshAfterOfficial || (prefs.contains("attendance.term.names") || prefs.contains("data"))
+                && System.currentTimeMillis() - prefs.getLong("attendance.lastAttempt", 0) >= AUTO_REFRESH_MS)
+            maybeAutoRefresh(refreshAfterOfficial);
         refreshAfterOfficial = false;
-        maybeShowWhatsNew();
-    }
-
-    /** Once per WHATS_NEW_ID, and only when no update dialog is on screen. Any dismissal counts as seen. */
-    void maybeShowWhatsNew() {
-        if (prefs.getInt("whatsNewSeen", 0) >= WHATS_NEW_ID || updater.busy()) return;
-        String[] lines = {
-                "\u2022 Open AUMS courses and records from the Campus tab.",
-                "\u2022 Search the offline course catalog by title or code.",
-                "\u2022 Grades, SGPA, CGPA, marks and registered courses saved on your phone.",
-                "\u2022 Save your AUMS sign-in once and it\u2019s filled in next time.",
-                "\u2022 Tabs are now Attendance, Campus, Feedback.",
-                "\u2022 Pick a theme colour in \u22EE \u2192 Theme colour."
-        };
-        LinearLayout body = new LinearLayout(this);
-        body.setOrientation(LinearLayout.VERTICAL);
-        body.setPadding(dp(22), dp(16), dp(22), dp(16));
-        for (int i = 0; i < lines.length; i++) {
-            TextView t = text(lines[i], 14, TXT, false);
-            LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(-1, -2);
-            if (i > 0) lp.topMargin = dp(8);
-            body.addView(t, lp);
-        }
-        GlassDialog.show(this, new android.app.AlertDialog.Builder(this)
-                .setTitle("What\u2019s new")
-                .setView(body)
-                .setPositiveButton("Got it", null)
-                .setOnDismissListener(d -> prefs.edit().putInt("whatsNewSeen", WHATS_NEW_ID).apply()));
+        if (getIntent().hasExtra("alertItem")) handleAlert();
     }
 
     @Override
     protected void onPause() {
         updater.onPause();
         cancelAttendanceRefresh();
-        backdrop.stop();
         super.onPause();
     }
 

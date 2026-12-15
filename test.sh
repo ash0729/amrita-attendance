@@ -5,7 +5,7 @@ cd "$(dirname "$0")"
 out=build/campus-test
 rm -rf "$out"
 mkdir -p "$out"
-javac -d "$out" src/com/ash/attendance/{Campus,UpdateRelease,AumsRecords,AumsLogin,ThemeColors,CgpaCalculator,AttendanceTerm}.java test/com/ash/attendance/{CampusTest,UpdateReleaseTest,AumsRecordsTest,AumsLoginTest,ThemeColorsTest,CgpaCalculatorTest,AttendanceTermTest}.java
+javac -d "$out" src/com/ash/attendance/{Campus,UpdateRelease,AumsRecords,AumsLogin,ThemeColors,CgpaCalculator,AttendanceTerm,AlertRules,DocumentRules,StudyRules}.java test/com/ash/attendance/{CampusTest,UpdateReleaseTest,AumsRecordsTest,AumsLoginTest,ThemeColorsTest,CgpaCalculatorTest,AttendanceTermTest,AlertRulesTest,DocumentRulesTest,StudyRulesTest}.java
 java -cp "$out" com.ash.attendance.CampusTest
 java -ea -cp "$out" com.ash.attendance.UpdateReleaseTest
 java -ea -cp "$out" com.ash.attendance.AumsRecordsTest
@@ -13,5 +13,9 @@ java -ea -cp "$out" com.ash.attendance.AumsLoginTest
 java -ea -cp "$out" com.ash.attendance.ThemeColorsTest
 java -ea -cp "$out" com.ash.attendance.CgpaCalculatorTest
 java -ea -cp "$out" com.ash.attendance.AttendanceTermTest
+java -ea -cp "$out" com.ash.attendance.AlertRulesTest
+java -ea -cp "$out" com.ash.attendance.DocumentRulesTest
+java -ea -cp "$out" com.ash.attendance.StudyRulesTest
+node test/aums-study.test.mjs
 node test/aums-records.test.mjs
 node test/aums-core.test.mjs

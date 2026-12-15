@@ -1,7 +1,7 @@
 {
   "manifest_version": 2,
   "name": "Amrita Attendance and Feedback",
-  "version": "1.15",
+  "version": "1.16",
   "browser_specific_settings": {
     "gecko": {
       "id": "feedback-helper@amrita-attendance"
@@ -31,7 +31,7 @@
     },
     {
       "matches": ["https://aumscb.amrita.edu/*"],
-      "js": ["aums-core.js", "aums-mobile.js"],
+      "js": ["aums-core.js", "aums-study.js", "aums-mobile.js"],
       "run_at": "document_idle",
       "all_frames": true
     },

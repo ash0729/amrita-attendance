@@ -1,6 +1,8 @@
 package com.ash.attendance;
 
-import android.animation.ValueAnimator;
+import android.graphics.LinearGradient;
+import android.graphics.RadialGradient;
+import android.graphics.Shader;
 import android.content.Context;
 import android.graphics.Canvas;
 import android.graphics.Color;
@@ -71,7 +73,7 @@ final class Glass {
         return g;
     }
 
-    /** Crisp tonal card / button shape with a uniform 1dp hairline border and optional subtle drop shadow. */
+    /** Card highlights are computed only when bounds change. */
     static final class Shape extends Drawable {
         private final Paint fill = new Paint(Paint.ANTI_ALIAS_FLAG);
         private final Paint border = new Paint(Paint.ANTI_ALIAS_FLAG);
@@ -80,8 +82,11 @@ final class Glass {
         private final RectF box = new RectF();
         private final float radius, stroke, blur, dy;
         private final int fillColor, borderColor, shadowColor;
+        private final boolean glass, night;
 
         Shape(Context c, int kind, float radiusDp, int color, boolean flat) {
+            glass = kind == LARGE || kind == LIFT;
+            night = dark;
             radius = dp(c, radiusDp);
             stroke = Math.max(1f, dp(c, 1));
             float density = c.getResources().getDisplayMetrics().density;
@@ -135,6 +140,14 @@ final class Glass {
             border.setStrokeWidth(stroke);
             border.setColor(borderColor);
             shadow.setColor(Color.BLACK);
+        }
+
+        @Override protected void onBoundsChange(Rect bounds) {
+            if (!glass || bounds.isEmpty()) return;
+            fill.setShader(new LinearGradient(bounds.left, bounds.top, bounds.right, bounds.bottom,
+                    night ? 0xDA282B33 : 0xF6FFFFFF, night ? 0xCB111319 : 0xCFF8FAFF, Shader.TileMode.CLAMP));
+            border.setShader(new LinearGradient(0, bounds.top, 0, bounds.bottom,
+                    night ? 0x48FFFFFF : 0xFFFFFFFF, night ? 0x12FFFFFF : 0x28778196, Shader.TileMode.CLAMP));
         }
 
         private float corner() { return Math.min(radius, Math.min(box.width(), box.height()) / 2f); }
@@ -367,7 +380,7 @@ final class Glass {
     static void enter(ViewGroup parent) {
         parent.animate().cancel();
         parent.setAlpha(0.82f);
-        parent.animate().alpha(1f).setDuration(180).setInterpolator(new DecelerateInterpolator(1.4f)).start();
+        parent.animate().alpha(1f).setDuration(105).setInterpolator(new DecelerateInterpolator(1.4f)).start();
     }
 
     /** Sets the formatted percentage immediately without spinning from zero on every tab switch. */
@@ -379,12 +392,15 @@ final class Glass {
 
     // ---------------------------------------------------------------------------------------------------
 
-    /** Clean solid background canvas (no drifting neon blobs). */
+    /** Static accent behind the translucent cards. */
     static final class Backdrop extends View {
+        private final Paint wash = new Paint();
         Backdrop(Context c) { super(c); }
-        void start() { }
-        void stop() { }
-        @Override protected void onDraw(Canvas c) { c.drawColor(BASE); }
+        @Override protected void onSizeChanged(int w, int h, int oldW, int oldH) {
+            if (w > 0) wash.setShader(new RadialGradient(w * .95f, 0, w * 1.15f,
+                    withAlpha(MainActivity.ACCENT, dark ? 35 : 26), withAlpha(MainActivity.ACCENT, 0), Shader.TileMode.CLAMP));
+        }
+        @Override protected void onDraw(Canvas c) { c.drawColor(BASE); c.drawPaint(wash); }
     }
 
     // ---------------------------------------------------------------------------------------------------
@@ -418,11 +434,8 @@ final class Glass {
         void set(double pct, int col) {
             color = col;
             arc.setColor(color);
-            ValueAnimator a = ValueAnimator.ofFloat(0f, (float) pct);
-            a.setDuration(420);
-            a.setInterpolator(new DecelerateInterpolator(1.6f));
-            a.addUpdateListener(x -> { shown = (float) x.getAnimatedValue(); invalidate(); });
-            a.start();
+            shown = (float) pct;
+            invalidate();
         }
 
         @Override
@@ -454,11 +467,8 @@ final class Glass {
 
         void set(double pct, int col) {
             color = col;
-            ValueAnimator a = ValueAnimator.ofFloat(0f, (float) pct);
-            a.setDuration(360);
-            a.setInterpolator(new DecelerateInterpolator(1.6f));
-            a.addUpdateListener(x -> { shown = (float) x.getAnimatedValue(); invalidate(); });
-            a.start();
+            shown = (float) pct;
+            invalidate();
         }
 
         @Override

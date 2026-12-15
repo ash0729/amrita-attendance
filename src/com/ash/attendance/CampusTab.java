@@ -86,6 +86,10 @@ final class CampusTab {
         if (animate) Glass.enter(list);
     }
 
+    void refresh() {
+        a.openCampusBrowser(aumsView ? AUMS_ENTRY : PORTAL);
+    }
+
     private void toggleView() {
         aumsView = !aumsView;
         p.edit().putString("campusView", aumsView ? "aums" : "campus").apply();
@@ -103,8 +107,8 @@ final class CampusTab {
         LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(-1, -2);
         lp.setMargins(0, a.dp(2), 0, a.dp(8));
         bar.setLayoutParams(lp);
-        bar.addView(seg("Campus", !aumsView), new LinearLayout.LayoutParams(0, a.dp(36), 1));
-        bar.addView(seg("AUMS", aumsView), new LinearLayout.LayoutParams(0, a.dp(36), 1));
+        bar.addView(seg("Campus", !aumsView), new LinearLayout.LayoutParams(0, a.dp(48), 1));
+        bar.addView(seg("AUMS", aumsView), new LinearLayout.LayoutParams(0, a.dp(48), 1));
         list.addView(bar);
     }
 
@@ -160,11 +164,12 @@ final class CampusTab {
         TextView h = a.text("Coimbatore AUMS", 16, MainActivity.TXT, true);
         h.setTypeface(Glass.semibold());
         c.addView(h);
-        TextView sub = a.text("Sign in to sync your courses, grades and marks.", 13, MainActivity.DIM, false);
+        TextView sub = a.text("Saved courses, grades and marks · " + AcademicProfile.label(a), 13, MainActivity.DIM, false);
         sub.setPadding(0, a.dp(4), 0, 0);
         c.addView(sub);
 
-        c.addView(button("Open Coimbatore AUMS", true, v -> a.openCampusBrowser(AUMS_ENTRY)), gap(14));
+        c.addView(button("Academic dashboard", true, v -> AcademicDashboard.show(a)), gap(12));
+        c.addView(button("Open Coimbatore AUMS", false, v -> a.openCampusBrowser(AUMS_ENTRY)), gap(14));
 
         LinearLayout row = new LinearLayout(a);
         row.setOrientation(LinearLayout.HORIZONTAL);
@@ -180,7 +185,7 @@ final class CampusTab {
 
         TextView other = a.text("Other campuses \u203A", 13, MainActivity.ACCENT, true);
         other.setGravity(Gravity.CENTER);
-        other.setMinHeight(a.dp(40));
+        other.setMinHeight(a.dp(48));
         other.setPadding(a.dp(8), a.dp(8), a.dp(8), a.dp(2));
         other.setOnClickListener(v -> a.openCampusBrowser(AUMS_DIRECTORY));
         Glass.pressable(other);
@@ -196,7 +201,7 @@ final class CampusTab {
         TextView t = a.text(label, 13, MainActivity.TXT, true);
         t.setTypeface(Glass.medium());
         t.setGravity(Gravity.CENTER);
-        t.setMinHeight(a.dp(42));
+        t.setMinHeight(a.dp(48));
         t.setPadding(a.dp(10), a.dp(9), a.dp(10), a.dp(9));
         t.setBackground(Glass.surface(a, Glass.RADIUS_CONTROL));
         Glass.pressable(t);
@@ -210,7 +215,7 @@ final class CampusTab {
                 13, MainActivity.DIM, false));
         TextView forget = a.text("Forget saved sign-in", 13, MainActivity.BAD, true);
         forget.setGravity(Gravity.CENTER);
-        forget.setMinHeight(a.dp(40));
+        forget.setMinHeight(a.dp(48));
         forget.setPadding(a.dp(8), a.dp(10), a.dp(8), a.dp(4));
         Glass.pressable(forget);
         forget.setOnClickListener(v -> confirmForgetLogin());
@@ -303,7 +308,7 @@ final class CampusTab {
         return !code.equalsIgnoreCase(normalized);
     }
 
-    private String courseName(String code, String portalName) {
+    String courseName(String code, String portalName) {
         return hasPortalTitle(code, portalName) ? portalName.trim() : courseCatalog().optString(code, code);
     }
 
@@ -560,7 +565,7 @@ final class CampusTab {
         if (any) {
             TextView del = a.text("Delete saved AUMS records", 13, MainActivity.BAD, true);
             del.setGravity(Gravity.CENTER);
-            del.setMinHeight(a.dp(40));
+            del.setMinHeight(a.dp(48));
             del.setPadding(a.dp(8), a.dp(10), a.dp(8), a.dp(2));
             Glass.pressable(del);
             del.setOnClickListener(v -> confirmDelete());
@@ -605,21 +610,29 @@ final class CampusTab {
     // ------------------------------------------------------------------------------------------ class attendance
 
     private void classAttendance(LinearLayout list) {
-        List<Map<String, String>> day = CampusStore.records(p.getString("campus_day", null));
-        List<Map<String, String>> monthly = CampusStore.records(p.getString("campus_monthly", null));
-        list.addView(header("Class attendance by day", day.isEmpty() ? null : p.getLong("campus_day_time", 0)));
-        if (day.isEmpty()) {
+        String scope = CampusStore.scope(p);
+        String term = p.getString("attendance.term.name", MainActivity.currentTermName());
+        if (p.contains("campus_day") || p.contains("campus_monthly")) {
+            list.addView(button("Review earlier attendance", false, v -> reviewLegacy(scope, term)));
+        }
+        List<Map<String, String>> day = CampusStore.records(p.getString("campus_day" + scope, null));
+        List<Map<String, String>> monthly = CampusStore.records(p.getString("campus_monthly" + scope, null));
+        list.addView(header("Class attendance · " + term, day.isEmpty() ? null : p.getLong("campus_day_time" + scope, 0)));
+        if (day.isEmpty() && !p.contains(DAY_MONTH + scope)) {
             list.addView(hint("No day-wise data yet. Open your day-wise or monthly attendance page and tap \u201CUse this page\u201D."));
         } else {
             TreeSet<String> months = new TreeSet<>(Collections.reverseOrder());
             for (Map<String, String> m : day) months.add(m.get("date").substring(0, 7));
             String now = new SimpleDateFormat("yyyy-MM", Locale.ROOT).format(new Date());
-            month = AttendanceTerm.resolveMonth(months, p.getString(DAY_MONTH, null), now);
+            month = AttendanceTerm.preferredMonth(p.getString(DAY_MONTH + scope, null), now);
+            months.add(now);
+            months.add(month);
             list.addView(monthChips(months));
 
             List<Map<String, String>> rows = new ArrayList<>();
             for (Map<String, String> m : day) if (m.get("date").startsWith(month)) rows.add(m);
-            monthTotals(list, rows);
+            if (rows.isEmpty()) list.addView(hint("No attendance data available for " + monthName(month) + "."));
+            else monthTotals(list, rows);
             TreeMap<String, List<Map<String, String>>> byDay = new TreeMap<>(Collections.reverseOrder());
             for (Map<String, String> m : rows) {
                 List<Map<String, String>> l = byDay.get(m.get("date"));
@@ -627,10 +640,10 @@ final class CampusTab {
                 l.add(m);
             }
             for (Map.Entry<String, List<Map<String, String>>> e : byDay.entrySet()) list.addView(dayCard(e.getKey(), e.getValue()));
-            missed(list, rows);
+            if (!rows.isEmpty()) missed(list, rows);
         }
         if (!monthly.isEmpty()) {
-            list.addView(header("Monthly totals", p.getLong("campus_monthly_time", 0)));
+            list.addView(header("Monthly totals", p.getLong("campus_monthly_time" + scope, 0)));
             TreeMap<String, List<Map<String, String>>> byMonth = new TreeMap<>(Collections.reverseOrder());
             for (Map<String, String> m : monthly) {
                 List<Map<String, String>> l = byMonth.get(m.get("month"));
@@ -639,6 +652,27 @@ final class CampusTab {
             }
             for (Map.Entry<String, List<Map<String, String>>> e : byMonth.entrySet()) list.addView(monthlyCard(e.getKey(), e.getValue()));
         }
+    }
+
+    private void reviewLegacy(String scope, String term) {
+        java.util.TreeSet<String> dates = new java.util.TreeSet<>();
+        for (Map<String,String> row : CampusStore.records(p.getString("campus_day", null))) {
+            String date = row.get("date");
+            if (date != null && date.length() >= 7) dates.add(date.substring(0, 7));
+        }
+        GlassDialog.show(a, new android.app.AlertDialog.Builder(a).setTitle("Earlier attendance")
+                .setMessage("Saved before semester tracking. Months: " + android.text.TextUtils.join(", ", dates)
+                        + ". Only link these records if they all belong to " + term + ". Existing semester records are kept.")
+                .setNegativeButton("Cancel", null).setPositiveButton("Link to semester", (d, w) -> {
+                    SharedPreferences.Editor edit = p.edit();
+                    for (String key : new String[]{"campus_day", "campus_monthly", DAY_MONTH}) {
+                        if (!p.contains(key) || p.contains(key + scope)) continue;
+                        edit.putString(key + scope, p.getString(key, null)).remove(key);
+                        if (p.contains(key + "_time")) edit.putLong(key + "_time" + scope, p.getLong(key + "_time", 0));
+                    }
+                    edit.apply();
+                    render(false);
+                }));
     }
 
     private View monthChips(Set<String> months) {
@@ -658,7 +692,7 @@ final class CampusTab {
             c.setSelected(sel);
             if (sel) c.post(() -> sv.scrollTo(Math.max(0, c.getLeft() - (sv.getWidth() - c.getWidth()) / 2), 0));
             c.setOnClickListener(v -> {
-                p.edit().putString(DAY_MONTH, m).apply();
+                p.edit().putString(DAY_MONTH + CampusStore.scope(p), m).apply();
                 render(false);
             });
             LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(-2, -2);

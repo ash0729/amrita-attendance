@@ -13,10 +13,11 @@ android {
 
     defaultConfig {
         applicationId 'com.ash.attendance'
+        testInstrumentationRunner 'com.ash.attendance.AcademicChecks'
         minSdk 26
         targetSdk 34
-        versionCode 13
-        versionName '2.2'
+        versionCode 14
+        versionName '2.3'
         ndk { abiFilters 'arm64-v8a' }
         manifestPlaceholders = [attendanceLabel: '@string/app_name']
         // Drop locale resources we do not ship, trimming the GeckoView payload.
@@ -60,6 +61,7 @@ android {
     }
 
     sourceSets {
+        androidTest.java.srcDirs = ["srcAndroidTest"]
         main {
             manifest.srcFile 'AndroidManifest.xml'
             java.srcDirs = ['src']
@@ -98,6 +100,7 @@ tasks.register('prepareEmbeddedFeedback', Sync) {
     from('browser/geckoview/portal-login.js')
     from('catalog/course-lookup.json')
     from('browser/geckoview/aums-core.js')
+    from('browser/geckoview/aums-study.js')
     from('browser/geckoview/aums-mobile.js')
     from('browser/geckoview/aums-records.js')
     from('browser/geckoview/aums-login.js')

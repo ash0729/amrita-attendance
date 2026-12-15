@@ -92,17 +92,20 @@ public final class BrowserActivity extends Activity {
         if (runtime == null) {
             Context app = context.getApplicationContext();
             runtime = GeckoRuntime.create(app, new GeckoRuntimeSettings.Builder().loginAutofillEnabled(true).build());
-            runtime.setAutocompleteStorageDelegate(new AumsAutofill(app));
+
         }
         return runtime;
     }
 
-    static GeckoSession newSession() {
-        return new GeckoSession(new GeckoSessionSettings.Builder().userAgentOverride(CHROME_UA).build());
+    static GeckoSession newSession(String profile) {
+        GeckoSessionSettings.Builder builder = new GeckoSessionSettings.Builder().userAgentOverride(CHROME_UA);
+        if (!profile.isEmpty()) builder.contextId(profile);
+        return new GeckoSession(builder.build());
     }
 
     @Override public void onCreate(Bundle state) {
         super.onCreate(state);
+        downloads.restoreState(state);
         getWindow().setSoftInputMode(WindowManager.LayoutParams.SOFT_INPUT_ADJUST_RESIZE);
         MainActivity.applyTheme(this); // the process may start here, so the palette may not be set yet
         buildUi();
@@ -112,6 +115,7 @@ public final class BrowserActivity extends Activity {
         String firstUrl = normalized == null ? MainActivity.URL : normalized;
         attendanceRouteRequested = isAttendancePage(firstUrl);
         requestedAttendanceUrl = attendanceRouteRequested ? firstUrl : null;
+        runtime(this).setAutocompleteStorageDelegate(new AumsAutofill(this));
         runtime(this).getWebExtensionController().ensureBuiltIn(FEEDBACK_EXTENSION, FEEDBACK_EXTENSION_ID)
                 .accept(builtIn -> {
                     if (isDestroyed() || isFinishing()) return;
@@ -259,7 +263,7 @@ public final class BrowserActivity extends Activity {
     }
 
     private GeckoSession createSession() {
-        GeckoSession configured = newSession();
+        GeckoSession configured = newSession(AcademicProfile.id(this));
         configured.setContentDelegate(new GeckoSession.ContentDelegate() {
             @Override public void onExternalResponse(GeckoSession current, org.mozilla.geckoview.WebResponse response) {
                 if (current == session) downloads.receive(response);
@@ -369,6 +373,11 @@ public final class BrowserActivity extends Activity {
             configured.getWebExtensionController().setMessageDelegate(extension, new WebExtension.MessageDelegate() {
                 @Override public GeckoResult<Object> onMessage(String nativeApp, Object message,
                         WebExtension.MessageSender sender) {
+                    if ("browser".equals(nativeApp) && sender.session == session
+                            && message instanceof JSONObject study && "aumsStudy".equals(study.optString("type"))
+                            && isAumsPage(sender.url)) {
+                        return GeckoResult.fromValue(AcademicStudy.capture(BrowserActivity.this, sender.url, study));
+                    }
                     // AUMS result pages sit in a child frame, so this branch does not require a top-level sender.
                     if ("browser".equals(nativeApp) && sender.session == session && message instanceof JSONObject
                             && "aumsRecord".equals(((JSONObject) message).optString("type"))) {
@@ -810,6 +819,11 @@ public final class BrowserActivity extends Activity {
         if (back != null) { back.setEnabled(backAvailable); back.setAlpha(backAvailable ? 1f : 0.35f); }
     }
 
+    @Override protected void onSaveInstanceState(Bundle state) {
+        super.onSaveInstanceState(state);
+        downloads.saveState(state);
+    }
+
     @Override protected void onActivityResult(int requestCode, int resultCode, Intent data) {
         super.onActivityResult(requestCode, resultCode, data);
         if (requestCode == BrowserPrompts.FILE_REQUEST) prompts.onFileResult(resultCode, data);
@@ -838,11 +852,12 @@ public final class BrowserActivity extends Activity {
     }
 
     @Override public void onDestroy() {
+        if (runtime != null) runtime.setAutocompleteStorageDelegate(null);
         if (browser != null) browser.releaseSession();
         if (session != null && session.isOpen()) session.close();
         for (Opener opener : openers) if (opener.session().isOpen()) opener.session().close();
         openers.clear();
-        downloads.clear();
+        downloads.destroy();
         super.onDestroy();
     }
 
