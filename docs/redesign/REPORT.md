@@ -108,3 +108,35 @@ Browser captures include [dark courses](courses-dark-360.png), [light courses](c
 - The current store exposes one published CGPA, no reliable programme or full student name, and no remote file sizes in the native study snapshot. Semester deltas, programme labels and remote sizes are omitted. A future bridge could expose stable course-to-term identifiers and verified file sizes. Attendance and enrollment are not automatically joined by code. No eligibility, notice or attendance values are fabricated.
 - A live device still needs TalkBack traversal, keyboard and switch focus, 200% scaling with the keyboard open, landscape and split screen, system animation removal, system bars and launcher masks. Check real sign-in and expiry, account switching, term refresh, actual AUMS course titles, offline restart, downloads and sharing, both feedback flows, notifications, upgrade prompts and installer return. Hardware-backed sign-in, live portal behavior and Android instrumentation remain unverified.
 - Round 2 began at `b77b41f` on `feature/editorial-redesign`. The shared object store was writable, but the linked worktree index was mounted read-only. Approval requests failed. Commits were preserved at `refs/redesign/round2` with an alternate index under `build/round2.git` and exported to `build/editorial-round2.bundle`. The checked-out files contain the changes. The checked-out ref was left at the baseline to avoid staging reverse changes against the read-only index. Nothing was pushed.
+
+## Round 3
+
+Home rows, attendance heroes, target labels, Campus summaries, academic alerts in the dashboard and browser download progress now show percentages to one decimal place. [Campus Hub](dark-campus.png) quotes “Use this page”. Semester captions use the short year range and season across Home, Campus, AUMS, [Course Info](dark-course-info.png), the calculator and browser import action. Original labels still drive storage, term matching and course identity.
+
+Empty libraries hide filters. An empty course explains what can be saved immediately above “Add to this course”. Filters stay accessible when only the current filter has no matches. See [dark](dark-empty-resources.png), [light](light-empty-resources.png), [compact](compact-empty-resources.png) and [200%](large-empty-resources.png) captures.
+
+### Saved theme checks
+
+Each test starts the activity with the preset already saved. The hero and selected bottom navigation use white on a solid fill in both modes. The selected course tab uses the mode-specific foreground on the page background. Ratios below are calculated from the opaque palette values and rounded to two decimals. The minimum required for text is 4.5 to 1.
+
+| Preset | Hero and navigation | Light tab | Dark tab | Web fill with white | Course renders |
+| --- | ---: | ---: | ---: | ---: | --- |
+| Editorial Contrast | 8.70 | 8.27 | 10.54 | 8.70 | [light](preset-day-editorial.png) · [dark](preset-night-editorial.png) |
+| Classic | 6.70 | 6.37 | 9.72 | 7.02 | [light](preset-day-classic.png) · [dark](preset-night-classic.png) |
+| Amrita crimson | 7.70 | 7.32 | 7.24 | 7.70 | [light](preset-day-crimson.png) · [dark](preset-night-crimson.png) |
+| Blue | 7.14 | 6.78 | 7.49 | 7.14 | [light](preset-day-blue.png) · [dark](preset-night-blue.png) |
+| Orange | 6.83 | 6.49 | 9.72 | 6.83 | [light](preset-day-orange.png) · [dark](preset-night-orange.png) |
+| Green | 7.15 | 6.79 | 10.22 | 7.07 | [light](preset-day-green.png) · [dark](preset-night-green.png) |
+| Purple | 6.48 | 6.16 | 7.76 | 6.48 | [light](preset-day-purple.png) · [dark](preset-night-purple.png) |
+| Teal | 7.21 | 6.85 | 10.57 | 7.21 | [light](preset-day-teal.png) · [dark](preset-night-teal.png) |
+| Pink | 7.05 | 6.70 | 7.56 | 7.05 | [light](preset-day-pink.png) · [dark](preset-night-pink.png) |
+| Graphite | 10.54 | 10.02 | 12.35 | 10.54 | [light](preset-day-graphite.png) · [dark](preset-night-graphite.png) |
+
+### Round 3 verification and handoff
+
+- `./test.sh` passed all ten Java suites and the JavaScript checks. Chromium passed feedback 8/8, core 37/37, login 3/3, mobile 36/36, records 13/13 and study 13/13 on port 9176.
+- All six Robolectric tests passed with 88 native renders. Four screen configurations cover empty and filtered lists, adding an item, saved site terms and the existing interaction checks. Two preset sweeps check the actual hero, navigation, selected chip and course tab colors. Existing tokens passed without changing saved preferences.
+- The side-by-side debug build passed and apksigner verified it. APK SHA-256 is `97fe5a8b48fe66d7bf240f0dfb90e0d63b21a4de0d7a5e82336ea39bb87b91fb`.
+- Browser record cards show exam scores and GPAs. They do not calculate attendance percentages. Original portal tables retain their source values. If those need rounding too, the portal script owner would need to format the displayed cells separately from captured data. GeckoView scripts and browser navigation and session logic are unchanged.
+- No adb or device use. Verify a real upgrade with Green saved, TalkBack, live portal pages and semester switching on the phone.
+- The linked index was read-only and elevation failed. The worktree remains on `feature/editorial-redesign` at `ac431cd`. The commits are in `build/editorial-round3.bundle` at `refs/redesign/round3`. Nothing was pushed.
