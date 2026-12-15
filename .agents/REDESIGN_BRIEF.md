@@ -82,3 +82,19 @@ The bar is still "the official app looks bad next to this". Fix these, then do y
    pull-to-refresh where a refresh exists, haptics only where meaningful.
 7. Re-render all screenshots (dark, light, 200%) and update docs/redesign/REPORT.md with a "Round 2" section.
 Commit as you go (git now works: the shared .git directory is writable for you). Do not use adb or the phone.
+
+## Round 3 — findings from Claude's check on the physical phone with real data (Editorial Contrast, dark)
+
+Round 2 looks very good on device: full-screen course page, underline tabs, native picker, Back returns Home. Fix these
+remaining inconsistencies, then re-check every screen for the same class of mistake:
+1. Percent precision differs: Home course rows show "100.00%", the hero and course page show "100.0%" / "96.5%".
+   Use one format everywhere (one decimal), including Campus/AUMS lists and the browser cards.
+2. Campus Hub hero copy "Tap Use this page in the browser to keep a copy here." — the button name must be quoted
+   (“Use this page”), consistent with the empty-state copy below it.
+3. Course Info "Course sites · 2026-2027 Even Semester" vs "2026-27 Even Sem" elsewhere: show terms in one format
+   in native UI (keep the portal's own text only where it is quoted as the source).
+4. Resources empty state: "Add to this course" sits above the filter chips with no context; put the add action after
+   the empty-state text (or as a trailing icon in the section header) and do not show filter chips when there are no items.
+5. Users upgrading keep their old theme preference (this phone kept "Green"). Keep their choice, but make sure every
+   preset (Classic … Graphite) renders the new screens with correct contrast — check the hero cards and selected tabs.
+Same rules: keep all suites green, commit with git (if the index is blocked, a bundle again), update REPORT.md "Round 3".
