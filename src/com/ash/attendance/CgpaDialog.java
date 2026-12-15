@@ -62,15 +62,15 @@ final class CgpaDialog {
             plan = currentDraft();
         }
         content = column();
-        content.setPadding(dp(Glass.GUTTER), dp(6), dp(Glass.GUTTER), dp(10));
+        content.setPadding(dp(Glass.GUTTER), dp(Glass.TRACK), dp(Glass.GUTTER), dp(Glass.GAP));
         scroll = new ScrollView(activity);
         scroll.setVerticalScrollBarEnabled(false);
         scroll.addView(content);
-        result = Glass.tnum(label("", 14));
+        result = Glass.tnum(label("", Glass.LABEL));
         result.setTypeface(Glass.semibold());
         result.setTextColor(MainActivity.ON_SEL);
         result.setBackground(Glass.selected(activity, Glass.RADIUS_CARD));
-        result.setPadding(dp(14), dp(10), dp(14), dp(10));
+        result.setPadding(dp(Glass.PAD), dp(Glass.GAP), dp(Glass.PAD), dp(Glass.GAP));
         result.setAccessibilityLiveRegion(View.ACCESSIBILITY_LIVE_REGION_POLITE);
     }
 
@@ -89,7 +89,7 @@ final class CgpaDialog {
         LinearLayout container = column();
         container.addView(scroll, new LinearLayout.LayoutParams(-1, 0, 1f));
         LinearLayout.LayoutParams rlp = new LinearLayout.LayoutParams(-1, -2);
-        rlp.setMargins(dp(Glass.GUTTER), dp(6), dp(Glass.GUTTER), dp(Glass.XS));
+        rlp.setMargins(dp(Glass.GUTTER), dp(Glass.TRACK), dp(Glass.GUTTER), dp(Glass.XS));
         if (!Glass.narrow(activity)) container.addView(result, rlp);
         render();
         AlertDialog dialog = new AlertDialog.Builder(activity)
@@ -223,7 +223,7 @@ final class CgpaDialog {
         content.addView(dim(plan.numeric ? "Use your programme’s published points. Letters are excluded."
                 : "Failed courses count. Omit non-GPA courses. Rounded SGPA inputs can affect the estimate."));
         LinearLayout goal = card();
-        goal.addView(label("Target CGPA", 15));
+        goal.addView(label("Target CGPA", Glass.BODY));
         LinearLayout fields = line();
         field(fields, "Goal", entry("0–10", "Target CGPA", true, plan.target, s -> { plan.target = s; changed(); }));
         remaining = entry("Credits", "Remaining credits", true, plan.remaining, s -> { plan.remaining = s; changed(); });
@@ -286,12 +286,12 @@ final class CgpaDialog {
     private LinearLayout semester(Term t) {
         LinearLayout panel = card(), head = line(), modes = line();
         head.setGravity(Gravity.CENTER_VERTICAL);
-        TextView heading = label(t.label, 15);
-        heading.setTypeface(Glass.semibold());
+        TextView heading = label(t.label, Glass.SECTION);
+        Glass.section(heading);
         weighted(head, heading, 1);
         TextView bySgpa = segTab("SGPA"), byCourse = segTab("Courses");
         modes.setBackground(Glass.surface(activity, Glass.RADIUS_CONTROL));
-        modes.setPadding(dp(3), dp(3), dp(3), dp(3));
+        modes.setPadding(dp(Glass.XS), dp(Glass.XS), dp(Glass.XS), dp(Glass.XS));
         modes.addView(bySgpa, new LinearLayout.LayoutParams(-2, -2));
         modes.addView(byCourse, new LinearLayout.LayoutParams(-2, -2));
         head.addView(modes);
@@ -336,7 +336,7 @@ final class CgpaDialog {
         String kind = r.changed() && !r.grade.isEmpty() ? " · Predicted" : "";
         TextView caption = dim(name + " · " + origin + kind);
         caption.setTextSize(Glass.META);
-        caption.setPadding(0, dp(Glass.GAP), 0, dp(3));
+        caption.setPadding(0, dp(Glass.GAP), 0, dp(Glass.XS));
         panel.addView(caption);
         LinearLayout fields = line();
         fields.setGravity(Gravity.CENTER_VERTICAL);
@@ -393,17 +393,13 @@ final class CgpaDialog {
 
     private LinearLayout card() {
         LinearLayout panel = column();
-        panel.setBackground(Glass.card(activity, Glass.RADIUS_CARD));
-        panel.setPadding(dp(14), dp(Glass.PAD), dp(14), dp(Glass.PAD));
-        LinearLayout.LayoutParams plp = new LinearLayout.LayoutParams(-1, -2);
-        plp.setMargins(0, dp(5), 0, dp(5));
-        panel.setLayoutParams(plp);
+        Glass.cardLayout(panel);
         return panel;
     }
 
     private void field(LinearLayout pair, String title, EditText edit) {
         LinearLayout col = column();
-        col.setPadding(0, dp(Glass.GAP), 0, dp(6));
+        col.setPadding(0, dp(Glass.GAP), 0, dp(Glass.TRACK));
         col.addView(fieldLabel(title));
         col.addView(edit);
         weighted(pair, col, 1);
@@ -449,7 +445,7 @@ final class CgpaDialog {
     private TextView fieldLabel(String text) {
         TextView v = dim(text);
         v.setTextSize(Glass.META);
-        v.setPadding(dp(2), 0, 0, dp(Glass.XS));
+        v.setPadding(dp(Glass.RULE), 0, 0, dp(Glass.XS));
         return v;
     }
 
@@ -480,14 +476,7 @@ final class CgpaDialog {
     private TextView tonalButton(String title) {
         TextView v = new TextView(activity);
         v.setText(title);
-        v.setTextSize(Glass.CAPTION);
-        v.setTypeface(Glass.medium());
-        v.setTextColor(MainActivity.ACCENT);
-        v.setGravity(Gravity.CENTER);
-        v.setMinHeight(dp(Glass.TARGET));
-        v.setPadding(dp(Glass.PAD), dp(Glass.GAP), dp(Glass.PAD), dp(Glass.GAP));
-        v.setBackground(Glass.surface(activity, Glass.RADIUS_CONTROL));
-        Glass.pressable(v);
+        Glass.control(v, false, false);
         return v;
     }
 
@@ -500,7 +489,7 @@ final class CgpaDialog {
     }
 
     private TextView dim(String text) {
-        TextView v = label(text, 13);
+        TextView v = label(text, Glass.CAPTION);
         v.setTextColor(MainActivity.DIM);
         return v;
     }

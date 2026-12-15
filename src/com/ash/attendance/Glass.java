@@ -32,9 +32,10 @@ final class Glass {
     static ThemeColors.Palette palette = ThemeColors.NIGHT;
     static int fill = ThemeColors.byId(null).lightAccent;
     static final int XS = 4, GAP = 8, PAD = 12, INSET = 16, GUTTER = 18, ROOM = 24, TARGET = 48;
+    static final int TRACK = 6, ICON = 20, TILE_ICON = 30;
     static final int PAGE_WIDTH = 620, PAGE_TITLE = 26, RULE = 2;
     static final int META = 12, CAPTION = 13, LABEL = 14, BODY = 15, LEAD = 16,
-            SECTION = 22, DISPLAY = 34, NUMBER = 42;
+            SECTION = 18, HERO = 22, DISPLAY = 34, NUMBER = 42;
     static final int PRESS_MS = 80, ENTER_MS = 160;
     private static final DecelerateInterpolator EASE = new DecelerateInterpolator();
     static final float RADIUS_CARD = 18, RADIUS_SHEET = 20, RADIUS_CONTROL = 12, RADIUS_TAG = 8, RADIUS_PILL = 99;
@@ -62,6 +63,36 @@ final class Glass {
         view.setTextSize(size);
         view.setLineSpacing(0, 1);
         if (Build.VERSION.SDK_INT >= 28) view.setAccessibilityHeading(true);
+    }
+
+    static void section(TextView view) {
+        view.setTextSize(SECTION);
+        view.setTypeface(semibold());
+        if (Build.VERSION.SDK_INT >= 28) view.setAccessibilityHeading(true);
+    }
+
+    static void control(TextView view, boolean selected, boolean chip) {
+        Context c = view.getContext();
+        float radius = chip ? RADIUS_PILL : RADIUS_CONTROL;
+        view.setTextSize(LABEL);
+        view.setTextColor(selected ? MainActivity.ON_SEL : MainActivity.TXT);
+        view.setTypeface(selected ? semibold() : medium());
+        view.setGravity(Gravity.CENTER);
+        int side = dp(c, chip ? PAD : INSET);
+        view.setPadding(side, dp(c, GAP), side, dp(c, GAP));
+        view.setBackground(selected ? selected(c, radius) : surface(c, radius));
+        if (chip) view.setSelected(selected);
+        pressable(view);
+    }
+
+    static void cardLayout(LinearLayout panel) {
+        Context c = panel.getContext();
+        int pad = dp(c, INSET);
+        panel.setPadding(pad, pad, pad, pad);
+        panel.setBackground(card(c, RADIUS_CARD));
+        LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(-1, -2);
+        lp.setMargins(0, dp(c, XS), 0, dp(c, XS));
+        panel.setLayoutParams(lp);
     }
 
     static final int IC_ATTENDANCE = 0, IC_CAMPUS = 1, IC_FEEDBACK = 2,
@@ -425,13 +456,13 @@ final class Glass {
             row = new LinearLayout(c);
             row.setOrientation(HORIZONTAL);
             row.setBaselineAligned(false);
-            row.setPadding(dp(c, Glass.GAP), dp(c, 6), dp(c, Glass.GAP), dp(c, 6));
+            row.setPadding(dp(c, Glass.GAP), dp(c, TRACK), dp(c, Glass.GAP), dp(c, TRACK));
             addView(row, new LayoutParams(-1, -2));
         }
 
         void setBottomInset(int bottomPx) {
             Context c = getContext();
-            row.setPadding(dp(c, Glass.GAP), dp(c, 6), dp(c, Glass.GAP), dp(c, 6) + bottomPx);
+            row.setPadding(dp(c, Glass.GAP), dp(c, TRACK), dp(c, Glass.GAP), dp(c, TRACK) + bottomPx);
         }
 
         void add(String label, int kind, View.OnClickListener onClick) {
@@ -457,7 +488,10 @@ final class Glass {
             item.addView(t);
 
             item.setContentDescription(label);
-            item.setOnClickListener(onClick);
+            item.setOnClickListener(v -> {
+                if (!v.isSelected()) v.performHapticFeedback(android.view.HapticFeedbackConstants.KEYBOARD_TAP);
+                onClick.onClick(v);
+            });
             pressable(item);
             row.addView(item, new LinearLayout.LayoutParams(0, -1, 1));
             indicators.add(item);

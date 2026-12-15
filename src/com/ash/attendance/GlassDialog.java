@@ -24,12 +24,12 @@ final class GlassDialog {
 
     static void style(Context c, AlertDialog d) {
         if (d.getWindow() != null)
-            d.getWindow().setBackgroundDrawable(new InsetDrawable(Glass.sheet(c), Glass.dp(c, 14)));
+            d.getWindow().setBackgroundDrawable(new InsetDrawable(Glass.sheet(c), Glass.dp(c, Glass.PAD)));
         int titleId = c.getResources().getIdentifier("alertTitle", "id", "android");
         TextView title = titleId == 0 ? null : d.findViewById(titleId);
         if (title != null) {
             title.setTextColor(MainActivity.TXT);
-            Glass.heading(title, Glass.SECTION);
+            Glass.section(title);
             title.setSingleLine(false);
             title.setMaxLines(Integer.MAX_VALUE);
             title.setEllipsize(null);
@@ -49,6 +49,7 @@ final class GlassDialog {
             b.setMinHeight(Glass.dp(c, Glass.TARGET));
             b.setMinimumWidth(Glass.dp(c, Glass.TARGET));
             b.setStateListAnimator(null);
+            Glass.pressable(b);
         }
     }
 
@@ -79,9 +80,9 @@ final class GlassDialog {
                 row.setMinimumHeight(Glass.dp(c, Glass.TARGET));
                 if (on) {
                     row.setBackground(new InsetDrawable(Glass.selected(c, Glass.RADIUS_CONTROL),
-                            Glass.dp(c, 10), Glass.dp(c, 2), Glass.dp(c, 10), Glass.dp(c, 2)));
+                            Glass.dp(c, Glass.PAD), Glass.dp(c, Glass.RULE), Glass.dp(c, Glass.PAD), Glass.dp(c, Glass.RULE)));
                 }
-                row.setPadding(Glass.dp(c, 22), Glass.dp(c, 10), Glass.dp(c, 22), Glass.dp(c, 10));
+                row.setPadding(Glass.dp(c, Glass.ROOM), Glass.dp(c, Glass.PAD), Glass.dp(c, Glass.ROOM), Glass.dp(c, Glass.PAD));
 
                 TextView t = new TextView(c);
                 t.setTextSize(Glass.BODY);

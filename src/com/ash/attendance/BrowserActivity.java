@@ -142,7 +142,7 @@ public final class BrowserActivity extends Activity {
 
         LinearLayout toolbar = new LinearLayout(this);
         toolbar.setGravity(Gravity.CENTER_VERTICAL);
-        toolbar.setPadding(dp(6), dp(5), dp(6), dp(5));
+        toolbar.setPadding(dp(Glass.TRACK), dp(Glass.XS), dp(Glass.TRACK), dp(Glass.XS));
         toolbar.setBackground(Glass.card(this, Glass.RADIUS_CARD));
 
         View close = Glass.iconButton(this, Glass.IC_CLOSE, MainActivity.TXT, "Close browser", v -> finish());
@@ -177,7 +177,7 @@ public final class BrowserActivity extends Activity {
             return false;
         });
         LinearLayout.LayoutParams addressParams = new LinearLayout.LayoutParams(0, -2, 1);
-        addressParams.setMargins(dp(6), 0, dp(6), 0);
+        addressParams.setMargins(dp(Glass.TRACK), 0, dp(Glass.TRACK), 0);
         toolbar.addView(address, addressParams);
 
         View menu = Glass.iconButton(this, Glass.IC_MORE, MainActivity.TXT,
@@ -215,7 +215,7 @@ public final class BrowserActivity extends Activity {
         externalHint = new TextView(this);
         externalHint.setTextColor(MainActivity.DIM);
         externalHint.setTextSize(Glass.CAPTION);
-        externalHint.setPadding(dp(20), dp(Glass.XS), dp(20), 0);
+        externalHint.setPadding(dp(Glass.ICON), dp(Glass.XS), dp(Glass.ICON), 0);
         externalHint.setVisibility(View.GONE);
         root.addView(externalHint);
         external = accentButton("Open in Chrome or Edge", "Open in Chrome or Edge");
@@ -230,7 +230,7 @@ public final class BrowserActivity extends Activity {
         progress.setProgressTintList(android.content.res.ColorStateList.valueOf(MainActivity.ACCENT));
         progress.setIndeterminateTintList(android.content.res.ColorStateList.valueOf(MainActivity.ACCENT));
         progress.setVisibility(View.GONE);
-        root.addView(progress, new LinearLayout.LayoutParams(-1, dp(2)));
+        root.addView(progress, new LinearLayout.LayoutParams(-1, dp(Glass.RULE)));
 
         browser = new GeckoView(this);
         root.addView(browser, new LinearLayout.LayoutParams(-1, 0, 1));

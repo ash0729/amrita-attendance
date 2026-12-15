@@ -885,7 +885,7 @@ body.Mrphs-portal, body:has(#aamx-bar, #aamx-res, #aamx-course, #aamx-courses, #
   color: var(--ec-ink); margin: 16px; padding: 16px; background: var(--ec-card);
   border: 1px solid var(--ec-edge); border-radius: 18px; overflow-wrap: anywhere;
 }
-.Mrphs-portal #content > .portal-main h2 { font: 600 1.25rem Georgia, serif; margin: 8px 0; color: var(--ec-ink); }
+.Mrphs-portal #content > .portal-main h2 { font: 600 1.125rem/1.3 system-ui, sans-serif; margin: 8px 0; color: var(--ec-ink); }
 /* Sakai's main#content is a flex container: without this, Gecko can shrink our panels below their content and the next
    portlet column draws over the last course tiles. */
 #aamx-courses, #aamx-course, #aamx-banner, #aamx-expired { flex: 0 0 auto !important; width: 100% !important; min-height: min-content !important; box-sizing: border-box; }
@@ -950,8 +950,17 @@ body.Mrphs-portal, body:has(#aamx-bar, #aamx-res, #aamx-course, #aamx-courses, #
 .aamx-row .aamx-actions button { min-height: 48px; }
 .aamx-actions { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 8px; }
 
-#aamx-courses h2, #aamx-course h2, #aamx-expired h2, #aamx-title-dialog h2 {
+#aamx-courses h2, #aamx-course h2, #aamx-expired h2 {
   font: 600 1.7rem/1.18 Georgia, serif; color: var(--ec-ink); letter-spacing: -.02em;
+}
+#aamx-title-dialog h2 { font: 600 1.125rem/1.3 system-ui, sans-serif; color: var(--ec-ink); }
+@media (prefers-reduced-motion: no-preference) {
+  :is(#aamx-bar, #aamx-course, #aamx-res, #aamx-courses, #aamx-title-dialog) button {
+    transition: transform 160ms ease-out;
+  }
+  :is(#aamx-bar, #aamx-course, #aamx-res, #aamx-courses, #aamx-title-dialog) button:active {
+    transform: scale(.985); transition-duration: 80ms;
+  }
 }
 .aamx-tile { padding: 16px 12px !important; align-items: flex-start; text-align: start; }
 .aamx-tile-title { font-size: 1rem; font-weight: 600; }
@@ -976,7 +985,7 @@ html.aamr-phone #aamr-view .aamr-box, html.aamr-phone #aamr-fetch-all {
   height: auto !important; min-height: 48px;
 }
 html.aamr-phone #aamr-view, html.aamr-phone #aamr-view .aamr-grade { color: var(--ec-ink); }
-html.aamr-phone #aamr-view .aamr-h { font: 600 1.4rem Georgia, serif; color: var(--ec-link); }
+html.aamr-phone #aamr-view .aamr-h { font: 600 1.125rem/1.3 system-ui, sans-serif; color: var(--ec-link); }
 html.aamr-phone #aamr-view .aamr-name { color: var(--ec-link); }
 html.aamr-phone.aamx-aums .aamr-field, #aamr-view :is(.aamr-meta,.aamr-note,.aamr-np) { color: var(--ec-muted) !important; }
 html.aamr-phone #aamr-fetch-all:disabled { opacity: 1; color: var(--ec-muted) !important; }
