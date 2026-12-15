@@ -118,6 +118,9 @@
     if (timer) { removeEventListener('resize', schedule); removeEventListener('load', schedule); timer = null; }
     document.documentElement.classList.remove('aamx-fit');
     for (const id of FIT_IDS) document.documentElement.style.removeProperty('--aamx-top-' + id);
+    for (const [f, v] of scrollingSaved) f.setAttribute('scrolling', v);
+    scrollingSaved.clear();
+    cancelCourses();
     for (const [el, props] of saved) {
       for (const p of Object.keys(props)) {
         el.style.removeProperty(p);
@@ -172,7 +175,14 @@
   let homeTimer = 0;
   const HOME_KEY = 'aamx-home-at';
   const HOME_WAIT_MS = 4000;
+  // A newer navigation (another bar button, Original layout) supersedes a Courses request still waiting for Sakai.
+  function cancelCourses() {
+    clearTimeout(homeTimer);
+    homeTimer = 0;
+    try { sessionStorage.removeItem(HOME_KEY); } catch (e) { /* storage blocked */ }
+  }
   function goCourses() {
+    cancelCourses();
     const main = document.getElementById('maincontentframe');
     let mainDoc = null;
     try { mainDoc = main && main.contentDocument; } catch (e) { mainDoc = null; }
@@ -202,9 +212,9 @@
     const row = mk('div', { id: 'aamx-bar-row', class: 'aamx-el' });
     const buttons = [
       ['aamx-btn-courses', 'Courses', goCourses],
-      ['aamx-btn-grades', 'Grades', () => clickSidebar('View Grades')],
-      ['aamx-btn-marks', 'Marks', () => clickSidebar('View Marks')],
-      ['aamx-btn-registration', 'Registration', () => clickSidebar('View Course Registration')]
+      ['aamx-btn-grades', 'Grades', () => { cancelCourses(); clickSidebar('View Grades'); }],
+      ['aamx-btn-marks', 'Marks', () => { cancelCourses(); clickSidebar('View Marks'); }],
+      ['aamx-btn-registration', 'Registration', () => { cancelCourses(); clickSidebar('View Course Registration'); }]
     ];
     for (const [id, label, fn] of buttons) {
       const b = mk('button', { id, type: 'button', class: 'aamx-el' }, label);
@@ -236,6 +246,7 @@
   // sizes these frames to their content with el.style.height, which silently replaces any inline value, and the two
   // resizers fed each other. Only the frame's top offset is passed in, as a custom property on this document.
   const FIT_IDS = ['maincontentframe', 'Iframe1', 'sakaiframeId'];
+  const scrollingSaved = new Map(); // frame -> original scrolling attribute
   function fitFrames() {
     let hosts = false;
     const root = document.documentElement;
@@ -243,6 +254,11 @@
       const f = document.getElementById(id);
       if (!f || f.tagName !== 'IFRAME') continue;
       hosts = true;
+      // The fitted frame's own document scrolls now, so AUMS's scrolling="no" must not stay (restored on teardown).
+      if ((f.getAttribute('scrolling') || '').toLowerCase() === 'no') {
+        if (!scrollingSaved.has(f)) scrollingSaved.set(f, f.getAttribute('scrolling'));
+        f.setAttribute('scrolling', 'auto');
+      }
       const top = Math.max(0, Math.round(f.getBoundingClientRect().top + window.scrollY)) + 'px';
       const name = '--aamx-top-' + id;
       if (root.style.getPropertyValue(name) !== top) { root.style.setProperty(name, top); T('fit', id + ' top=' + top + ' vh=' + innerHeight); }
@@ -403,6 +419,8 @@
         // Only this course's tile changes, and only when its title did; the rest of the list stays as it is.
         const updated = courses.find((x) => x.siteId === c.siteId);
         if (before && before.title === saved.title) { verify.focus(); return; }
+        // Under a search the new title can change whether the course matches: redraw the filtered list.
+        if (input.value.trim()) { draw(); input.focus(); return; }
         const next = updated ? courseTile(updated) : null;
         if (next && wrap.isConnected) wrap.replaceWith(next);
         const refreshedTile = next && (next.matches('.aamx-tile') ? next : next.querySelector('.aamx-tile'));
@@ -421,7 +439,7 @@
         const b = mk('button', { type: 'button', role: 'tab', class: 'aamx-chip-term aamx-el' + (searching ? ' aamx-chip-dim' : ''),
           'aria-label': term || 'Courses', 'aria-selected': on ? 'true' : 'false' }, Core.termChipLabel(term) || 'Courses');
         // Picking a semester ends a search, so the chip's courses show straight away.
-        b.addEventListener('click', () => { input.value = ''; selected = term; savedTerm = term; storeSet('aumsTerm', term); draw(); });
+        b.addEventListener('click', () => { setSearch(''); selected = term; savedTerm = term; storeSet('aumsTerm', term); draw(); });
         chips.appendChild(b);
       }
     }
@@ -450,19 +468,26 @@
     }
     // The search text and, after Back, the list's scroll position survive leaving the list for a course.
     try { input.value = sessionStorage.getItem('aamx-search') || ''; } catch (e) { /* storage blocked */ }
-    input.addEventListener('input', () => {
-      try { sessionStorage.setItem('aamx-search', input.value); } catch (e) { /* storage blocked */ }
-      draw();
-    });
-    addEventListener('pagehide', () => { try { sessionStorage.setItem('aamx-home-y', String(Math.round(scrollY))); } catch (e) { /* blocked */ } });
-    courses = Core.buildCourses(entries, portalTitles);
+    function setSearch(v) {
+      input.value = v;
+      try { sessionStorage.setItem('aamx-search', v); } catch (e) { /* storage blocked */ }
+    }
+    input.addEventListener('input', () => { setSearch(input.value); draw(); });
+    if (!globalThis.__aamxHomeY) {
+      globalThis.__aamxHomeY = true;
+      addEventListener('pagehide', () => {
+        if (!document.getElementById('aamx-courses')) return;
+        try { sessionStorage.setItem('aamx-home-y', String(Math.round(scrollY))); } catch (e) { /* blocked */ }
+      });
+    }    courses = Core.buildCourses(entries, portalTitles);
     terms = [...new Set(courses.map((c) => c.term))];
     selected = Core.pickDefaultTerm(courses, savedTerm);
     draw();
+    // After Back, the list's scroll position returns once the list is complete (after saved titles are drawn).
+    let restoreY = 0;
     try {
       const nav = performance.getEntriesByType('navigation')[0];
-      const y = Number(sessionStorage.getItem('aamx-home-y'));
-      if (nav && nav.type === 'back_forward' && y > 0) scrollTo(0, y);
+      if (nav && nav.type === 'back_forward') restoreY = Number(sessionStorage.getItem('aamx-home-y')) || 0;
     } catch (e) { /* no history information */ }
     storeGetMany(courses.map(c => confirmedTitleKey(c.siteId))).then((titles) => {
       if (!panel.isConnected) return;
@@ -470,6 +495,7 @@
       confirmedTitlesReady = true;
       courses = Core.buildCourses(entries, portalTitles, confirmedTitles);
       draw();
+      if (restoreY > 0) requestAnimationFrame(() => scrollTo(0, restoreY));
     });
   }
 
@@ -672,9 +698,10 @@
   function frameStateOf(f) {
     let st = frameState.get(f);
     if (!st) {
-      st = { lastReloadAt: null, reloadCount: 0, gen: 0, aliveGen: -1, pingedAt: null };
+      // probe: id of the ping sent to the current document; a reply counts only if it echoes it. A load invalidates it.
+      st = { lastReloadAt: null, reloadCount: 0, gen: 0, aliveGen: -1, pingedAt: null, probe: null };
       frameState.set(f, st);
-      f.addEventListener('load', () => { st.gen += 1; st.pingedAt = null; });
+      f.addEventListener('load', () => { st.gen += 1; st.pingedAt = null; st.probe = null; });
     }
     return st;
   }
@@ -695,7 +722,8 @@
       const alive = st.aliveGen === st.gen;
       if (!accessible && !alive && st.pingedAt == null) {
         st.pingedAt = now;
-        try { f.contentWindow.postMessage({ aamx: 'ping' }, pageOrigin); } catch (e) { /* no window yet */ }
+        st.probe = Math.random().toString(36).slice(2);
+        try { f.contentWindow.postMessage({ aamx: 'ping', probe: st.probe }, pageOrigin); } catch (e) { /* no window yet */ }
         continue;
       }
       if (!Core.shouldReloadFrame({ srcAttr, pageOrigin, accessible, documentURI, alive, pingedAt: st.pingedAt,
@@ -748,10 +776,11 @@
     if (e.origin !== location.origin || !e.data || typeof e.data !== 'object') return;
     const tag = e.data.aamx;
     if (tag === 'ping') {
-      try { e.source.postMessage({ aamx: 'alive' }, location.origin); } catch (err) { /* sender gone */ }
+      try { e.source.postMessage({ aamx: 'alive', probe: String(e.data.probe || '') }, location.origin); } catch (err) { /* sender gone */ }
     } else if (tag === 'alive') {
       const f = frameOf(e.source);
-      if (f) { const st = frameStateOf(f); st.aliveGen = st.gen; }
+      const st = f && frameState.get(f);
+      if (st && st.probe && e.data.probe === st.probe) st.aliveGen = st.gen;
     } else if (tag === 'home') {
       goHomeHere();
     } else if (tag === 'homed' && IS_TOP) {
@@ -777,7 +806,6 @@
       mainSrc0 = m ? m.getAttribute('src') : null;
     }
     addEventListener('message', onFrameMessage);
-    if (!IS_TOP) { try { parent.postMessage({ aamx: 'alive' }, location.origin); } catch (e) { /* detached */ } }
     if (!frameTimer) frameTimer = setInterval(guardFrames, 1000);
     if (!IS_TOP) pendingHome();
     // The site-home Calendar's "Full details..." is a GET link (target=_parent) to the Schedule tool, but the calendar
@@ -803,9 +831,9 @@
   const CSS = `
 .aamx-hide { display: none !important; }
 html.aamx-fit, html.aamx-fit > body { overflow: hidden !important; }
-html.aamx-fit #maincontentframe { height: max(240px, calc(100vh - var(--aamx-top-maincontentframe, 0px))) !important; }
-html.aamx-fit #Iframe1 { height: max(240px, calc(100vh - var(--aamx-top-Iframe1, 0px))) !important; }
-html.aamx-fit #sakaiframeId { height: max(240px, calc(100vh - var(--aamx-top-sakaiframeId, 0px))) !important; }
+html.aamx-fit #maincontentframe { height: calc(100vh - var(--aamx-top-maincontentframe, 0px)) !important; min-height: 0 !important; }
+html.aamx-fit #Iframe1 { height: calc(100vh - var(--aamx-top-Iframe1, 0px)) !important; min-height: 0 !important; }
+html.aamx-fit #sakaiframeId { height: calc(100vh - var(--aamx-top-sakaiframeId, 0px)) !important; min-height: 0 !important; }
 .page-header, .page-sidebar-wrapper, .page-sidebar { display: none !important; }
 #maincontentframe, #Iframe1, #sakaiframeId { display: block !important; width: 100% !important; max-width: 100% !important; min-width: 0 !important; min-height: 0 !important; border: 0 !important; }
 /* AUMS (Metronic) keeps 46px (92px under 480px wide, !important) above .page-container for its fixed header, which is hidden here, and pads .page-content with
