@@ -176,19 +176,26 @@
   }
 
   // Whether a same-origin iframe must be reloaded with a fresh GET. Firefox shows "Document Expired" (an about:
-  // page) when Back replays a POST result inside a frame; an inaccessible frame is one the page can no longer read.
+  // page) when Back replays a POST result inside a frame.
+  // A frame the parent cannot read is NOT by itself broken: AUMS pages and the Sakai portal set document.domain to
+  // amrita.edu while the Sakai container (/index.jsp) keeps aumscb.amrita.edu, so a live portal is unreadable from its
+  // own parent. Such a frame counts as broken only when it also failed to answer a ping (pingedAt at least
+  // PING_WAIT_MS ago, alive false): error pages run no content scripts, every AUMS and Sakai page does.
   // Rate limit: at most once per 15 s per frame and at most 3 reloads per page load (the caller keeps the counters).
   const RELOAD_GAP_MS = 15000;
   const RELOAD_MAX = 3;
-  // o: {srcAttr, pageOrigin, accessible, documentURI, lastReloadAt, reloadCount, now}
+  const PING_WAIT_MS = 2500;
+  // o: {srcAttr, pageOrigin, accessible, documentURI, alive, pingedAt, lastReloadAt, reloadCount, now}
   function shouldReloadFrame(o) {
     const a = o || {};
     if (typeof a.srcAttr !== 'string' || !a.srcAttr.trim()) return false;
     let target;
     try { target = new URL(a.srcAttr, a.pageOrigin); } catch (e) { return false; }
     if (target.origin !== a.pageOrigin || target.origin === 'null') return false;
+    if (a.alive === true) return false;
     const uri = typeof a.documentURI === 'string' ? a.documentURI : '';
-    const broken = !a.accessible || (uri.startsWith('about:') && uri !== 'about:blank');
+    const silent = a.alive === false && typeof a.pingedAt === 'number' && (a.now || 0) - a.pingedAt >= PING_WAIT_MS;
+    const broken = a.accessible ? (uri.startsWith('about:') && uri !== 'about:blank') : silent;
     if (!broken) return false;
     if ((a.reloadCount || 0) >= RELOAD_MAX) return false;
     if (typeof a.lastReloadAt === 'number' && (a.now || 0) - a.lastReloadAt < RELOAD_GAP_MS) return false;
@@ -265,6 +272,7 @@
     isAumsHost,
     pageKind,
     shouldReloadFrame,
+    PING_WAIT_MS,
     DEFAULT_ACCENT,
     isAccent,
     accentPress,

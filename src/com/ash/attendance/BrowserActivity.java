@@ -91,7 +91,9 @@ public final class BrowserActivity extends Activity {
     static GeckoRuntime runtime(Context context) {
         if (runtime == null) {
             Context app = context.getApplicationContext();
-            runtime = GeckoRuntime.create(app, new GeckoRuntimeSettings.Builder().loginAutofillEnabled(true).build());
+            AumsTrace.init(app);
+            runtime = GeckoRuntime.create(app, new GeckoRuntimeSettings.Builder().loginAutofillEnabled(true)
+                    .consoleOutput(AumsTrace.on()).build());
 
         }
         return runtime;
@@ -256,7 +258,10 @@ public final class BrowserActivity extends Activity {
     }
 
     private void openPage(String url) {
+        AumsTrace.event("openPage(newSession)", url, null);
         GeckoSession next = createSession();
+        // The right User-Agent from the start: otherwise onLoadRequest denies the first AUMS load and issues it again.
+        next.getSettings().setUserAgentOverride(userAgentFor(url));
         next.open(runtime);
         activate(next, url);
         next.loadUri(url);
@@ -280,6 +285,7 @@ public final class BrowserActivity extends Activity {
         });
         configured.setProgressDelegate(new GeckoSession.ProgressDelegate() {
             @Override public void onPageStart(GeckoSession current, String uri) {
+                AumsTrace.event(current == session ? "pageStart" : "pageStart(bg)", uri, null);
                 if (current != session) return;
                 pageUrl = uri;
                 progress.setProgress(0);
@@ -301,6 +307,7 @@ public final class BrowserActivity extends Activity {
             }
 
             @Override public void onPageStop(GeckoSession current, boolean success) {
+                AumsTrace.event("pageStop", pageUrl, success ? "ok" : "failed");
                 if (current == session) progress.setVisibility(View.GONE);
             }
         });
@@ -308,6 +315,7 @@ public final class BrowserActivity extends Activity {
             @Override public void onLocationChange(GeckoSession current, String uri,
                     java.util.List<GeckoSession.PermissionDelegate.ContentPermission> permissions,
                     Boolean hasUserGesture) {
+                AumsTrace.event("location", uri, Boolean.TRUE.equals(hasUserGesture) ? "gesture" : "");
                 if (current != session) return;
                 pageUrl = uri;
                 updateExternal();
@@ -329,6 +337,8 @@ public final class BrowserActivity extends Activity {
             @Override public GeckoResult<AllowOrDeny> onLoadRequest(GeckoSession current,
                     GeckoSession.NavigationDelegate.LoadRequest request) {
                 Uri uri = Uri.parse(request.uri);
+                AumsTrace.event("loadRequest", request.uri, (request.isRedirect ? "redirect " : "")
+                        + (request.hasUserGesture ? "gesture " : "") + "target=" + request.target);
                 if (upgradeAmrita(current, uri)) return GeckoResult.deny();
                 String scheme = uri.getScheme();
                 if (scheme == null) return GeckoResult.deny();
@@ -337,6 +347,7 @@ public final class BrowserActivity extends Activity {
                     String ua = userAgentFor(request.uri);
                     if (!ua.equals(current.getSettings().getUserAgentOverride())) {
                         current.getSettings().setUserAgentOverride(ua);
+                        AumsTrace.event("uaSwitchReload", request.uri, null);
                         current.load(new GeckoSession.Loader().uri(request.uri).referrer(current));
                         return GeckoResult.deny();
                     }
@@ -360,10 +371,18 @@ public final class BrowserActivity extends Activity {
                 }
             }
 
+            @Override public GeckoResult<AllowOrDeny> onSubframeLoadRequest(GeckoSession current,
+                    GeckoSession.NavigationDelegate.LoadRequest request) {
+                AumsTrace.event("subframeLoad", request.uri, (request.isRedirect ? "redirect " : "")
+                        + (request.hasUserGesture ? "gesture" : ""));
+                return null;
+            }
+
             @Override public GeckoResult<GeckoSession> onNewSession(GeckoSession current, String uri) {
                 if (current != session || isFinishing()) return null;
                 openers.push(new Opener(current, pageUrl, canGoBack, canGoForward, tidyPort, attendanceData, pageData));
                 GeckoSession popup = createSession();
+                popup.getSettings().setUserAgentOverride(userAgentFor(uri));
                 activate(popup, uri);
                 return GeckoResult.fromValue(popup);
             }

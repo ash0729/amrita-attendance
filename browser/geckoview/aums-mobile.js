@@ -7,6 +7,11 @@
   if (!Core || !Core.isAumsHost(location)) return false;
   if (globalThis.__aamxRunning) return true;
   globalThis.__aamxRunning = true;
+  // Debug trace (logcat via the app's debug build only). Paths only, with Sakai's per-user "~id" segments removed.
+  const T = (ev, d) => {
+    try { console.log('[aamx] ' + Math.round(performance.now()) + ' ' + ev + ' ' + location.pathname.replace(/\/(~|%7e)[^/]*/ig, '/~') + (d ? ' ' + d : '')); } catch (e) { /* trace only */ }
+  };
+  T('boot', window.top === window ? 'top' : 'frame');
 
   const IS_TOP = window.top === window;
   // The bar, viewport and restore pill belong to the AUMS page itself, not the CAS sign-in page.
@@ -47,14 +52,6 @@
       return id.startsWith('~') ? null : id;
     } catch (e) { return null; }
   }
-  function frameDoc(parentDoc, id) {
-    try {
-      const f = parentDoc && parentDoc.getElementById(id);
-      return f && f.tagName === 'IFRAME' ? f.contentDocument : null;
-    } catch (e) { return null; }
-  }
-  function sakaiDoc() { return frameDoc(frameDoc(frameDoc(document, 'maincontentframe'), 'Iframe1'), 'sakaiframeId'); }
-
   // ---------- storage (browser.storage.local, or localStorage when the page runs outside the extension) ----------
   async function storeGetMany(keys) {
     try {
@@ -105,14 +102,21 @@
       observer = new MutationObserver(() => schedule());
       observer.observe(document.body, { childList: true, subtree: true });
     }
-    if (!timer) timer = setInterval(run, 1000);
+    // No polling: DOM changes, frame loads, viewport resizes and storage answers drive run().
+    if (!timer) {
+      timer = true;
+      addEventListener('resize', schedule);
+      addEventListener('load', schedule);
+    }
     run();
   }
 
   function teardown() {
     document.documentElement.classList.remove('aamx-aums');
     if (observer) { observer.disconnect(); observer = null; }
-    if (timer) { clearInterval(timer); timer = null; }
+    if (timer) { removeEventListener('resize', schedule); removeEventListener('load', schedule); timer = null; }
+    document.documentElement.classList.remove('aamx-fit');
+    for (const id of FIT_IDS) document.documentElement.style.removeProperty('--aamx-top-' + id);
     for (const [el, props] of saved) {
       for (const p of Object.keys(props)) {
         el.style.removeProperty(p);
@@ -160,11 +164,35 @@
     if (a) a.click();
   }
 
+  // Courses: the live Sakai frame goes back to its course list itself (one navigation, or none when it is already
+  // there). AUMS frames cannot reach into the Sakai frame (document.domain differs), so this asks by message. Only
+  // when no Sakai frame answers (Grades, Marks or Registration replaced it) is the AUMS home loaded again.
+  let homeAnswered = false;
+  let homeTimer = 0;
+  const HOME_KEY = 'aamx-home-at';
+  const HOME_WAIT_MS = 4000;
   function goCourses() {
-    const home = sakaiDoc() && sakaiDoc().querySelector('li.Mrphs-sitesNav__menuitem--myworkspace a.link-container');
-    if (home) { home.click(); return; }
     const main = document.getElementById('maincontentframe');
-    if (main && mainSrc0) main.setAttribute('src', mainSrc0);
+    let mainDoc = null;
+    try { mainDoc = main && main.contentDocument; } catch (e) { mainDoc = null; }
+    // Grades, Marks or Registration replaced the frame that held Sakai: the AUMS home must load again.
+    if (main && mainSrc0 && mainDoc && mainDoc.body && !mainDoc.getElementById('Iframe1')) {
+      T('coursesReloadMain', 'no-sakai');
+      main.setAttribute('src', mainSrc0);
+      return;
+    }
+    homeAnswered = false;
+    // A Sakai page that is still loading cannot answer yet: it finds this request when it starts (pendingHome).
+    try { sessionStorage.setItem(HOME_KEY, String(Date.now())); } catch (e) { /* storage blocked */ }
+    eachFrame(window, (w) => { try { w.postMessage({ aamx: 'home' }, location.origin); } catch (e) { /* closed */ } });
+    clearTimeout(homeTimer);
+    // Last resort for a Sakai frame that never answers (an error page): load the AUMS home again.
+    homeTimer = setTimeout(() => {
+      if (homeAnswered) return;
+      try { sessionStorage.removeItem(HOME_KEY); } catch (e) { /* storage blocked */ }
+      T('coursesReloadMain', 'no-answer');
+      if (main && mainSrc0) main.setAttribute('src', mainSrc0);
+    }, HOME_WAIT_MS);
   }
 
   function ensureBar() {
@@ -200,21 +228,26 @@
     el.style.setProperty(prop, value, 'important');
   }
 
-  function sizeFrames() {
-    for (const id of ['maincontentframe', 'Iframe1', 'sakaiframeId']) {
+  // AUMS nests its content three frames deep (maincontentframe > Iframe1 > sakaiframeId). Each frame is given the
+  // rest of its own document's viewport, so every frame's viewport is the visible screen: the innermost page scrolls
+  // itself, keeps its own scroll position, and centred dialogs (ours and Sakai's) appear where the user is looking.
+  // The height lives in our stylesheet (!important), not in the frame's inline style: AUMS's own page script also
+  // sizes these frames to their content with el.style.height, which silently replaces any inline value, and the two
+  // resizers fed each other. Only the frame's top offset is passed in, as a custom property on this document.
+  const FIT_IDS = ['maincontentframe', 'Iframe1', 'sakaiframeId'];
+  function fitFrames() {
+    let hosts = false;
+    const root = document.documentElement;
+    for (const id of FIT_IDS) {
       const f = document.getElementById(id);
       if (!f || f.tagName !== 'IFRAME') continue;
-      let doc = null;
-      try { doc = f.contentDocument; } catch (e) { doc = null; }
-      if (!doc || !doc.documentElement) continue;
-      setStyle(f, 'width', '100%');
-      const h = Math.max(doc.documentElement.scrollHeight, doc.body ? doc.body.scrollHeight : 0);
-      if (h > 0) setStyle(f, 'height', h + 'px');
-      if (!f.dataset.aamxLoad) {
-        f.dataset.aamxLoad = '1';
-        f.addEventListener('load', () => schedule());
-      }
+      hosts = true;
+      const top = Math.max(0, Math.round(f.getBoundingClientRect().top + window.scrollY)) + 'px';
+      const name = '--aamx-top-' + id;
+      if (root.style.getPropertyValue(name) !== top) { root.style.setProperty(name, top); T('fit', id + ' top=' + top + ' vh=' + innerHeight); }
     }
+    // A document that only hosts the next frame does not scroll itself; the frame inside does.
+    if (root.classList.contains('aamx-fit') !== hosts) root.classList.toggle('aamx-fit', hosts);
   }
 
   // ---------- portal home: course panel ----------
@@ -265,6 +298,7 @@
   }
 
   function verifyCourseTitle(course, button, onSave) {
+    T('verifyOpen');
     if (document.getElementById('aamx-title-dialog')) return;
     const dialog = mk('dialog', { id: 'aamx-title-dialog', class: 'aamx-el', 'aria-labelledby': 'aamx-title-heading' });
     const form = mk('form', { class: 'aamx-title-form' });
@@ -305,8 +339,8 @@
         status.textContent = 'Could not save this title on the device. Try again.';
       }
     });
+    // showModal centres the dialog in this frame's viewport, which is the visible screen (see fitFrames).
     dialog.showModal();
-    dialog.scrollIntoView({ block: 'center' });
     cancel.focus();
     loadTitleChoices().then((choices) => {
       const options = choices[course.code];
@@ -353,15 +387,20 @@
       if (sub) tile.appendChild(mk('span', { class: 'aamx-tile-meta aamx-el' }, sub));
       tile.addEventListener('click', () => openSite(c.siteId));
       if (!confirmedTitlesReady || !c.code || (c.title && c.titleSource !== 'confirmed')) return tile;
-      const wrap = mk('div', { class: 'aamx-course-tile-wrap' });
+      const wrap = mk('div', { class: 'aamx-course-tile-wrap', 'data-site': c.siteId });
       const label = c.title ? 'Edit title' : 'Verify title';
       const verify = mk('button', { type: 'button', class: 'aamx-verify-title', 'aria-label': label + ' for ' + meta }, label);
       verify.addEventListener('click', () => verifyCourseTitle(c, verify, (saved) => {
         if (!panel.isConnected) return;
+        const before = confirmedTitles[c.siteId];
         confirmedTitles[c.siteId] = saved;
         courses = Core.buildCourses(entries, portalTitles, confirmedTitles);
-        draw();
-        const refreshedTile = Array.from(list.querySelectorAll('.aamx-tile')).find(tile => tile.dataset.site === c.siteId);
+        // Only this course's tile changes, and only when its title did; the rest of the list stays as it is.
+        const updated = courses.find((x) => x.siteId === c.siteId);
+        if (before && before.title === saved.title) { verify.focus(); return; }
+        const next = updated ? courseTile(updated) : null;
+        if (next && wrap.isConnected) wrap.replaceWith(next);
+        const refreshedTile = next && (next.matches('.aamx-tile') ? next : next.querySelector('.aamx-tile'));
         (refreshedTile || input).focus();
       }));
       wrap.append(tile, verify);
@@ -404,11 +443,22 @@
         list.appendChild(sec);
       }
     }
-    input.addEventListener('input', draw);
+    // The search text and, after Back, the list's scroll position survive leaving the list for a course.
+    try { input.value = sessionStorage.getItem('aamx-search') || ''; } catch (e) { /* storage blocked */ }
+    input.addEventListener('input', () => {
+      try { sessionStorage.setItem('aamx-search', input.value); } catch (e) { /* storage blocked */ }
+      draw();
+    });
+    addEventListener('pagehide', () => { try { sessionStorage.setItem('aamx-home-y', String(Math.round(scrollY))); } catch (e) { /* blocked */ } });
     courses = Core.buildCourses(entries, portalTitles);
     terms = [...new Set(courses.map((c) => c.term))];
     selected = Core.pickDefaultTerm(courses, savedTerm);
     draw();
+    try {
+      const nav = performance.getEntriesByType('navigation')[0];
+      const y = Number(sessionStorage.getItem('aamx-home-y'));
+      if (nav && nav.type === 'back_forward' && y > 0) scrollTo(0, y);
+    } catch (e) { /* no history information */ }
     storeGetMany(courses.map(c => confirmedTitleKey(c.siteId))).then((titles) => {
       if (!panel.isConnected) return;
       confirmedTitles = Object.fromEntries(courses.map(c => [c.siteId, titles[confirmedTitleKey(c.siteId)]]));
@@ -421,14 +471,30 @@
   // ---------- course home: header card, chips, pending Resources hop ----------
   function toolLinks() { return Array.from(document.querySelectorAll('a.Mrphs-toolsNav__menuitem--link')); }
 
-  function readClassInfo() {
+  // Sakai truncates the site header ("B.Tech..2025.R.CYS.1. ..."), so the site's own entry in the sites menu, whose
+  // title attribute holds the whole class id, is the second source.
+  function readClassInfo(siteId) {
     const info = document.querySelector('.Mrphs-classInfo');
-    if (!info) return null;
-    for (const token of info.innerText.split(/\s+/)) {
-      const parsed = Core.parseClassId(token);
+    if (info) {
+      for (const token of info.innerText.split(/\s+/)) {
+        const parsed = Core.parseClassId(token);
+        if (parsed) return parsed;
+      }
+    }
+    if (!siteId) return null;
+    // A site entry holds several links to the site (name, favourite star...); only one carries the class id.
+    for (const a of document.querySelectorAll('#selectSiteModal li.fav-sites-entry a[title][href], ul#topnav a[title][href]')) {
+      if (siteIdFromHref(a.getAttribute('href')) !== siteId) continue;
+      const parsed = Core.parseClassId(a.getAttribute('title'));
       if (parsed) return parsed;
     }
     return null;
+  }
+  // A tool link's visible name, without Sakai's screen-reader additions such as "Opens in a new window".
+  function linkLabel(a) {
+    const c = a.cloneNode(true);
+    c.querySelectorAll('.sr-only, .skip, .Mrphs-itemTitle--newWindow').forEach((n) => n.remove());
+    return txt(c) || txt(a);
   }
 
   function renderCourse() {
@@ -437,13 +503,13 @@
     if (nav) nav.classList.add('aamx-hide');
     const links = toolLinks();
     if (!links.length) return;
-    const info = readClassInfo();
+    const siteId = siteIdFromHref(location.href);
+    const info = readClassInfo(siteId);
     const t = info ? Core.courseTitle(info.code, portalTitles) : null;
     const head = mk('section', { id: 'aamx-course', class: 'aamx-el', 'aria-label': 'Course', lang: 'en' });
     const title = t ? t.title : (info ? info.code + (info.section ? ' · ' + info.section : '') : 'Course');
     const heading = mk('h2', { class: 'aamx-el' }, title);
     head.appendChild(heading);
-    const siteId = siteIdFromHref(location.href);
     if (info && siteId && t?.source !== 'portal') {
       storeGet(confirmedTitleKey(siteId)).then((confirmed) => {
         const updated = Core.courseTitle(info.code, portalTitles, null, confirmed);
@@ -453,10 +519,11 @@
     if (info) head.appendChild(mk('p', { class: 'aamx-card-meta aamx-el' }, [info.code, info.section].filter(Boolean).join(' · ')));
     const chips = mk('div', { id: 'aamx-chips', class: 'aamx-el' });
     // Resources goes first and is the accent-filled chip; the other tools are white boxes.
-    const ordered = links.slice().sort((a, b) => (txt(b) === 'Resources') - (txt(a) === 'Resources'));
+    const ordered = links.slice().sort((a, b) => (linkLabel(b) === 'Resources') - (linkLabel(a) === 'Resources'));
     for (const a of ordered) {
-      const isRes = txt(a) === 'Resources';
-      const chip = mk('button', { type: 'button', class: 'aamx-el aamx-chip' + (isRes ? ' aamx-primary' : '') }, txt(a));
+      const label = linkLabel(a);
+      const isRes = label === 'Resources';
+      const chip = mk('button', { type: 'button', class: 'aamx-el aamx-chip' + (isRes ? ' aamx-primary' : '') }, label);
       chip.addEventListener('click', () => a.click());
       chips.appendChild(chip);
     }
@@ -595,7 +662,17 @@
   }
 
   // ---------- main loop ----------
-  // Reloads a same-origin iframe that Back left showing "Document Expired" or that the page can no longer read.
+  // Reloads a same-origin iframe that Back left showing "Document Expired". A frame this page cannot read (see
+  // Core.shouldReloadFrame: document.domain differs between AUMS's frames) is pinged first; a live page answers.
+  function frameStateOf(f) {
+    let st = frameState.get(f);
+    if (!st) {
+      st = { lastReloadAt: null, reloadCount: 0, gen: 0, aliveGen: -1, pingedAt: null };
+      frameState.set(f, st);
+      f.addEventListener('load', () => { st.gen += 1; st.pingedAt = null; });
+    }
+    return st;
+  }
   function guardFrames() {
     const pageOrigin = location.origin;
     for (const f of document.querySelectorAll('iframe')) {
@@ -608,20 +685,78 @@
         if (!d) accessible = false;
         else documentURI = d.documentURI;
       } catch (e) { accessible = false; }
-      const st = frameState.get(f) || { lastReloadAt: null, reloadCount: 0 };
+      const st = frameStateOf(f);
       const now = Date.now();
-      if (!Core.shouldReloadFrame({ srcAttr, pageOrigin, accessible, documentURI,
+      const alive = st.aliveGen === st.gen;
+      if (!accessible && !alive && st.pingedAt == null) {
+        st.pingedAt = now;
+        try { f.contentWindow.postMessage({ aamx: 'ping' }, pageOrigin); } catch (e) { /* no window yet */ }
+        continue;
+      }
+      if (!Core.shouldReloadFrame({ srcAttr, pageOrigin, accessible, documentURI, alive, pingedAt: st.pingedAt,
         lastReloadAt: st.lastReloadAt, reloadCount: st.reloadCount, now })) continue;
       st.lastReloadAt = now;
       st.reloadCount += 1;
-      frameState.set(f, st);
+      T('guardFrameReload', (f.id || '?') + ' accessible=' + accessible + ' uri=' + String(documentURI).slice(0, 14));
       f.src = new URL(srcAttr, location.href).href;
+    }
+  }
+
+  // Frame-to-frame messages. Only same-origin senders count; the payload is a tag, never page data.
+  function frameOf(win) {
+    for (const f of document.querySelectorAll('iframe')) { if (f.contentWindow === win) return f; }
+    return null;
+  }
+  function eachFrame(win, fn) {
+    let n = 0;
+    try { n = win.frames.length; } catch (e) { return; }
+    for (let i = 0; i < n; i++) {
+      let w = null;
+      try { w = win.frames[i]; } catch (e) { w = null; }
+      if (!w) continue;
+      fn(w);
+      eachFrame(w, fn);
+    }
+  }
+  function workspaceLink() {
+    return document.querySelector('li.Mrphs-sitesNav__menuitem--myworkspace a.link-container');
+  }
+  // Only the Sakai portal page acts: it is already on the course list, or opens it with one click.
+  function goHomeHere() {
+    const link = workspaceLink();
+    if (!link) return false;
+    let pending = false;
+    try { pending = sessionStorage.getItem(HOME_KEY) != null; sessionStorage.removeItem(HOME_KEY); } catch (e) { pending = true; }
+    if (!pending) return false; // another frame already handled this request
+    try { window.top.postMessage({ aamx: 'homed' }, location.origin); } catch (err) { /* top gone */ }
+    if (Core.pageKind(location, {}) === 'portal-home') scrollTo(0, 0);
+    else link.click();
+    return true;
+  }
+  function pendingHome() {
+    try {
+      const at = Number(sessionStorage.getItem(HOME_KEY));
+      if (at && Date.now() - at < HOME_WAIT_MS) goHomeHere();
+    } catch (e) { /* storage blocked */ }
+  }
+  function onFrameMessage(e) {
+    if (e.origin !== location.origin || !e.data || typeof e.data !== 'object') return;
+    const tag = e.data.aamx;
+    if (tag === 'ping') {
+      try { e.source.postMessage({ aamx: 'alive' }, location.origin); } catch (err) { /* sender gone */ }
+    } else if (tag === 'alive') {
+      const f = frameOf(e.source);
+      if (f) { const st = frameStateOf(f); st.aliveGen = st.gen; }
+    } else if (tag === 'home') {
+      goHomeHere();
+    } else if (tag === 'homed' && IS_TOP) {
+      homeAnswered = true;
     }
   }
 
   function run() {
     if (mode !== 'mobile' || !document.body) return;
-    sizeFrames();
+    fitFrames();
     const f = { hasShowForm: !!document.querySelector('form#showForm'), hasCollectionInput: !!document.querySelector('form#showForm input[name="collectionId"]') };
     const kind = Core.pageKind(location, f);
     if (kind === 'portal-home' && courseDataReady) renderPortal();
@@ -636,7 +771,10 @@
       const m = document.getElementById('maincontentframe');
       mainSrc0 = m ? m.getAttribute('src') : null;
     }
+    addEventListener('message', onFrameMessage);
+    if (!IS_TOP) { try { parent.postMessage({ aamx: 'alive' }, location.origin); } catch (e) { /* detached */ } }
     if (!frameTimer) frameTimer = setInterval(guardFrames, 1000);
+    if (!IS_TOP) pendingHome();
     // The site-home Calendar's "Full details..." is a GET link (target=_parent) to the Schedule tool, but the calendar
     // frame's own history is no-store JSF postbacks: coming back through it shows "Document Expired". Open the full
     // details as their own page instead (the app gives it a new page with its own Back), leaving this page as it was.
@@ -659,6 +797,10 @@
 
   const CSS = `
 .aamx-hide { display: none !important; }
+html.aamx-fit, html.aamx-fit > body { overflow: hidden !important; }
+html.aamx-fit #maincontentframe { height: max(240px, calc(100vh - var(--aamx-top-maincontentframe, 0px))) !important; }
+html.aamx-fit #Iframe1 { height: max(240px, calc(100vh - var(--aamx-top-Iframe1, 0px))) !important; }
+html.aamx-fit #sakaiframeId { height: max(240px, calc(100vh - var(--aamx-top-sakaiframeId, 0px))) !important; }
 .page-header, .page-sidebar-wrapper, .page-sidebar { display: none !important; }
 #maincontentframe, #Iframe1, #sakaiframeId { display: block !important; width: 100% !important; max-width: 100% !important; min-width: 0 !important; min-height: 0 !important; border: 0 !important; }
 /* AUMS (Metronic) keeps 46px (92px under 480px wide, !important) above .page-container for its fixed header, which is hidden here, and pads .page-content with
