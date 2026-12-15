@@ -1,1 +1,3 @@
 # MODEL_USAGE
+Authenticated Claude Pro and Codex Plus. Claude Code 2.1.341 result metadata confirmed claude-opus-5-5 (A1), claude-sonnet-5-5 (T1, T2). Codex 0.175.0 model list confirmed gpt-6.3-astra, assigned high effort for B1/P1. Codex usage at check 7% of five hours, 8% of week. Claude print results gave no window totals. No interruption during initial audits.
+Later, both P1 review and G1 returned Claude monthly spend limit errors. CLI reported a five-hour reset at 14:10 IST, with no monthly reset supplied. GPT-6.2 Sol took independent review. No Claude review was completed for these changes.

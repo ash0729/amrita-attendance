@@ -1,0 +1,145 @@
+--- a/src/com/ash/attendance/CampusTab.java
++++ b/src/com/ash/attendance/CampusTab.java
+@@ -48,6 +48,7 @@
+     static final String PORTAL = "https://" + MainActivity.HOST + "/";
+     static final String AUMS_ENTRY = "https://aumscb.amrita.edu/aums/Jsp/Core_Common/index.jsp?task=off";
+     static final String AUMS_DIRECTORY = "https://www.amrita.edu/aums/";
++    private static final String DAY_MONTH = "campus.day.month";
+     private static final int SHOWN = 8;
+     private static final int COURSE_RESULTS_LIMIT = 40;
+ 
+@@ -613,7 +614,7 @@
+             TreeSet<String> months = new TreeSet<>(Collections.reverseOrder());
+             for (Map<String, String> m : day) months.add(m.get("date").substring(0, 7));
+             String now = new SimpleDateFormat("yyyy-MM", Locale.ROOT).format(new Date());
+-            if (month == null || !months.contains(month)) month = months.contains(now) ? now : months.first();
++            month = AttendanceTerm.resolveMonth(months, p.getString(DAY_MONTH, null), now);
+             list.addView(monthChips(months));
+ 
+             List<Map<String, String>> rows = new ArrayList<>();
+@@ -654,7 +655,12 @@
+             c.setPadding(a.dp(14), a.dp(8), a.dp(14), a.dp(8));
+             c.setBackground(sel ? Glass.selected(a, 10, MainActivity.ACCENT) : Glass.surface(a, 10));
+             Glass.pressable(c);
+-            c.setOnClickListener(v -> { month = m; render(false); });
++            c.setSelected(sel);
++            if (sel) c.post(() -> sv.scrollTo(Math.max(0, c.getLeft() - (sv.getWidth() - c.getWidth()) / 2), 0));
++            c.setOnClickListener(v -> {
++                p.edit().putString(DAY_MONTH, m).apply();
++                render(false);
++            });
+             LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(-2, -2);
+             lp.setMargins(0, a.dp(2), a.dp(8), a.dp(6));
+             row.addView(c, lp);
+--- a/src/com/ash/attendance/MainActivity.java
++++ b/src/com/ash/attendance/MainActivity.java
+@@ -61,6 +61,7 @@
+     private AttendanceRefresh attendanceRefresh;
+     private AppUpdater updater;
+     private String displayedAttendanceTerm;
++    private String displayedAttendanceId;
+ 
+     @Override
+     protected void onCreate(Bundle b) {
+@@ -262,7 +263,8 @@
+     void showAttendanceHome() {
+         list.removeAllViews();
+         String preferred = prefs.getString("attendance.term.name", "");
+-        displayedAttendanceTerm = preferred.isEmpty() ? null : preferred;
++        displayedAttendanceTerm = null;
++        displayedAttendanceId = null;
+         status.setText(preferred.isEmpty() ? "No attendance saved yet" : preferred + " · no attendance saved");
+         try {
+             addAttendanceTermPicker(new JSONArray(prefs.getString("attendance.term.names", "[]")),
+@@ -345,7 +347,7 @@
+             if (json == null) return false;
+             JSONObject j = new JSONObject(json);
+             if (!j.has("terms") || !AttendanceTerm.accepts(preferred, AttendanceRefresh.selectedTermId(j))) return false;
+-            if (preferred.isEmpty() && !currentTermName().equals(j.optString("term"))) return false;
++            if (preferred.isEmpty() && !currentTermName().equals(j.optString("term").trim())) return false;
+             render(j, prefs.getLong(timeKey, 0), true);
+             return true;
+         } catch (Exception e) { return false; }
+@@ -382,8 +384,10 @@
+     }
+ 
+     private void addAttendanceTermPicker(JSONArray names, JSONArray ids, String term) {
+-        if (names == null || (names.length() < 2 && preferredAttendanceId().isEmpty())) return;
+-        String caption = preferredAttendanceId().isEmpty() && !currentTermName().equals(term)
++        if (names == null) return;
++        if (preferredAttendanceId().isEmpty() && (names.length() == 0 || ids == null
++                || (names.length() == 1 && ids.optString(0).trim().isEmpty()))) return;
++        String caption = displayedAttendanceTerm != null && preferredAttendanceId().isEmpty() && !currentTermName().equals(term)
+                 ? term + " (viewing)" : term;
+         LinearLayout t = new LinearLayout(this);
+         t.setOrientation(LinearLayout.HORIZONTAL);
+@@ -416,13 +420,6 @@
+         list.addView(t);
+     }
+ 
+-    /** Position of value in names, or -1. */
+-    static int indexOf(JSONArray names, String value) {
+-        if (names == null) return -1;
+-        for (int i = 0; i < names.length(); i++) if (names.optString(i).equals(value)) return i;
+-        return -1;
+-    }
+-
+     static JSONArray parse(JSONArray rows) throws Exception {
+         JSONArray out = new JSONArray();
+         for (int i = 0; i < rows.length(); i++) {
+@@ -460,8 +457,9 @@
+                 T += courses.getJSONObject(i).getInt("total");
+                 A += courses.getJSONObject(i).getInt("attended");
+             }
+-            String term = data.optString("term", "");
++            String term = data.optString("term", "").trim();
+             displayedAttendanceTerm = term;
++            displayedAttendanceId = AttendanceRefresh.selectedTermId(data);
+             String when = cached ? "Saved " : "Updated ";
+             status.setText((term.isEmpty() ? "" : term + " · ") + when
+                     + DateFormat.getDateTimeInstance(DateFormat.SHORT, DateFormat.SHORT).format(new Date(time)));
+@@ -477,9 +475,7 @@
+                     hint.setPadding(0, dp(4), 0, 0);
+                     none.addView(hint);
+                 }
+-                int at = indexOf(tn, term);
+-                String termId = at < 0 || ti == null ? "" : ti.optString(at);
+-                String termFetch = termId.isEmpty() ? URL : AttendanceRefresh.termUrl(termId);
++                String termFetch = displayedAttendanceId.isEmpty() ? URL : AttendanceRefresh.termUrl(displayedAttendanceId);
+                 TextView fetch = action("Fetch attendance in browser", true);
+                 fetch.setOnClickListener(v -> openAttendanceBrowser(termFetch));
+                 LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(-1, -2);
+@@ -670,17 +666,19 @@
+     }
+ 
+     private boolean showingCurrentAttendance() {
+-        String expected = prefs.getString("attendance.term.name", "");
+-        if (expected.isEmpty()) expected = currentTermName();
+-        return !campusMode && !feedbackMode && (displayedAttendanceTerm == null
+-                || displayedAttendanceTerm.isEmpty() || displayedAttendanceTerm.equals(expected));
++        if (campusMode || feedbackMode) return false;
++        if (displayedAttendanceTerm == null) return true; // Empty home can accept the first result.
++        String preferred = preferredAttendanceId();
++        return preferred.isEmpty() ? currentTermName().equals(displayedAttendanceTerm)
++                : preferred.equals(displayedAttendanceId);
+     }
+ 
+     private boolean saveAttendance(JSONObject data, boolean automatic) {
+-        String term = data.optString("term"), id = AttendanceRefresh.selectedTermId(data);
++        String term = data.optString("term").trim(), id = AttendanceRefresh.selectedTermId(data);
+         String preferred = preferredAttendanceId();
+         if (!AttendanceTerm.accepts(preferred, id)) return false;
+         SharedPreferences.Editor edit = prefs.edit();
++        if (!preferred.isEmpty()) edit.putString("attendance.term.name", term);
+         JSONArray names = data.optJSONArray("terms"), ids = data.optJSONArray("ids");
+         if (names != null && ids != null && names.length() == ids.length() && !id.isEmpty()) {
+             edit.putString("attendance.term.names", names.toString()).putString("attendance.term.ids", ids.toString());
+@@ -746,7 +744,7 @@
+                 status.setText("That page is not the default semester. Change it in Semester to import another term.");
+                 return;
+             }
+-            String term = attendance.optString("term", "");
++            String term = attendance.optString("term", "").trim();
+             if (term.isEmpty()) attendance.put("term", term = currentTermName());
+             if (!attendance.has("terms")) attendance.put("terms", new JSONArray().put(term));
+             if (!attendance.has("ids")) attendance.put("ids", new JSONArray().put(""));
