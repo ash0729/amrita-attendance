@@ -231,7 +231,7 @@ final class AcademicDashboard {
                         if (scores == null || !scores.has(code)) continue;
                         String score = scores.optString(code);
                         c.marks.add(join(exam.optString("name"), exam.optString("type"), exam.optString("period"),
-                                score.equals("NP") ? "Not published" : AcademicFormat.mark(score)));
+                                score.equals("NP") ? "Not published" : score));
                     }
                 }
             }

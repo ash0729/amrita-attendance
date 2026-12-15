@@ -9,14 +9,12 @@ final class AttendanceTermTest {
     public static void main(String[] args) {
         assert AcademicFormat.percent(100).equals("100.0%");
         assert AcademicFormat.percent(96.46).equals("96.5%");
-        assert AcademicFormat.mark(" 90.00 %").equals("90.0%");
-        assert AcademicFormat.mark("18/20").equals("18/20");
-        assert AcademicFormat.mark("NP").equals("NP");
         assert AcademicFormat.term("Course sites · 2026-2027 Even Semester").equals("Course sites · 2026-27 Even Sem");
         assert AcademicFormat.term("1999 – 2000 ODD SEM (A)").equals("1999-00 Odd Sem (A)");
         assert AcademicFormat.term("Semester 2").equals("Semester 2");
         assert AcademicFormat.term("2026-27 Odd Sem").equals("2026-27 Odd Sem");
         assert AttendanceTerm.verifiedId("13", "2026-2027 Odd Semester", "2026-27 Odd Sem").isEmpty();
+        assert AcademicFormat.term("2025-2026 Summer Semester").equals("2025-26 Summer Sem");
         String label = "2026-27 Odd Sem";
         if (!"13".equals(AttendanceTerm.verifiedId(" 13 ", label, label))) throw new AssertionError("matching term");
         if (!"".equals(AttendanceTerm.verifiedId("13", label, "2026-27 Even Sem"))) throw new AssertionError("mismatched rows");
@@ -41,6 +39,6 @@ final class AttendanceTermTest {
         assert AttendanceTerm.scope("", "12", label).equals(AttendanceTerm.scope("12", "13", label));
         assert !AttendanceTerm.scope("11", "12", label).equals(AttendanceTerm.scope("", "12", label));
         assert !AttendanceTerm.scope("", "", label).equals(AttendanceTerm.scope("", "", "2027-28 Odd Sem"));
-        System.out.println("20 attendance term checks passed");
+        System.out.println("28 attendance term and formatting checks passed");
     }
 }

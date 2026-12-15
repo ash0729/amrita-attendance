@@ -479,7 +479,7 @@ final class CampusTab {
                     LinearLayout row = new LinearLayout(a);
                     row.setGravity(Gravity.CENTER_VERTICAL);
                     row.addView(a.text(e.optString("name"), Glass.CAPTION, MainActivity.DIM, false), new LinearLayout.LayoutParams(0, -2, 1));
-                    row.addView(Glass.tnum(a.text(AcademicFormat.mark(values.optString(code)), Glass.CAPTION, MainActivity.TXT, true)));
+                    row.addView(Glass.tnum(a.text(values.optString(code), Glass.CAPTION, MainActivity.TXT, true)));
                     c.addView(row, gap(Glass.XS));
                 }
             }

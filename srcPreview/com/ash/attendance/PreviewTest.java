@@ -69,6 +69,7 @@ public class PreviewTest {
                 checkFill(find(root, "100.0%"), preset);
                 a.onBackPressed();
                 checkFill(find(root, "Home"), preset);
+                checkFill(a.chip("All", true), preset);
                 assertEquals(preset.id, prefs.getString("accent", null));
             }
         }
@@ -151,6 +152,11 @@ public class PreviewTest {
             assertTrue(add.isShowing());
             add.dismiss();
             a.onBackPressed();
+            String siteTerm = term.substring(0, 5) + (Integer.parseInt(term.substring(0, 4)) + 1)
+                    + term.substring(7) + "ester";
+            JSONObject site = new JSONObject().put("site", "studio").put("code", "TEST101").put("term", siteTerm);
+            assertEquals("saved", AcademicStudy.capture(StudyDatabase.get(a), StudyRules.ORIGIN + "/portal/",
+                    new JSONObject().put("sites", new JSONArray().put(site))));
             String courseId = "attendance:" + term + ":TEST101";
             assertTrue(AcademicStudy.saveLocal(a, null, courseId, "TEST101", "Note",
                     "Studio notes", "Check layout and typography.", "", "", false));
@@ -181,6 +187,8 @@ public class PreviewTest {
             assertFalse(picker.isShowing());
             assertTrue(find(root, "Course Info").performClick());
             shot(root, mode + "-course-info");
+            assertNotNull(find(root, "Course sites · " + term));
+            assertEquals(siteTerm, AcademicStudy.sites(a).get(0).getString("term"));
             assertTrue(find(root, "Resources").performClick());
             shot(root, mode + "-course-resources");
             assertNotNull(find(root, "Studio notes"));
