@@ -22,7 +22,7 @@ final class AumsStore {
     private static final String KEY = "records";
 
     private static SharedPreferences prefs(Context c) {
-        return c.getSharedPreferences(PREFS, Context.MODE_PRIVATE);
+        return AcademicProfile.prefs(c, PREFS);
     }
 
     /** Validates one message from an AUMS result page and stores it. Returns false, and stores nothing, on any bad field. */
@@ -39,11 +39,22 @@ final class AumsStore {
             if ("grades".equals(kind) && !cgpa.isEmpty() && !AumsRecords.validNumber(cgpa)) return false;
 
             long now = System.currentTimeMillis();
-            JSONObject root = load(c);
+            JSONObject root = new JSONObject(prefs(c).getString(KEY, "{}"));
+            if (root.has("sems") && root.optJSONObject("sems") == null) return false;
             JSONObject sems = root.optJSONObject("sems");
             if (sems == null) sems = new JSONObject();
             JSONObject sem = sems.optJSONObject(semValue);
+            if (sem == null && sems.has(semValue)) return false;
             if (sem == null) sem = new JSONObject();
+            JSONObject old = sem.optJSONObject(kind);
+            if (old != null) {
+                for (String key : new String[]{"courses", "exams"}) {
+                    JSONArray previous = old.optJSONArray(key), incoming = body.optJSONArray(key);
+                    if (previous != null && previous.length() > 0 && (incoming == null || incoming.length() == 0)) return false;
+                }
+                if (old.has("sgpa") && !body.has("sgpa")) return false;
+                if (old.has("totalCredits") && !body.has("totalCredits")) return false;
+            }
             sem.put("label", semLabel);
             sem.put(kind, body);
             sem.put("savedAt", now);
@@ -59,7 +70,8 @@ final class AumsStore {
                     root.put("cgpa", JSONObject.NULL);
                 }
             }
-            return prefs(c).edit().putString(KEY, root.toString()).commit();
+            prefs(c).edit().putString(KEY, root.toString()).apply();
+            return true;
         } catch (JSONException e) {
             return false;
         }

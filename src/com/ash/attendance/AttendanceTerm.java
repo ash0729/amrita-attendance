@@ -21,6 +21,15 @@ final class AttendanceTerm {
         return Collections.max(available);
     }
 
+    static String preferredMonth(String saved, String current) {
+        return saved != null && saved.matches("[0-9]{4}-(0[1-9]|1[0-2])") ? saved : current;
+    }
+
+    static String scope(String preferredId, String currentId, String currentLabel) {
+        String id = preferredId.isEmpty() ? currentId : preferredId;
+        return id.isEmpty() ? ".term." + currentLabel : ".id." + id;
+    }
+
     static boolean accepts(String preferred, String reportedId) {
         return preferred.isEmpty() || preferred.equals(reportedId);
     }

@@ -4,6 +4,7 @@ import android.content.SharedPreferences;
 
 import org.json.JSONArray;
 import org.json.JSONObject;
+import org.json.JSONException;
 
 import java.util.ArrayList;
 import java.util.Iterator;
@@ -50,17 +51,45 @@ final class CampusStore {
 
     // ------------------------------------------------------------------------------------------ write
 
+    static String scope(SharedPreferences p) {
+        String current = MainActivity.currentTermName();
+        String id = "";
+        try {
+            JSONArray names = new JSONArray(p.getString("attendance.term.names", "[]"));
+            JSONArray ids = new JSONArray(p.getString("attendance.term.ids", "[]"));
+            for (int i = 0; i < names.length(); i++) {
+                if (current.equals(names.optString(i).trim())) { id = ids.optString(i).trim(); break; }
+            }
+        } catch (JSONException malformed) {
+            android.util.Log.w("Attendance", "Invalid local semester options");
+        }
+        String scope = AttendanceTerm.scope(p.getString("attendance.term.id", ""), id, current);
+        if (!id.isEmpty() && scope.equals(".id." + id)) {
+            String old = ".term." + current;
+            SharedPreferences.Editor migration = null;
+            for (String key : new String[]{"campus_day","campus_monthly","campus.day.month","campus_day_time","campus_monthly_time"}) {
+                if (!p.contains(key + old) || p.contains(key + scope)) continue;
+                if (migration == null) migration = p.edit();
+                if (key.endsWith("_time")) migration.putLong(key + scope, p.getLong(key + old, 0));
+                else migration.putString(key + scope, p.getString(key + old, null));
+            }
+            if (migration != null) migration.apply();
+        }
+        return scope;
+    }
+
     /** Saves every part the result holds; returns a short summary for the status line. */
     static String save(SharedPreferences prefs, Campus.Page page, Campus.Result r, long now) {
         SharedPreferences.Editor e = prefs.edit();
         List<String> parts = new ArrayList<>();
+        String scope = scope(prefs);
         if (!r.day.isEmpty()) {
-            List<Map<String, String>> merged = Campus.mergeDay(records(prefs.getString("campus_day", null)), r.day);
-            e.putString("campus_day", toJson(merged).toString()).putLong("campus_day_time", now);
+            List<Map<String, String>> merged = Campus.mergeDay(records(prefs.getString("campus_day" + scope, null)), r.day);
+            e.putString("campus_day" + scope, toJson(merged).toString()).putLong("campus_day_time" + scope, now);
             parts.add(r.day.size() + " class records");
         }
         if (!r.monthly.isEmpty()) {
-            e.putString("campus_monthly", toJson(r.monthly).toString()).putLong("campus_monthly_time", now);
+            e.putString("campus_monthly" + scope, toJson(r.monthly).toString()).putLong("campus_monthly_time" + scope, now);
             parts.add("monthly totals");
         }
         if (!r.info.isEmpty() || r.homePass != null) {

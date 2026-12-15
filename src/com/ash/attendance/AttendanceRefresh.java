@@ -38,12 +38,12 @@ final class AttendanceRefresh {
         runtime.getWebExtensionController().ensureBuiltIn(
                 BrowserActivity.FEEDBACK_EXTENSION, BrowserActivity.FEEDBACK_EXTENSION_ID)
                 .accept(extension -> {
-                    if (!done) open(runtime, extension);
+                    if (!done) open(runtime, extension, AcademicProfile.id(context));
                 }, error -> finish(null));
     }
 
-    private void open(GeckoRuntime runtime, WebExtension extension) {
-        session = BrowserActivity.newSession();
+    private void open(GeckoRuntime runtime, WebExtension extension, String profile) {
+        session = BrowserActivity.newSession(profile);
         session.setNavigationDelegate(new GeckoSession.NavigationDelegate() {
             @Override public GeckoResult<AllowOrDeny> onLoadRequest(GeckoSession current, LoadRequest request) {
                 Uri uri = Uri.parse(request.uri);

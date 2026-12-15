@@ -25,6 +25,12 @@ final class AttendanceTermTest {
         if (!"2026-12".equals(AttendanceTerm.resolveMonth(months, null, null))) throw new AssertionError("unordered newest");
         if (AttendanceTerm.resolveMonth(Collections.<String>emptySet(), "2026-10", "2026-12") != null) throw new AssertionError("empty set");
 
-        System.out.println("14 attendance term checks passed");
+        assert "2026-01".equals(AttendanceTerm.preferredMonth("2026-01", "2026-09"));
+        assert "2026-09".equals(AttendanceTerm.preferredMonth(null, "2026-09"));
+        assert "2026-09".equals(AttendanceTerm.preferredMonth("2026-13", "2026-09"));
+        assert AttendanceTerm.scope("", "12", label).equals(AttendanceTerm.scope("12", "13", label));
+        assert !AttendanceTerm.scope("11", "12", label).equals(AttendanceTerm.scope("", "12", label));
+        assert !AttendanceTerm.scope("", "", label).equals(AttendanceTerm.scope("", "", "2027-28 Odd Sem"));
+        System.out.println("20 attendance term checks passed");
     }
 }

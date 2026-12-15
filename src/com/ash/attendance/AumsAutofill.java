@@ -11,15 +11,16 @@ import org.mozilla.geckoview.GeckoResult;
  */
 final class AumsAutofill implements Autocomplete.StorageDelegate {
     private final Context app;
+    private final String profile;
 
-    AumsAutofill(Context app) { this.app = app.getApplicationContext(); }
+    AumsAutofill(Context app) { this.app = app.getApplicationContext(); profile = AcademicProfile.id(app); }
 
     @Override
     public GeckoResult<Autocomplete.LoginEntry[]> onLoginFetch(String domain) {
-        LoginVault.Login login = AumsLogin.isAllowedDomain(domain) ? LoginVault.load(app) : null;
+        LoginVault.Login login = profile.equals(AcademicProfile.id(app)) && AumsLogin.isAllowedDomain(domain) ? LoginVault.load(app) : null;
         if (login == null) return GeckoResult.fromValue(new Autocomplete.LoginEntry[0]);
         Autocomplete.LoginEntry entry = new Autocomplete.LoginEntry.Builder()
-                .guid("aums-login")
+                .guid("aums-login" + profile)
                 .origin(login.origin)
                 .formActionOrigin(login.origin)
                 .username(login.user)
@@ -30,7 +31,7 @@ final class AumsAutofill implements Autocomplete.StorageDelegate {
 
     @Override
     public void onLoginSave(Autocomplete.LoginEntry entry) {
-        if (entry == null || !AumsLogin.isAllowedOrigin(entry.origin)
+        if (!profile.equals(AcademicProfile.id(app)) || entry == null || !AumsLogin.isAllowedOrigin(entry.origin)
                 || !AumsLogin.isAllowedFormAction(entry.formActionOrigin)) return;
         LoginVault.save(app, entry.origin, entry.username, entry.password);
     }

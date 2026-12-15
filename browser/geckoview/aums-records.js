@@ -22,7 +22,7 @@
   const Core = typeof module !== 'undefined' && module.exports ? require('./aums-core.js') : globalThis.AumsCore;
   const NUM = /^\d{1,3}(\.\d{1,2})?$/;
   const MARK = /^(\d{1,3}(\.\d{1,2})?|NP)$/;
-  const GRADE = /^[A-Z][+-]?$|^(P|F|AB|I|W|NP)$/;
+  const GRADE = /^[A-Z][+-]?$|^(P|F|FA|AB|I|W|NP)$/;
 
   function clean(s) { return String(s == null ? '' : s).replace(/\s+/g, ' ').trim(); }
   function nameOf(s) { return clean(s).slice(0, MAX_NAME); }
