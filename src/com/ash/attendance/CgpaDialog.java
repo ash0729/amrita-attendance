@@ -18,60 +18,84 @@ import org.json.JSONArray;
 import org.json.JSONException;
 import org.json.JSONObject;
 
+import java.math.BigDecimal;
+import java.util.function.Consumer;
+import java.util.HashMap;
+
+import static com.ash.attendance.CgpaCalculator.*;
+
 final class CgpaDialog {
-    private static final int MAX_COURSES = 40;
-    private static final String DRAFT = "draft_v3";
     private final Activity activity;
     private final SharedPreferences prefs;
-    private final Semester[] terms = new Semester[3];
+    private final LinearLayout content;
+    private final ScrollView scroll;
     private final TextView result;
-    private String assumedCredits = "";
+    private final HashMap<Term, TextView> summaries = new HashMap<>();
+    private final JSONArray saved;
+    private final JSONObject records;
+    private CgpaPlan plan;
+    private int active = -1;
+    private TextView need;
+    private EditText remaining;
+    private boolean dirty;
 
     static void show(Activity activity) { new CgpaDialog(activity).open(); }
 
     private CgpaDialog(Activity activity) {
         this.activity = activity;
-        prefs = activity.getSharedPreferences("cgpa_calculator", Activity.MODE_PRIVATE);
+        prefs = AcademicProfile.prefs(activity, "cgpa_calculator");
+        records = AumsStore.load(activity);
+        saved = array(prefs.getString("scenarios", "[]"));
+        // Preserve pre-upgrade edits as a separate snapshot. Old guesses never enter a fresh import.
+        if (!prefs.contains("scenarios")) {
+            JSONArray legacy = array(prefs.getString("draft_v3", "[]"));
+            if (legacy.length() > 0) try {
+                CgpaPlan previous = CgpaPlan.read(new JSONObject().put("terms", legacy));
+                saved.put(previous.save().put("name", "Previous draft"));
+            } catch (JSONException ignored) { }
+        }
+        active = prefs.getInt("active", -1);
+        JSONObject state = active < 0 ? null : saved.optJSONObject(active);
+        if (state != null) plan = CgpaPlan.read(state);
+        else {
+            active = -1;
+            plan = currentDraft();
+        }
+        content = column();
+        content.setPadding(dp(18), dp(6), dp(18), dp(10));
+        scroll = new ScrollView(activity);
+        scroll.setVerticalScrollBarEnabled(false);
+        scroll.addView(content);
         result = Glass.tnum(label("", 14));
         result.setTypeface(Glass.semibold());
         result.setTextColor(MainActivity.ACCENT);
         result.setBackground(Glass.tag(activity, MainActivity.ACCENT, 12));
         result.setPadding(dp(14), dp(10), dp(14), dp(10));
         result.setAccessibilityLiveRegion(View.ACCESSIBILITY_LIVE_REGION_POLITE);
-        result.setVisibility(View.GONE);
+    }
+
+    private static JSONArray array(String text) {
+        try { return new JSONArray(text); }
+        catch (JSONException ignored) { return new JSONArray(); }
+    }
+
+    private CgpaPlan fresh(boolean numeric) {
+        CgpaPlan next = CgpaPlan.fromAums(records, numeric);
+        if (next.terms.isEmpty()) next.add(false);
+        return next;
     }
 
     private void open() {
-        LinearLayout content = column();
-        content.setPadding(dp(18), dp(6), dp(18), dp(10));
-        TextView intro = dim("Enter SGPA and graded credits, or switch a semester to course grades.");
-        intro.setPadding(0, 0, 0, dp(8));
-        content.addView(intro);
-
-        assumedCredits = newestRegistrationCredits();
-        JSONArray drafts;
-        try { drafts = new JSONArray(prefs.getString(DRAFT, "[]")); }
-        catch (JSONException e) { drafts = new JSONArray(); }
-        for (int i = 0; i < terms.length; i++) {
-            JSONObject draft = drafts.optJSONObject(i);
-            terms[i] = new Semester(i + 1, draft == null ? fromAums(i + 1) : draft);
-            content.addView(terms[i].panel);
-        }
-
-        ScrollView scroll = new ScrollView(activity);
-        scroll.setVerticalScrollBarEnabled(false);
-        scroll.addView(content);
-
         LinearLayout container = column();
         container.addView(scroll, new LinearLayout.LayoutParams(-1, 0, 1f));
         LinearLayout.LayoutParams rlp = new LinearLayout.LayoutParams(-1, -2);
         rlp.setMargins(dp(18), dp(6), dp(18), dp(4));
         container.addView(result, rlp);
-
+        render();
         AlertDialog dialog = new AlertDialog.Builder(activity)
                 .setTitle("CGPA calculator").setView(container)
-                .setNegativeButton("Close", null).setPositiveButton("Calculate", null).create();
-        dialog.setOnDismissListener(d -> saveDraft());
+                .setNegativeButton("Close", null).setPositiveButton("Scenarios", null).create();
+        dialog.setOnDismissListener(d -> persist());
         dialog.show();
         GlassDialog.style(activity, dialog);
         if (dialog.getWindow() != null) {
@@ -80,360 +104,323 @@ final class CgpaDialog {
             dialog.getWindow().setSoftInputMode(android.view.WindowManager.LayoutParams.SOFT_INPUT_ADJUST_RESIZE
                     | android.view.WindowManager.LayoutParams.SOFT_INPUT_STATE_ALWAYS_HIDDEN);
         }
-        dialog.getButton(AlertDialog.BUTTON_POSITIVE).setOnClickListener(v -> { calculate(scroll); saveDraft(); });
+        dialog.getButton(AlertDialog.BUTTON_POSITIVE).setOnClickListener(v -> scenarios());
     }
 
-    /** Total credits of the most recently saved AUMS registration page, or "" when none was ever saved. */
-    private String newestRegistrationCredits() {
-        JSONObject sems = AumsStore.load(activity).optJSONObject("sems");
-        if (sems == null) return "";
-        String best = "";
-        long bestAt = Long.MIN_VALUE;
-        for (java.util.Iterator<String> keys = sems.keys(); keys.hasNext();) {
-            JSONObject sem = sems.optJSONObject(keys.next());
-            JSONObject registration = sem == null ? null : sem.optJSONObject("registration");
-            if (registration == null) continue;
-            String total = registration.optString("totalCredits", "").trim();
-            if (!countsTowardGpa(total)) continue;
-            long at = sem.optLong("savedAt", 0L);
-            if (at >= bestAt) { bestAt = at; best = total; }
+    private void persist() {
+        SharedPreferences.Editor writer = prefs.edit();
+        if (active < 0) {
+            if (dirty) writer.putString("draft_v4", plan.save().toString());
+        } else {
+            try { saved.put(active, plan.save().put("name", name(active))); }
+            catch (JSONException e) { throw new IllegalStateException(e); }
         }
-        return best;
+        writer.putString("scenarios", saved.toString()).putInt("active", active).apply();
+        dirty = false;
     }
 
-    private JSONObject fromAums(int number) {
-        JSONObject sems = AumsStore.load(activity).optJSONObject("sems");
-        JSONObject draft = new JSONObject();
-        if (sems == null) return draft;
-        for (java.util.Iterator<String> keys = sems.keys(); keys.hasNext();) {
-            String key = keys.next();
-            JSONObject sem = sems.optJSONObject(key);
-            if (sem == null || !sem.optString("label", key).trim().matches("(?i)(?:semester\\s+)?0?" + number)) continue;
-            JSONObject grades = sem.optJSONObject("grades"), registration = sem.optJSONObject("registration");
-            try {
-                boolean hasSgpa = false;
-                if (grades != null) {
-                    String published = grades.optString("sgpa", "");
-                    try {
-                        if (CgpaCalculator.gpa(published).signum() > 0) {
-                            draft.put("sgpa", published);
-                            hasSgpa = true;
-                        }
-                    } catch (IllegalArgumentException ignored) { }
-                }
-                if (registration != null) {
-                    String registered = registration.optString("totalCredits", "");
-                    try {
-                        CgpaCalculator.credits(registered);
-                        draft.put("credits", registered).put("prefilledCredits", registered);
-                    } catch (IllegalArgumentException ignored) { }
-                }
-                if (!draft.has("credits") && hasSgpa && !assumedCredits.isEmpty()) {
-                    draft.put("credits", assumedCredits).put("prefilledCredits", assumedCredits)
-                            .put("assumedCredits", assumedCredits);
-                }
-                JSONArray courses = mergedCourses(grades, registration);
-                if (courses.length() > 0) {
-                    draft.put("courses", courses);
-                    draft.put("usingCourses", !hasSgpa);
-                }
-            } catch (JSONException e) { throw new IllegalStateException(e); }
-            return draft;
+    private String name(int i) { return saved.optJSONObject(i).optString("name"); }
+
+    private void activate(int index, CgpaPlan next) {
+        active = index;
+        plan = next;
+        dirty = true;
+        persist();
+        render();
+        scroll.scrollTo(0, 0);
+    }
+
+    private void scenarios() {
+        persist();
+        ArrayList<String> actions = new ArrayList<>();
+        actions.add("New from AUMS");
+        actions.add("Duplicate current");
+        actions.add("Compare scenarios");
+        if (active >= 0) {
+            actions.add("Rename current");
+            actions.add("Delete current");
+            actions.add("Return to draft");
         }
-        return draft;
+        int first = actions.size();
+        for (int i = 0; i < saved.length(); i++) actions.add("Open · " + name(i));
+        choose("Local scenarios", actions.toArray(new String[0]), -1, i -> {
+            if (i >= first) activate(i - first, CgpaPlan.read(saved.optJSONObject(i - first)));
+            else if (i == 0 || i == 1 || i == 3) namePlan(i);
+            else if (i == 2) {
+                StringBuilder comparison = new StringBuilder();
+                if (active < 0) comparison.append("Draft\n").append(plan.summary()).append("\n\n");
+                for (int j = 0; j < saved.length(); j++) comparison.append(name(j)).append("\n")
+                        .append(CgpaPlan.read(saved.optJSONObject(j)).summary()).append("\n\n");
+                GlassDialog.show(activity, new AlertDialog.Builder(activity).setTitle("Scenario comparison")
+                        .setMessage(comparison.toString().trim()).setPositiveButton("Done", null));
+            } else if (i == 4) {
+                confirm("Delete “" + name(active) + "” from this device?", () -> {
+                    saved.remove(active);
+                    restoreDraft();
+                });
+            } else restoreDraft();
+        });
     }
 
-    /** One row per graded course, merging the saved AUMS grade list with the saved registration credits by code. */
-    private JSONArray mergedCourses(JSONObject grades, JSONObject registration) throws JSONException {
-        java.util.LinkedHashMap<String, JSONObject> byCode = new java.util.LinkedHashMap<>();
-        JSONArray registered = registration == null ? null : registration.optJSONArray("courses");
-        if (registered != null) for (int i = 0; i < registered.length(); i++) {
-            JSONObject c = registered.optJSONObject(i);
-            if (c == null) continue;
-            String code = c.optString("code").trim(), credits = c.optString("credits").trim();
-            if (code.isEmpty() || !countsTowardGpa(credits)) continue;
-            JSONObject row = courseRow(byCode, code);
-            row.put("credits", credits);
-            String name = c.optString("name").trim();
-            if (!name.isEmpty()) row.put("name", name);
-        }
-        JSONArray graded = grades == null ? null : grades.optJSONArray("courses");
-        if (graded != null) for (int i = 0; i < graded.length(); i++) {
-            JSONObject c = graded.optJSONObject(i);
-            if (c == null) continue;
-            String code = c.optString("code").trim(), grade = c.optString("grade").trim();
-            if (code.isEmpty() || !validGrade(grade)) continue;
-            JSONObject row = courseRow(byCode, code);
-            row.put("points", grade);
-            String name = c.optString("name").trim();
-            if (!name.isEmpty()) row.put("name", name);
-        }
-        JSONArray out = new JSONArray();
-        for (JSONObject row : byCode.values()) {
-            if (!row.has("credits")) continue;
-            String code = row.optString("code"), name = row.optString("name").trim();
-            out.put(new JSONObject().put("points", row.optString("points"))
-                    .put("credits", row.optString("credits"))
-                    .put("name", name.isEmpty() ? code : code + " · " + name));
-        }
-        return out;
-    }
-
-    private JSONObject courseRow(java.util.LinkedHashMap<String, JSONObject> byCode, String code) throws JSONException {
-        JSONObject row = byCode.get(code);
-        if (row == null) {
-            row = new JSONObject().put("code", code);
-            byCode.put(code, row);
-        }
-        return row;
-    }
-
-    private boolean countsTowardGpa(String raw) {
-        try { CgpaCalculator.credits(raw); return true; }
-        catch (IllegalArgumentException e) { return false; }
-    }
-
-    private boolean validGrade(String raw) {
-        try { CgpaCalculator.points(raw); return true; }
-        catch (IllegalArgumentException e) { return false; }
-    }
-
-    private void calculate(ScrollView scroll) {
-        CgpaCalculator.Totals all = new CgpaCalculator.Totals();
-        StringBuilder breakdown = new StringBuilder();
-        int through = 0;
-        boolean gap = false;
-        for (Semester term : terms) {
-            try {
-                CgpaCalculator.Totals totals = term.read();
-                if (!totals.hasCredits()) continue;
-                if (through != term.number - 1) gap = true;
-                through = term.number;
-                all.combine(totals);
-                if (breakdown.length() > 0) breakdown.append("  \u00B7  ");
-                breakdown.append("Sem ").append(term.number).append(" ").append(totals.average());
-            } catch (IllegalArgumentException e) {
-                showResult("Semester " + term.number + ": " + e.getMessage());
-                scroll.smoothScrollTo(0, term.panel.getTop());
-                return;
+    private CgpaPlan currentDraft() {
+        try {
+            CgpaPlan old = CgpaPlan.read(new JSONObject(prefs.getString("draft_v4", "")));
+            CgpaPlan next = CgpaPlan.fromAums(records, old.numeric);
+            next.target = old.target;
+            next.remaining = old.remaining;
+            for (Term local : old.terms) {
+                if (!local.id.isEmpty() && !local.edited) continue;
+                if (local.id.isEmpty() && !local.edited && !local.future && !next.terms.isEmpty()) continue;
+                next.terms.removeIf(t -> !local.id.isEmpty() && local.id.equals(t.id));
+                next.terms.add(local);
             }
-        }
-        if (!all.hasCredits()) { showResult("Enter at least Semester 1 to calculate."); return; }
-        if (gap) { showResult("Fill every semester up to Semester " + through + " for a cumulative estimate.\n" + breakdown); return; }
-        showResult("Estimated CGPA (Sem 1\u2013" + through + "): " + all.average() + " / 10\n" + breakdown);
+            next.terms.sort(java.util.Comparator.comparingInt(t -> semesterNumber(t.label)));
+            if (next.terms.isEmpty()) next.add(false);
+            return next;
+        } catch (JSONException ignored) { return fresh(false); }
     }
 
-    private void showResult(String message) { result.setText(message); result.setVisibility(View.VISIBLE); }
+    private void restoreDraft() { activate(-1, currentDraft()); }
 
-    private void saveDraft() {
-        JSONArray draft = new JSONArray();
-        for (Semester term : terms) draft.put(term.save());
-        prefs.edit().putString(DRAFT, draft.toString()).apply();
-    }
-
-    private final class Semester {
-        final int number;
-        final LinearLayout panel = column(), direct = column(), course = column(), rows = column();
-        final EditText sgpa, credits;
-        final String prefilledCredits, assumed;
-        final ArrayList<Row> inputs = new ArrayList<>();
-        final TextView bySgpa = segTab("SGPA"), byCourse = segTab("Courses"), add = tonalButton("+ Add course");
-        boolean usingCourses;
-
-        Semester(int number, JSONObject draft) {
-            this.number = number;
-            prefilledCredits = draft.optString("prefilledCredits");
-            assumed = draft.optString("assumedCredits");
-
-            panel.setBackground(Glass.card(activity, 14));
-            panel.setPadding(dp(14), dp(12), dp(14), dp(12));
-            LinearLayout.LayoutParams plp = new LinearLayout.LayoutParams(-1, -2);
-            plp.setMargins(0, dp(5), 0, dp(5));
-            panel.setLayoutParams(plp);
-
-            // Header row: "Semester N" on left, compact segmented toggle on right.
-            LinearLayout head = line();
-            head.setGravity(Gravity.CENTER_VERTICAL);
-            TextView heading = label("Semester " + number, 15);
-            heading.setTypeface(Glass.semibold());
-            head.addView(heading, new LinearLayout.LayoutParams(0, -2, 1));
-
-            LinearLayout modes = line();
-            modes.setBackground(Glass.surface(activity, 9));
-            modes.setPadding(dp(3), dp(3), dp(3), dp(3));
-            modes.addView(bySgpa, new LinearLayout.LayoutParams(-2, dp(30)));
-            modes.addView(byCourse, new LinearLayout.LayoutParams(-2, dp(30)));
-            head.addView(modes);
-            panel.addView(head);
-
-            // SGPA mode: labelled boxed inputs side by side.
-            sgpa = entry("0.00 – 10", "Semester " + number + " SGPA", true, draft.optString("sgpa"));
-            credits = entry("20", "Semester " + number + " graded credits", true, draft.optString("credits"));
-            LinearLayout directRow = line();
-            directRow.setPadding(0, dp(10), 0, 0);
-
-            LinearLayout leftCol = column();
-            leftCol.addView(fieldLabel("SGPA"));
-            leftCol.addView(sgpa);
-            LinearLayout.LayoutParams lcp = new LinearLayout.LayoutParams(0, -2, 1);
-            lcp.setMarginEnd(dp(4));
-            directRow.addView(leftCol, lcp);
-
-            LinearLayout rightCol = column();
-            rightCol.addView(fieldLabel("Graded credits"));
-            rightCol.addView(credits);
-            LinearLayout.LayoutParams rcp = new LinearLayout.LayoutParams(0, -2, 1);
-            rcp.setMarginStart(dp(4));
-            directRow.addView(rightCol, rcp);
-
-            direct.addView(directRow);
-            if (!assumed.isEmpty()) {
-                TextView note = dim("Credits (" + assumed + ") assumed from newest saved registration.");
-                note.setTextSize(11);
-                note.setPadding(0, dp(6), 0, 0);
-                direct.addView(note);
-            }
-            panel.addView(direct);
-
-            // Course grades mode
-            TextView chint = dim("Grade (O, A+, A… or points) & credits. A+ = 9.5.");
-            chint.setTextSize(12);
-            chint.setPadding(0, dp(8), 0, dp(4));
-            course.addView(chint);
-            course.addView(rows);
-            LinearLayout.LayoutParams alp = new LinearLayout.LayoutParams(-1, -2);
-            alp.topMargin = dp(8);
-            course.addView(add, alp);
-            panel.addView(course);
-
-            JSONArray stored = draft.optJSONArray("courses");
-            if (stored != null) for (int j = 0; j < Math.min(MAX_COURSES, stored.length()); j++) {
-                JSONObject item = stored.optJSONObject(j);
-                if (item != null) addRow(item.optString("points"), item.optString("credits"), item.optString("name"));
-            }
-            if (inputs.isEmpty()) addRow("", "", "");
-            add.setOnClickListener(v -> { if (inputs.size() < MAX_COURSES) addRow("", "", ""); });
-            bySgpa.setOnClickListener(v -> setMode(false));
-            byCourse.setOnClickListener(v -> setMode(true));
-            bySgpa.setContentDescription("Semester " + number + ": SGPA and credits");
-            byCourse.setContentDescription("Semester " + number + ": course grades");
-            setMode(draft.optBoolean("usingCourses", number == 3));
-        }
-
-        void setMode(boolean byCourses) {
-            usingCourses = byCourses;
-            direct.setVisibility(byCourses ? View.GONE : View.VISIBLE);
-            course.setVisibility(byCourses ? View.VISIBLE : View.GONE);
-            styleSeg(bySgpa, !byCourses);
-            styleSeg(byCourse, byCourses);
-            result.setVisibility(View.GONE);
-        }
-
-        void addRow(String points, String c, String name) {
-            Row row = new Row(number, points, c, name);
-            inputs.add(row);
-            rows.addView(row.block);
-            row.remove.setOnClickListener(v -> {
-                inputs.remove(row);
-                rows.removeView(row.block);
-                if (inputs.isEmpty()) addRow("", "", "");
-                else renameRows();
-                result.setVisibility(View.GONE);
-            });
-            renameRows();
-        }
-
-        void renameRows() {
-            for (int i = 0; i < inputs.size(); i++) {
-                Row row = inputs.get(i);
-                String name = "Semester " + number + ", course " + (i + 1);
-                if (!row.name.isEmpty()) name += " (" + row.name + ")";
-                row.grade.setContentDescription(name + " grade or points");
-                row.credits.setContentDescription(name + " credits");
-                row.remove.setContentDescription("Remove " + name);
-            }
-            boolean room = inputs.size() < MAX_COURSES;
-            add.setEnabled(room);
-            add.setAlpha(room ? 1f : .4f);
-        }
-
-        CgpaCalculator.Totals read() {
-            CgpaCalculator.Totals t = new CgpaCalculator.Totals();
-            if (!usingCourses) {
-                String grade = value(sgpa), c = value(credits);
-                if (grade.isEmpty() && (c.isEmpty() || prefilledCredits.equals(c))) return t;
-                if (grade.isEmpty() || c.isEmpty()) throw new IllegalArgumentException("Enter both SGPA and graded credits.");
-                t.add(CgpaCalculator.gpa(grade), CgpaCalculator.credits(c));
-                return t;
-            }
-            if (!anyGrade()) return t;
-            for (int i = 0; i < inputs.size(); i++) {
-                Row row = inputs.get(i);
-                String grade = value(row.grade), c = value(row.credits);
-                if (grade.isEmpty() && c.isEmpty()) continue;
-                try { t.add(CgpaCalculator.points(grade), CgpaCalculator.credits(c)); }
-                catch (IllegalArgumentException e) {
-                    throw new IllegalArgumentException("Course " + (i + 1) + ": " + e.getMessage());
+    private void namePlan(int action) {
+        EditText input = entry("Name", "Scenario name", false, action == 3 ? name(active) : "", text -> {});
+        AlertDialog d = GlassDialog.show(activity, new AlertDialog.Builder(activity).setTitle("Scenario name")
+                .setView(input).setNegativeButton("Cancel", null).setPositiveButton("Save", null));
+        d.getButton(AlertDialog.BUTTON_POSITIVE).setOnClickListener(v -> {
+            String title = value(input);
+            if (title.isEmpty()) { input.setError("Enter a name"); return; }
+            for (int i = 0; i < saved.length(); i++) {
+                if (title.equalsIgnoreCase(name(i)) && !(action == 3 && i == active)) {
+                    input.setError("Choose another name");
+                    return;
                 }
             }
-            return t;
-        }
-
-        boolean anyGrade() {
-            for (Row row : inputs) if (!value(row.grade).isEmpty()) return true;
-            return false;
-        }
-
-        JSONObject save() {
-            JSONObject state = new JSONObject();
-            JSONArray courses = new JSONArray();
-            try {
-                state.put("usingCourses", usingCourses).put("sgpa", value(sgpa)).put("credits", value(credits))
-                        .put("prefilledCredits", prefilledCredits).put("assumedCredits", assumed);
-                for (Row row : inputs) {
-                    courses.put(new JSONObject().put("points", value(row.grade))
-                            .put("credits", value(row.credits)).put("name", row.name));
-                }
-                state.put("courses", courses);
-            } catch (JSONException e) { throw new IllegalStateException(e); }
-            return state;
-        }
+            CgpaPlan next = action == 0 ? fresh(plan.numeric) : CgpaPlan.read(plan.save());
+            int index = action == 3 ? active : saved.length();
+            try { saved.put(index, next.save().put("name", title)); }
+            catch (JSONException e) { throw new IllegalStateException(e); }
+            d.dismiss();
+            activate(index, next);
+        });
     }
 
-    private final class Row {
-        final String name;
-        final LinearLayout block = column();
-        final LinearLayout line = line();
-        final EditText grade, credits;
-        final FrameLayout remove;
-
-        Row(int semester, String g, String c, String name) {
-            this.name = name == null ? "" : name.trim();
-            block.setPadding(0, dp(6), 0, dp(2));
-            grade = entry("Grade", "Semester " + semester + " course grade", false, g);
-            credits = entry("Cr", "Course credits", true, c);
-            if (!this.name.isEmpty()) {
-                TextView caption = dim(this.name);
-                caption.setTextSize(12);
-                caption.setPadding(0, 0, 0, dp(3));
-                block.addView(caption);
-            }
-            line.setGravity(Gravity.CENTER_VERTICAL);
-            LinearLayout.LayoutParams gp = new LinearLayout.LayoutParams(0, -2, 2);
-            gp.setMarginEnd(dp(6));
-            line.addView(grade, gp);
-
-            LinearLayout.LayoutParams cp = new LinearLayout.LayoutParams(0, -2, 1);
-            cp.setMarginEnd(dp(6));
-            line.addView(credits, cp);
-
-            remove = Glass.iconButton(activity, Glass.IC_CLOSE, MainActivity.DIM, "Remove course", null);
-            line.addView(remove, new LinearLayout.LayoutParams(dp(40), dp(40)));
-            block.addView(line);
-        }
+    private void render() {
+        content.removeAllViews();
+        summaries.clear();
+        content.addView(button((active < 0 ? "Local draft" : name(active)) + "  ▾", this::scenarios));
+        String published = records.isNull("cgpa") ? "" : records.optString("cgpa");
+        content.addView(dim((published.isEmpty() ? "" : "AUMS CGPA " + published + " · ")
+                + "Edits save locally. AUMS results stay unchanged."));
+        content.addView(button(plan.numeric ? "Numeric points · 0–10  ▾" : "B.Tech 2023 · R.16, R.20–21  ▾",
+                () -> choose("Grade scale", new String[]{"B.Tech 2023 · letter grades", "Other · numeric points (0–10)"},
+                        plan.numeric ? 1 : 0, i -> {
+                            plan.numeric = i == 1;
+                            for (Term t : plan.terms) if (!t.edited) t.chooseMode(plan.numeric);
+                            dirty = true;
+                            render();
+                        })));
+        content.addView(dim(plan.numeric ? "Use your programme’s published points. Letters are excluded."
+                : "Failed courses count. Omit non-GPA courses. Rounded SGPA inputs can affect the estimate."));
+        LinearLayout goal = card();
+        goal.addView(label("Target CGPA", 15));
+        LinearLayout fields = line();
+        field(fields, "Goal", entry("0–10", "Target CGPA", true, plan.target, s -> { plan.target = s; changed(); }));
+        remaining = entry("Credits", "Remaining credits", true, plan.remaining, s -> { plan.remaining = s; changed(); });
+        field(fields, "Remaining credits", remaining);
+        goal.addView(fields);
+        need = dim("");
+        goal.addView(need);
+        content.addView(goal);
+        for (Term t : plan.terms) content.addView(semester(t));
+        LinearLayout more = line();
+        weighted(more, button("+ Semester", () -> addTerm(false)), 1);
+        weighted(more, button("+ Future", () -> addTerm(true)), 1);
+        content.addView(more);
+        content.addView(button("Reload saved AUMS data", () -> confirm("Replace this estimate with saved AUMS records?",
+                () -> activate(active, fresh(plan.numeric)))));
+        update();
     }
 
-    private EditText entry(String hint, String name, boolean decimal, String initial) {
+    private void addTerm(boolean future) {
+        plan.add(future).edited = true;
+        dirty = true;
+        render();
+        scroll.post(() -> scroll.fullScroll(View.FOCUS_DOWN));
+    }
+
+    private void changed() { dirty = true; update(); }
+    private void edit(Term t) { t.edited = true; changed(); }
+
+    private void update() {
+        for (Term t : plan.terms) {
+            Totals sum = t.total(plan.numeric);
+            boolean predicted = t.future || !t.courses && !t.id.isEmpty() && t.published.isEmpty() && !t.sgpa.isEmpty();
+            String source = predicted ? "Prediction" : t.id.isEmpty() ? "Local" : t.edited ? "Local edits" : "AUMS";
+            String message = source + " · SGPA " + sum.average() + " · " + sum.counted() + " cr";
+            if (sum.pending > 0) message += " · " + sum.pending + " pending";
+            if (sum.mismatch) message += "\nCheck registered credits (" + t.registered + ").";
+            if (!sum.error.isEmpty()) message += "\n" + sum.error;
+            summaries.get(t).setText(message);
+        }
+        Totals total = plan.total();
+        remaining.setHint(total.remaining().isEmpty() ? "Credits" : total.remaining());
+        String left = plan.remaining.isEmpty() ? total.remaining() : plan.remaining;
+        String advice = "Use credits beyond those counted below.";
+        if (!plan.target.isEmpty()) {
+            if (total.mismatch && plan.remaining.isEmpty()) advice = "Confirm all remaining graded credits, including missing semesters.";
+            else if (!total.error.isEmpty()) advice = "Correct invalid grades or credits first.";
+            else if (left.isEmpty()) advice = "Enter remaining credits.";
+            else try {
+                BigDecimal required = total.required(plan.target, left);
+                advice = required.compareTo(BigDecimal.TEN) > 0
+                        ? "Unreachable · maximum CGPA " + total.maximum(left)
+                        : "Required average SGPA " + required + " over " + left + " credits";
+                if (total.partial()) advice += "\nBased only on counted results and the stated remaining credits.";
+            } catch (IllegalArgumentException e) { advice = e.getMessage(); }
+        }
+        need.setText(advice);
+        result.setText(plan.summary() + (total.mismatch ? "\nCheck semester gaps or credit totals." : ""));
+    }
+
+    private LinearLayout semester(Term t) {
+        LinearLayout panel = card(), head = line(), modes = line();
+        head.setGravity(Gravity.CENTER_VERTICAL);
+        TextView heading = label(t.label, 15);
+        heading.setTypeface(Glass.semibold());
+        weighted(head, heading, 1);
+        TextView bySgpa = segTab("SGPA"), byCourse = segTab("Courses");
+        modes.setBackground(Glass.surface(activity, 9));
+        modes.setPadding(dp(3), dp(3), dp(3), dp(3));
+        modes.addView(bySgpa, new LinearLayout.LayoutParams(-2, dp(36)));
+        modes.addView(byCourse, new LinearLayout.LayoutParams(-2, dp(36)));
+        head.addView(modes);
+        panel.addView(head);
+        styleSeg(bySgpa, !t.courses);
+        styleSeg(byCourse, t.courses);
+        bySgpa.setOnClickListener(v -> mode(t, false));
+        byCourse.setOnClickListener(v -> mode(t, true));
+        TextView summary = dim("");
+        summaries.put(t, summary);
+        panel.addView(summary);
+        if (!t.id.isEmpty()) panel.addView(dim("AUMS · " + (t.published.isEmpty() ? "No SGPA" : "SGPA " + t.published)
+                + (t.registered.isEmpty() ? " · Credits missing" : " · " + t.registered + " registered credits")));
+        if (!t.courses) {
+            LinearLayout pair = line();
+            field(pair, "Quick SGPA", entry("0–10", t.label + " SGPA", true, t.sgpa, s -> { t.sgpa = s; edit(t); }));
+            field(pair, "Graded credits", entry("Credits", t.label + " credits", true, t.credits,
+                    s -> { t.credits = s; edit(t); }));
+            panel.addView(pair);
+        } else {
+            for (int i = 0; i < t.rows.size(); i++) course(panel, t, t.rows.get(i), i + 1);
+            panel.addView(button("+ Add course", () -> { t.rows.add(new Course()); rebuild(t); }));
+        }
+        if (t.id.isEmpty()) panel.addView(button("Remove semester", () -> confirm("Remove " + t.label + "?",
+                () -> { plan.terms.remove(t); dirty = true; render(); })));
+        return panel;
+    }
+
+    private void mode(Term t, boolean courses) {
+        if (t.courses == courses) return;
+        t.courses = courses;
+        if (courses && t.rows.isEmpty()) t.rows.add(new Course());
+        rebuild(t);
+    }
+
+    private void rebuild(Term t) { t.edited = true; dirty = true; render(); }
+
+    private void course(LinearLayout panel, Term t, Course r, int index) {
+        String name = r.name.isEmpty() ? "Course " + index : r.name;
+        String origin = r.imported ? "AUMS · " + (r.originalGrade.isEmpty() ? "pending" : r.originalGrade)
+                + " · " + (r.originalCredits.isEmpty() ? "missing credits" : r.originalCredits + " cr") : "Local";
+        String kind = r.changed() && !r.grade.isEmpty() ? " · Predicted" : "";
+        TextView caption = dim(name + " · " + origin + kind);
+        caption.setTextSize(12);
+        caption.setPadding(0, dp(8), 0, dp(3));
+        panel.addView(caption);
+        LinearLayout fields = line();
+        fields.setGravity(Gravity.CENTER_VERTICAL);
+        String description = t.label + " " + name;
+        if (plan.numeric) {
+            String initial = r.grade;
+            try { gpa(initial); } catch (IllegalArgumentException e) { initial = ""; }
+            weighted(fields, entry("Points", description + " points", true, initial, s -> {
+                r.grade = s;
+                caption.setText(name + " · " + origin + (s.isEmpty() ? "" : " · Predicted"));
+                edit(t);
+            }), 2);
+        } else {
+            String choice = r.grade.isEmpty() ? "Predict" : gradeText(r.grade);
+            TextView pick = button(choice + " ▾", () -> selectGrade(t, r, name));
+            pick.setContentDescription(description + " grade " + choice);
+            weighted(fields, pick, 2);
+        }
+        weighted(fields, entry("Cr", description + " credits", true, r.credits, s -> { r.credits = s; edit(t); }), 1);
+        FrameLayout remove = Glass.iconButton(activity, Glass.IC_CLOSE, MainActivity.DIM, "Remove " + name, null);
+        remove.setOnClickListener(v -> { t.rows.remove(r); rebuild(t); });
+        fields.addView(remove, new LinearLayout.LayoutParams(dp(40), dp(40)));
+        panel.addView(fields);
+    }
+
+    private String gradeText(String g) {
+        try { return g + " · " + format(points(g)); }
+        catch (IllegalArgumentException e) { return g + " · pending"; }
+    }
+
+    private void selectGrade(Term t, Course r, String name) {
+        boolean restore = r.imported && !r.grade.equals(r.originalGrade);
+        String[] labels = new String[GRADES.length + (restore ? 2 : 1)];
+        if (restore) labels[labels.length - 1] = "Restore AUMS grade";
+        labels[0] = "Pending";
+        int selected = 0;
+        for (int i = 0; i < GRADES.length; i++) {
+            labels[i + 1] = gradeText(GRADES[i]);
+            if (GRADES[i].equals(r.grade)) selected = i + 1;
+        }
+        choose(name, labels, selected, i -> { r.grade = i == 0 ? "" : i > GRADES.length ? r.originalGrade : GRADES[i - 1]; rebuild(t); });
+    }
+
+    private void choose(String title, String[] labels, int selected, Consumer<Integer> onSelect) {
+        GlassDialog.show(activity, new AlertDialog.Builder(activity).setTitle(title)
+                .setAdapter(GlassDialog.choices(activity, labels, selected), (d, i) -> onSelect.accept(i))
+                .setNegativeButton("Cancel", null));
+    }
+
+    private void confirm(String title, Runnable action) {
+        GlassDialog.show(activity, new AlertDialog.Builder(activity).setTitle(title)
+                .setNegativeButton("Cancel", null).setPositiveButton("Confirm", (d, i) -> action.run()));
+    }
+
+    private LinearLayout card() {
+        LinearLayout panel = column();
+        panel.setBackground(Glass.card(activity, 14));
+        panel.setPadding(dp(14), dp(12), dp(14), dp(12));
+        LinearLayout.LayoutParams plp = new LinearLayout.LayoutParams(-1, -2);
+        plp.setMargins(0, dp(5), 0, dp(5));
+        panel.setLayoutParams(plp);
+        return panel;
+    }
+
+    private void field(LinearLayout pair, String title, EditText edit) {
+        LinearLayout col = column();
+        col.setPadding(0, dp(8), 0, dp(6));
+        col.addView(fieldLabel(title));
+        col.addView(edit);
+        weighted(pair, col, 1);
+    }
+
+    private void weighted(LinearLayout parent, View child, int weight) {
+        LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(0, -2, weight);
+        lp.setMarginEnd(dp(4));
+        parent.addView(child, lp);
+    }
+
+    private TextView button(String title, Runnable action) {
+        TextView v = tonalButton(title);
+        v.setOnClickListener(view -> action.run());
+        return v;
+    }
+
+    private EditText entry(String hint, String name, boolean decimal, String initial, Consumer<String> change) {
         EditText view = new EditText(activity);
         view.setHint(hint);
         view.setContentDescription(name);
@@ -446,12 +433,12 @@ final class CgpaDialog {
         view.setMinHeight(dp(42));
         view.setPadding(dp(12), dp(8), dp(12), dp(8));
         view.setInputType(decimal ? InputType.TYPE_CLASS_NUMBER | InputType.TYPE_NUMBER_FLAG_DECIMAL
-                : InputType.TYPE_CLASS_TEXT | InputType.TYPE_TEXT_FLAG_CAP_CHARACTERS | InputType.TYPE_TEXT_FLAG_NO_SUGGESTIONS);
-        view.setFilters(new android.text.InputFilter[]{new android.text.InputFilter.LengthFilter(15)});
+                : InputType.TYPE_CLASS_TEXT | InputType.TYPE_TEXT_FLAG_NO_SUGGESTIONS);
+        view.setFilters(new android.text.InputFilter[]{new android.text.InputFilter.LengthFilter(decimal ? 15 : 48)});
         view.setText(initial);
         view.addTextChangedListener(new android.text.TextWatcher() {
             @Override public void beforeTextChanged(CharSequence s, int start, int count, int after) {}
-            @Override public void onTextChanged(CharSequence s, int start, int before, int count) { result.setVisibility(View.GONE); }
+            @Override public void onTextChanged(CharSequence s, int start, int before, int count) { change.accept(s.toString().trim()); }
             @Override public void afterTextChanged(android.text.Editable e) {}
         });
         return view;
