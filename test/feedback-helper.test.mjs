@@ -256,7 +256,7 @@ test('7 360x780 dark screenshot and touch-target sizes', async () => {
   assert(m.card[0] >= 0 && m.card[1] <= 360, 'card inside the viewport ' + JSON.stringify(m));
   assert(m.chipMinW >= 48 && m.chipMinH >= 48 && m.main >= 48, '48px targets ' + JSON.stringify(m));
   assert(m.scrollW <= m.vw, 'no horizontal page scroll ' + JSON.stringify(m));
-  assert(/^rgb\(22, 24, 29\)/.test(m.bg), 'dark scheme applied: ' + m.bg);
+  assert(/^rgb\(25, 24, 26\)/.test(m.bg), 'dark scheme applied: ' + m.bg);
   fs.mkdirSync(path.dirname(SCREENSHOT), { recursive: true });
   const shot = await S('Page.captureScreenshot', { format: 'png' });
   fs.writeFileSync(SCREENSHOT, Buffer.from(shot.data, 'base64'));
