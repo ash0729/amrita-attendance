@@ -327,8 +327,16 @@ final class AcademicDashboard {
             library(c);
         }
         if (tab != 2) {
-            heading("Course title");
             body.addView(a.link(Glass.IC_BOOK, "Verify Title", c.title, v -> verify(c)));
+        }
+        if (tab == 0) {
+            int shown = 0;
+            for (AcademicStudy.Item item : items) {
+                if (!item.courseId.equals(c.id) || "Assignment".equals(item.kind)) continue;
+                if (shown++ == 0) heading("Saved materials");
+                resourceRow(c, item, false);
+                if (shown == 2) break;
+            }
         }
         portal(c);
         scroll.post(() -> scroll.scrollTo(0, 0));
@@ -446,20 +454,61 @@ final class AcademicDashboard {
             Course owner = courses.get(i.courseId);
             if (owner == null) continue;
             count++;
-            boolean file = i.url.startsWith(StudyRules.ORIGIN + "/access/content/group/");
-            LinearLayout panel = card(i.title, join(i.code, owner.group,
-                    owner.site == null ? "" : owner.type, i.kind, i.local ? "Personal" : "AUMS",
-                    i.status, i.due.isEmpty() ? "" : "Due " + i.due, i.detail), null);
-            int icon = file ? Glass.IC_FILE : i.url.isEmpty() ? Glass.IC_BOOK : Glass.IC_LINK;
-            panel.addView(new Glass.IconView(a, icon, ACCENT), 0, new LinearLayout.LayoutParams(a.dp(Glass.ROOM), a.dp(Glass.ROOM)));
-            if (i.local) action(panel, "Edit", () -> edit(owner, i, i.kind));
-            if (!i.url.isEmpty()) action(panel, file ? "Download in AUMS" : "Open in AUMS", () -> openLink(i.url));
+            resourceRow(owner, i, c == null || owner != c);
         }
         if (count == 0) note(filter == 0 ? "No saved materials yet. Open a course in AUMS to save its resources."
                 : "No matching items. Choose All to see every saved item.");
         note("Portal entries reflect pages you visited. Downloads require a connection.");
         action(body, "Offline files", () -> OfflineFiles.show(a));
+        if (c == null) portal(null);
         scroll.post(() -> scroll.scrollTo(0, 0));
+    }
+
+    private void resourceRow(Course owner, AcademicStudy.Item item, boolean showSource) {
+        boolean file = item.url.startsWith(StudyRules.ORIGIN + "/access/content/group/");
+        boolean linked = !item.url.isEmpty();
+        int icon = file ? Glass.IC_FILE : linked ? Glass.IC_LINK
+                : "Assignment".equals(item.kind) ? Glass.IC_CLOCK : Glass.IC_BOOK;
+        String kind = item.kind;
+        if (file) {
+            String extension = item.url.substring(item.url.lastIndexOf('.') + 1);
+            if (extension.matches("[A-Za-z0-9]{1,8}")) kind = extension.toUpperCase(java.util.Locale.ROOT);
+        }
+        LinearLayout row = a.card();
+        row.setOrientation(LinearLayout.HORIZONTAL);
+        row.setGravity(Gravity.CENTER_VERTICAL);
+        row.setPadding(a.dp(Glass.INSET), a.dp(Glass.GAP), a.dp(Glass.GAP), a.dp(Glass.GAP));
+        row.addView(new Glass.IconView(a, icon, ACCENT), new LinearLayout.LayoutParams(a.dp(Glass.ROOM), a.dp(Glass.ROOM)));
+        LinearLayout copy = new LinearLayout(a);
+        copy.setOrientation(LinearLayout.VERTICAL);
+        copy.setPadding(a.dp(Glass.PAD), a.dp(Glass.XS), a.dp(Glass.GAP), a.dp(Glass.XS));
+        copy.addView(a.text(item.title, Glass.LEAD, TXT, true));
+        String due = item.due.isEmpty() ? "" : "Due " + item.due;
+        copy.addView(a.text(join(kind, showSource ? item.code : "", item.status, due), Glass.CAPTION, DIM, false));
+        row.addView(copy, new LinearLayout.LayoutParams(0, -2, 1));
+        Runnable inspect = () -> {
+            String source = join(item.code, owner.group, owner.site == null ? "" : owner.type,
+                    item.local ? "Personal" : "AUMS", item.status, due);
+            AlertDialog.Builder info = new AlertDialog.Builder(a).setTitle(item.title)
+                    .setMessage(item.detail.isEmpty() ? source : source + "\n\n" + item.detail)
+                    .setNegativeButton("Close", null);
+            if (item.local) info.setNeutralButton("Edit", (d, w) -> edit(owner, item, item.kind));
+            if (linked) info.setPositiveButton(file ? "Download" : "Open", (d, w) -> openLink(item.url));
+            GlassDialog.show(a, info);
+        };
+        row.setOnClickListener(v -> inspect.run());
+        if (item.local) row.setOnLongClickListener(v -> {
+            edit(owner, item, item.kind);
+            return true;
+        });
+        Glass.pressable(row);
+        String action = file ? "Download " : "Open ";
+        row.addView(Glass.iconButton(a, file ? Glass.IC_DOWNLOAD : linked ? Glass.IC_LINK : Glass.IC_CHEVRON_RIGHT,
+                ACCENT, action + item.title, v -> {
+                    if (linked) openLink(item.url);
+                    else inspect.run();
+                }), new LinearLayout.LayoutParams(a.dp(Glass.TARGET), a.dp(Glass.TARGET)));
+        body.addView(row);
     }
 
     private void openLink(String url) {
