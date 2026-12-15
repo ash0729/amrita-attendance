@@ -120,8 +120,8 @@ final class AttendanceRefresh {
         if (terms == null || ids == null) return null;
         String current = MainActivity.currentTermName();
         for (int i = 0; i < terms.length(); i++) {
-            if (!current.equals(terms.optString(i))) continue;
-            String id = ids.optString(i);
+            if (!current.equals(terms.optString(i).trim())) continue;
+            String id = ids.optString(i).trim();
             return id.isEmpty() || data.optInt("sel", -1) == i ? null : termUrl(id);
         }
         return null;
