@@ -218,7 +218,7 @@ test('semester chips: one per term, shortened labels, newest term selected, its 
   assert(roles, 'tablist and tab roles');
   const look = await inSakai(`var c=[...d.querySelectorAll('#aamx-terms .aamx-chip-term')]; var a=getComputedStyle(c[0]), b=getComputedStyle(c[1]);
     return {idle:[a.backgroundColor,a.color,a.borderRadius,a.minHeight,a.fontSize], on:[b.backgroundColor,b.color]};`);
-  assert(JSON.stringify(look.idle) === JSON.stringify(['rgb(255, 255, 255)', 'rgb(176, 16, 63)', '999px', '44px', '14px']), 'idle chip: ' + JSON.stringify(look));
+  assert(JSON.stringify(look.idle) === JSON.stringify(['rgb(255, 255, 255)', 'rgb(176, 16, 63)', '999px', '48px', '14px']), 'idle chip: ' + JSON.stringify(look));
   assert(JSON.stringify(look.on) === JSON.stringify(['rgb(176, 16, 63)', 'rgb(255, 255, 255)']), 'selected chip: ' + JSON.stringify(look));
   const gap = await inSakai(`return getComputedStyle(d.getElementById('aamx-terms')).columnGap`);
   assert(gap === '8px', 'chip gap: ' + gap);
@@ -515,21 +515,21 @@ test('no sideways scroll at 320, 360 and 412 on the courses, course and resource
   }
 });
 
-test('tiles, search box and Sakai body keep the same white and grey palette in light and dark mode', async () => {
+test('tiles, search box and Sakai body follow Editorial Contrast in light and dark mode', async () => {
   const probe = () => inSakai(`var t=d.querySelector('#aamx-courses .aamx-tile'); var s=d.getElementById('aamx-search');
     return {tile:getComputedStyle(t).backgroundColor, search:getComputedStyle(s).backgroundColor, body:getComputedStyle(d.body).backgroundColor};`);
   await freshState(); await openTop(360, 780);
   const light = await probe();
   assert(light.tile === 'rgb(255, 255, 255)', 'light tile: ' + JSON.stringify(light));
   assert(light.search === 'rgb(255, 255, 255)', 'light search: ' + JSON.stringify(light));
-  assert(light.body === 'rgb(238, 240, 247)', 'light body: ' + JSON.stringify(light));
+  assert(light.body === 'rgb(250, 249, 247)', 'light body: ' + JSON.stringify(light));
   await S('Emulation.setEmulatedMedia', { features: [{ name: 'prefers-color-scheme', value: 'dark' }] });
   try {
     await openTop(360, 780);
     const dark = await probe();
-    assert(dark.tile === 'rgb(255, 255, 255)', 'dark tile: ' + JSON.stringify(dark));
-    assert(dark.search === 'rgb(255, 255, 255)', 'dark search: ' + JSON.stringify(dark));
-    assert(dark.body === 'rgb(238, 240, 247)', 'dark body: ' + JSON.stringify(dark));
+    assert(dark.tile === 'rgb(25, 24, 26)', 'dark tile: ' + JSON.stringify(dark));
+    assert(dark.search === 'rgb(25, 24, 26)', 'dark search: ' + JSON.stringify(dark));
+    assert(dark.body === 'rgb(11, 11, 12)', 'dark body: ' + JSON.stringify(dark));
     await shot('courses-dark-360.png');
   } finally {
     await S('Emulation.setEmulatedMedia', { features: [] });
