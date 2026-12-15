@@ -14,3 +14,4 @@ java -ea -cp "$out" com.ash.attendance.ThemeColorsTest
 java -ea -cp "$out" com.ash.attendance.CgpaCalculatorTest
 java -ea -cp "$out" com.ash.attendance.AttendanceTermTest
 node test/aums-records.test.mjs
+node test/aums-core.test.mjs
