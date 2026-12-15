@@ -78,7 +78,7 @@ final class Glass {
         view.setTextColor(selected ? MainActivity.ON_SEL : MainActivity.TXT);
         view.setTypeface(selected ? semibold() : medium());
         view.setGravity(Gravity.CENTER);
-        int side = dp(c, chip ? PAD : INSET);
+        int side = dp(c, chip ? GAP : INSET);
         view.setPadding(side, dp(c, GAP), side, dp(c, GAP));
         view.setBackground(selected ? selected(c, radius) : surface(c, radius));
         if (chip) view.setSelected(selected);

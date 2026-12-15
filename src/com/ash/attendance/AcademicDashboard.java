@@ -5,7 +5,6 @@ import android.text.InputFilter;
 import android.text.InputType;
 import android.view.Gravity;
 import android.view.View;
-import android.widget.HorizontalScrollView;
 import android.widget.CheckBox;
 import android.widget.EditText;
 import android.widget.LinearLayout;
@@ -94,6 +93,18 @@ final class AcademicDashboard {
         if (!direct) home();
     }
 
+    // The browser may have saved records, sites or files while this page was covered.
+    void reload() {
+        int offset = scroll.getScrollY();
+        Course current = courses.get(selected);
+        load();
+        if (current != null && current.attendance != null) courses.put(current.id, current);
+        if ("library".equals(selected)) library(null);
+        else if (courses.containsKey(selected)) coursePage(courses.get(selected));
+        else home();
+        scroll.post(() -> scroll.scrollTo(0, offset));
+    }
+
     void back() {
         if (direct || selected.isEmpty()) a.showDashboard(null);
         else home();
@@ -116,7 +127,10 @@ final class AcademicDashboard {
         if (course != null) {
             if (!course.credits.isEmpty()) {
                 TextView credits = a.pill(course.credits + " credits", ACCENT, 0);
-                (Glass.narrow(a) ? body : bar).addView(credits);
+                int space = pageWidth() - a.dp(Glass.TARGET + Glass.GAP);
+                credits.measure(0, 0);
+                label.measure(0, 0);
+                (label.getMeasuredWidth() + credits.getMeasuredWidth() > space ? body : bar).addView(credits);
             }
             TextView name = a.text(title, Glass.DISPLAY, TXT, true);
             Glass.heading(name, Glass.narrow(a) ? Glass.PAGE_TITLE : Glass.DISPLAY);
@@ -288,7 +302,7 @@ final class AcademicDashboard {
                 if (first) heading("Attendance · " + saved.optString("term"));
                 first = false;
                 card(row.optString("name"), risk == 3 ? "Below " + MainActivity.TARGET + "%" : "One absence from shortage",
-                        () -> { a.setTab(MainActivity.POS_ATTENDANCE); });
+                        () -> a.setTab(POS_ATTENDANCE));
             }
         } catch (Exception malformed) { note("Could not read saved attendance."); }
     }
@@ -311,7 +325,7 @@ final class AcademicDashboard {
                         row.optInt("absent"), row.optInt("leave")));
             } else {
                 note("Attendance is saved separately by semester. Check the term on Home.");
-                action(body, "View attendance", () -> { a.setTab(POS_ATTENDANCE); });
+                action(body, "View attendance", () -> a.setTab(POS_ATTENDANCE));
             }
         } else if (tab == 1) {
             LinearLayout info = a.card();
@@ -390,17 +404,20 @@ final class AcademicDashboard {
                 }).setNegativeButton("Cancel", null));
     }
 
+    private int pageWidth() {
+        return a.dp(Math.min(Glass.PAGE_WIDTH, a.getResources().getConfiguration().screenWidthDp) - 2 * Glass.GUTTER);
+    }
+
     private void tabs(Course c) {
-        HorizontalScrollView viewport = new HorizontalScrollView(a);
-        viewport.setHorizontalScrollBarEnabled(false);
-        viewport.setFillViewport(true);
         LinearLayout row = new LinearLayout(a);
+        boolean stack = pageWidth() < a.dp(260) * a.getResources().getConfiguration().fontScale;
+        if (stack) row.setOrientation(LinearLayout.VERTICAL);
         String[] labels = {"Attendance", "Course Info", "Resources"};
         for (int i = 0; i < labels.length; i++) {
             int index = i;
             TextView item = a.text(labels[i], Glass.LABEL, i == tab ? ACCENT : DIM, true);
             item.setGravity(Gravity.CENTER);
-            item.setPadding(a.dp(Glass.GAP), 0, a.dp(Glass.GAP), 0);
+            item.setPadding(a.dp(Glass.XS), 0, a.dp(Glass.XS), 0);
             item.setSelected(i == tab);
             item.setOnClickListener(v -> {
                 if (index != tab) {
@@ -415,32 +432,34 @@ final class AcademicDashboard {
             View line = new View(a);
             line.setBackgroundColor(i == tab ? ACCENT : Glass.palette.edge());
             cell.addView(line, new LinearLayout.LayoutParams(-1, a.dp(Glass.RULE)));
-            row.addView(cell, new LinearLayout.LayoutParams(-2, -2, 1));
-            if (i == tab) viewport.post(() -> viewport.scrollTo(cell.getLeft()
-                    - (viewport.getWidth() - cell.getWidth()) / 2, 0));
+            row.addView(cell, stack ? new LinearLayout.LayoutParams(-1, -2)
+                    : new LinearLayout.LayoutParams(0, -2, 1));
         }
-        viewport.addView(row);
         LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(-1, -2);
         lp.bottomMargin = a.dp(Glass.PAD);
-        body.addView(viewport, lp);
+        body.addView(row, lp);
     }
 
     private void chips(String[] names, int current, java.util.function.IntConsumer choose) {
-        HorizontalScrollView viewport = new HorizontalScrollView(a);
-        LinearLayout row = new LinearLayout(a);
-        viewport.setHorizontalScrollBarEnabled(false);
-        viewport.addView(row);
-        row.setPadding(0, a.dp(Glass.GAP), 0, a.dp(Glass.GAP));
+        LinearLayout row = null;
+        int remaining = 0;
         for (int i = 0; i < names.length; i++) {
             int index = i;
             TextView chip = a.chip(names[i], i == current);
-            chip.setOnClickListener(v -> choose.accept(index));
+            chip.setOnClickListener(v -> { if (index != current) choose.accept(index); });
+            chip.measure(0, 0);
+            int gap = a.dp(Glass.XS);
+            if (row == null || remaining < gap + chip.getMeasuredWidth()) {
+                row = new LinearLayout(a);
+                row.setPadding(0, gap, 0, gap);
+                body.addView(row);
+                remaining = pageWidth();
+            }
             LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(-2, -2);
-            lp.setMarginEnd(a.dp(Glass.XS));
+            if (row.getChildCount() > 0) lp.setMarginStart(gap);
             row.addView(chip, lp);
-            if (i == current) viewport.post(() -> viewport.scrollTo(chip.getLeft() - (viewport.getWidth() - chip.getWidth()) / 2, 0));
+            remaining -= lp.getMarginStart() + chip.getMeasuredWidth();
         }
-        body.addView(viewport);
     }
 
     private void library(Course c) {

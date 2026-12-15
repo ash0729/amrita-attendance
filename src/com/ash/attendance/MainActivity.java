@@ -360,6 +360,7 @@ public class MainActivity extends Activity {
         if (attendanceRefresh != null) return;
         if (!AcademicProfile.online(this)) {
             pull.setRefreshing(false);
+            status.setMinimumHeight(status.getHeight());
             status.setText("Offline · Reconnect to refresh");
         } else if (!showingCurrentAttendance() || displayedAttendanceTerm == null) {
             pull.setRefreshing(false);
@@ -370,7 +371,7 @@ public class MainActivity extends Activity {
     }
 
     // Reserve the first result's footprint without presenting placeholder academic values.
-    private void loadingAttendance() {
+    void loadingAttendance() {
         status.setText("Updating attendance…");
         list.removeAllViews();
         try {
@@ -378,9 +379,7 @@ public class MainActivity extends Activity {
                     new JSONArray(prefs.getString("attendance.term.ids", "[]")),
                     prefs.getString("attendance.term.name", "Current semester (automatic)"));
         } catch (org.json.JSONException ignored) { }
-        LinearLayout hero = hero("Updating attendance…");
-        hero.setMinimumHeight(dp(Glass.TARGET * (Glass.narrow(this) ? 7 : 4)));
-        list.addView(hero);
+        list.addView(attendanceHero("Overall attendance", 0, 0, 0, 0, true));
         TextView heading = text("My Courses", Glass.SECTION, TXT, true);
         Glass.section(heading);
         heading.setMinimumHeight(dp(Glass.TARGET));
@@ -683,6 +682,10 @@ public class MainActivity extends Activity {
     }
 
     LinearLayout attendanceHero(String title, int attended, int total, int absent, int leave) {
+        return attendanceHero(title, attended, total, absent, leave, false);
+    }
+
+    private LinearLayout attendanceHero(String title, int attended, int total, int absent, int leave, boolean loading) {
         LinearLayout panel = hero(title);
         TextView eyebrow = (TextView) panel.getChildAt(0);
         eyebrow.setTypeface(Glass.semibold());
@@ -699,9 +702,9 @@ public class MainActivity extends Activity {
         metric.setGravity(Gravity.CENTER_VERTICAL);
         metric.addView(value, stacked ? new LinearLayout.LayoutParams(-1, -2) : new LinearLayout.LayoutParams(0, -2, 1));
         panel.addView(metric);
-        if (total > 0) {
+        if (loading || total > 0) {
             String state = ratio >= TARGET ? "Target met" : "Below target";
-            TextView badge = text(state + " · " + TARGET + "%", Glass.META, Glass.fill, true);
+            TextView badge = text((loading ? "Target" : state) + " · " + TARGET + "%", Glass.META, Glass.fill, true);
             badge.setBackground(Glass.paper(this));
             badge.setPadding(dp(Glass.GAP), dp(Glass.XS), dp(Glass.GAP), dp(Glass.XS));
             metric.addView(badge, new LinearLayout.LayoutParams(-2, -2));
@@ -716,11 +719,11 @@ public class MainActivity extends Activity {
         for (String label : new String[]{"Present", "Absent", "Total"}) {
             int number = label.equals("Present") ? attended : label.equals("Absent") ? absent : total;
             boolean stack = stats.getOrientation() == LinearLayout.VERTICAL;
-            TextView stat = Glass.tnum(text(label + (stack ? "  " : "\n") + number, Glass.LABEL, ON_SEL, true));
+            TextView stat = Glass.tnum(text(label + (stack ? "  " : "\n") + (loading ? "—" : number), Glass.LABEL, ON_SEL, true));
             stats.addView(stat, stack ? new LinearLayout.LayoutParams(-1, -2) : new LinearLayout.LayoutParams(0, -2, 1));
         }
         panel.addView(stats);
-        TextView hint = text((leave > 0 ? "Includes " + leave + " duty leave · " : "") + advice(attended, total), Glass.CAPTION, ON_SEL, false);
+        TextView hint = text(loading ? "Waiting for the student portal…" : (leave > 0 ? "Includes " + leave + " duty leave · " : "") + advice(attended, total), Glass.CAPTION, ON_SEL, false);
         hint.setPadding(0, dp(Glass.GAP), 0, 0);
         panel.addView(hint);
         return panel;
@@ -885,7 +888,10 @@ public class MainActivity extends Activity {
     @Override protected void onActivityResult(int requestCode, int resultCode, Intent data) {
         super.onActivityResult(requestCode, resultCode, data);
         if (updater.onActivityResult(requestCode)) return;
-        if (requestCode == PICK_CAMPUS && campusMode) campus.render();
+        if (requestCode == PICK_CAMPUS) {
+            if (campusMode) campus.render();
+            if (dashboard != null) dashboard.reload();
+        }
         if (resultCode != RESULT_OK || data == null) {
             if (requestCode == PICK_ATTENDANCE && onHome()) {
                 if (!showSaved()) showAttendanceHome();

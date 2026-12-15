@@ -215,7 +215,7 @@ public final class BrowserActivity extends Activity {
         externalHint = new TextView(this);
         externalHint.setTextColor(MainActivity.DIM);
         externalHint.setTextSize(Glass.CAPTION);
-        externalHint.setPadding(dp(Glass.ICON), dp(Glass.XS), dp(Glass.ICON), 0);
+        externalHint.setPadding(dp(Glass.GUTTER), dp(Glass.XS), dp(Glass.GUTTER), 0);
         externalHint.setVisibility(View.GONE);
         root.addView(externalHint);
         external = accentButton("Open in Chrome or Edge", "Open in Chrome or Edge");
@@ -665,7 +665,7 @@ public final class BrowserActivity extends Activity {
         android.app.AlertDialog d = b.create();
         d.show();
         if (d.getWindow() != null) {
-            d.getWindow().setBackgroundDrawable(new android.graphics.drawable.InsetDrawable(Glass.sheet(this), dp(13)));
+            d.getWindow().setBackgroundDrawable(new android.graphics.drawable.InsetDrawable(Glass.sheet(this), dp(Glass.PAD)));
             d.getWindow().setGravity(Gravity.TOP | Gravity.END);
         }
         GlassDialog.style(this, d);

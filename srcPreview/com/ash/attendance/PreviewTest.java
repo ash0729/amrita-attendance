@@ -34,6 +34,9 @@ public class PreviewTest {
     @Test @Config(qualifiers = "w390dp-h844dp-notnight-xhdpi")
     public void light() throws Exception { screens("light"); }
 
+    @Test @Config(qualifiers = "w320dp-h720dp-notnight-xhdpi")
+    public void compact() throws Exception { screens("compact"); }
+
     @Test @Config(qualifiers = "w320dp-h720dp-night-xhdpi")
     public void large() throws Exception {
         RuntimeEnvironment.setFontScale(2);
@@ -45,18 +48,48 @@ public class PreviewTest {
             MainActivity a = controller.get();
             View root = a.findViewById(android.R.id.content);
             shot(root, mode + "-welcome");
+            a.loadingAttendance();
+            shot(root, mode + "-loading");
             JSONArray rows = new JSONArray();
             String[] names = {"Design Studio", "Applied Mathematics", "Introduction to Computing",
                     "Technical Communication", "Laboratory"};
             for (int i = 0; i < names.length; i++) {
                 rows.put(new JSONArray().put("").put("").put("TEST" + (101 + i) + "\n" + names[i])
-                        .put("").put(20).put(18 - i).put(0).put(2 + i).put(90 - i * 5).put(""));
+                        .put("Studio faculty").put(20).put(18 - i).put(0).put(2 + i).put(90 - i * 5).put(""));
             }
             String term = MainActivity.currentTermName();
             JSONObject data = new JSONObject().put("rows", rows).put("term", term).put("terms", new JSONArray().put(term));
             a.prefs.edit().putString("data", data.toString()).putLong("time", System.currentTimeMillis() - 10800000L).apply();
             assertTrue(a.showSaved());
             shot(root, mode + "-home");
+            androidx.swiperefreshlayout.widget.SwipeRefreshLayout pull =
+                    (androidx.swiperefreshlayout.widget.SwipeRefreshLayout) a.scroll.getParent();
+            assertTrue(pull.isEnabled());
+            long start = android.os.SystemClock.uptimeMillis();
+            for (int i = 0; i <= 10; i++) {
+                int action = i == 0 ? android.view.MotionEvent.ACTION_DOWN
+                        : i == 10 ? android.view.MotionEvent.ACTION_UP : android.view.MotionEvent.ACTION_MOVE;
+                android.view.MotionEvent event = android.view.MotionEvent.obtain(start, start + 16L * i, action,
+                        pull.getWidth() / 2f, a.dp(100 + i * 24), 0);
+                pull.dispatchTouchEvent(event);
+                event.recycle();
+            }
+            // SwipeRefreshLayout dispatches its callback when the indicator's View animation finishes.
+            assertTrue(pull.isRefreshing());
+            Bitmap frame = Bitmap.createBitmap(pull.getWidth(), pull.getHeight(), Bitmap.Config.ARGB_8888);
+            Canvas canvas = new Canvas(frame);
+            // Offscreen draws share one drawing time. Advance the settle animation explicitly.
+            for (int i = 0; i < pull.getChildCount(); i++) {
+                View child = pull.getChildAt(i);
+                if (child.getAnimation() != null) child.getAnimation().setStartTime(child.getDrawingTime() - 1000);
+            }
+            for (int i = 0; i < 3; i++) {
+                pull.draw(canvas);
+                Shadows.shadowOf(Looper.getMainLooper()).idleFor(Duration.ofMillis(20));
+            }
+            frame.recycle();
+            assertFalse(pull.isRefreshing());
+            assertNotNull(find(root, "Offline · Reconnect to refresh"));
             assertNotNull(find(root, "View all"));
             assertTrue(find(root, "View all").performClick());
             assertNotNull(find(root, "Laboratory"));
@@ -71,33 +104,52 @@ public class PreviewTest {
                     new JSONObject().put("cgpa", "7.65").put("cgpaAt", System.currentTimeMillis()).toString()).apply();
             for (int tab = 1; tab <= 3; tab++) {
                 a.setTab(tab);
+                assertFalse(pull.isEnabled());
                 shot(root, mode + "-" + new String[]{"home", "campus", "aums", "more"}[tab]);
             }
             a.setTab(MainActivity.POS_ATTENDANCE);
             click(root, "Design Studio");
-            View sheet = root;
-            shot(sheet, mode + "-course");
-            click(sheet, "Verify Title");
-            dialog(mode + "-picker");
-            assertTrue(find(sheet, "Course Info").performClick());
+            shot(root, mode + "-course");
+            click(root, "Verify Title");
+            android.app.AlertDialog picker = (android.app.AlertDialog) ShadowDialog.getLatestDialog();
+            shot(picker.getWindow().getDecorView(), mode + "-picker");
+            TextView heading = find(picker.getWindow().getDecorView(), "Verify Title");
+            assertEquals(1, heading.getLineCount());
+            android.widget.ListView choices = picker.getListView();
+            assertTrue(choices.getChildAt(0).isSelected() || choices.getChildAt(0).getContentDescription().toString().contains("current"));
+            for (int i = 0; i < choices.getChildCount(); i++)
+                assertTrue(choices.getChildAt(i).getHeight() >= a.dp(Glass.TARGET));
+            choices.performItemClick(choices.getChildAt(1), 1, 1);
+            Shadows.shadowOf(Looper.getMainLooper()).idle();
+            assertEquals("Design Studio", a.prefs.getString("verified.title." + courseId, ""));
+            assertFalse(picker.isShowing());
+            assertTrue(find(root, "Course Info").performClick());
             shot(root, mode + "-course-info");
-            assertTrue(find(sheet, "Resources").performClick());
+            assertTrue(find(root, "Resources").performClick());
             shot(root, mode + "-course-resources");
-            assertNotNull(find(sheet, "Studio notes"));
+            assertNotNull(find(root, "Studio notes"));
             a.onBackPressed();
             assertNotNull(find(root, "My Courses"));
             AcademicDashboard.resources(a);
-            View content = root;
-            shot(content, mode + "-resources");
+            shot(root, mode + "-resources");
             assertNotNull(find(root, "PPTX · TEST101"));
             click(root, "Studio notes");
             Dialog note = ShadowDialog.getLatestDialog();
             assertTrue(note.isShowing());
             assertNotNull(find(note.getWindow().getDecorView(), "Edit"));
             note.dismiss();
-            assertTrue(find(content, "Slides").performClick());
-            assertNotNull(find(content, "Lab slides"));
-            assertNull(find(content, "Studio notes"));
+            assertTrue(find(root, "Slides").performClick());
+            assertNotNull(find(root, "Lab slides"));
+            assertNull(find(root, "Studio notes"));
+            a.onBackPressed();
+            JSONObject record = new JSONObject().put("code", "TEST201").put("name", "Communication Design")
+                    .put("credits", "4").put("type", "Studio").put("category", "Core");
+            assertTrue(AumsStore.save(a, "registration", "2", "2",
+                    new JSONObject().put("courses", new JSONArray().put(record))));
+            AcademicDashboard.showRecord(a, "semester:2:TEST201");
+            shot(root, mode + "-record");
+            assertNotNull(find(root, "4 credits"));
+            assertNotNull(find(root, "Semester 2"));
             a.onBackPressed();
             a.pickThemeColour();
             dialog(mode + "-themes");
@@ -105,6 +157,9 @@ public class PreviewTest {
             dialog(mode + "-alerts");
             AcademicDashboard.show(a);
             shot(root, mode + "-academics");
+            click(root, "Notes & Resources");
+            a.onBackPressed();
+            assertNotNull(find(root, "Academics"));
             a.onBackPressed();
             CgpaDialog.show(a);
             dialog(mode + "-calculator");
