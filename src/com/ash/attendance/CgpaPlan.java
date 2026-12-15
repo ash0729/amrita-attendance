@@ -100,6 +100,50 @@ final class CgpaPlan {
         return r;
     }
 
+    /**
+     * Credits that reached the saved AUMS records after this plan was made (the student opened Registration later).
+     * Fills only what is still empty: a registered total, a term's graded credits, an imported course's credits.
+     * Never replaces a number the student typed. True when something was filled.
+     */
+    boolean fillCredits(JSONObject root) {
+        CgpaPlan fresh = fromAums(root, numeric);
+        boolean changed = false;
+        for (Term t : terms) {
+            if (t.id.isEmpty()) continue;
+            Term f = null;
+            for (Term x : fresh.terms) if (x.id.equals(t.id)) { f = x; break; }
+            if (f == null) continue;
+            if (t.registered.isEmpty() && !f.registered.isEmpty()) {
+                t.registered = f.registered;
+                if (t.credits.isEmpty()) t.credits = f.credits;
+                changed = true;
+            }
+            for (Course r : t.rows) {
+                if (!r.imported || !r.originalCredits.isEmpty()) continue;
+                for (Course n : f.rows) {
+                    if (n.originalCredits.isEmpty() || !codeOf(n).equals(codeOf(r))) continue;
+                    r.originalCredits = n.originalCredits;
+                    if (r.credits.isEmpty()) r.credits = n.originalCredits;
+                    changed = true;
+                    break;
+                }
+            }
+        }
+        return changed;
+    }
+
+    /** True when an AUMS semester in this plan still has no registered credits. */
+    int missingCredits() {
+        int n = 0;
+        for (Term t : terms) if (!t.id.isEmpty() && t.registered.isEmpty()) n++;
+        return n;
+    }
+
+    private static String codeOf(Course c) {
+        int dot = c.name.indexOf(" · ");
+        return (dot < 0 ? c.name : c.name.substring(0, dot)).trim().toUpperCase(Locale.ROOT);
+    }
+
     Term add(boolean future) {
         int n = 1;
         for (Term t : terms) n = Math.max(n, semesterNumber(t.label) + 1);

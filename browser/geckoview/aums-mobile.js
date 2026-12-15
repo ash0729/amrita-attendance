@@ -166,6 +166,27 @@
   function clickSidebar(label) {
     const a = Array.from(document.querySelectorAll('a')).find((x) => txt(x) === label);
     if (a) a.click();
+    return !!a;
+  }
+
+  // The app can ask for one AUMS page once the signed-in shell is ready (the CGPA estimate asks for Registration, whose
+  // page reads every semester's credits). Asked once per shell page, after AUMS has built its menu; the app answers
+  // only once per request, so a reload or Back does not open it again.
+  let intentAsked = false;
+  function takeIntent() {
+    if (intentAsked || !isShell() || !HAS_EXT) return;
+    if (!Array.from(document.querySelectorAll('a')).some((x) => txt(x) === 'View Course Registration')) return;
+    intentAsked = true;
+    let reply;
+    try { reply = browser.runtime.sendNativeMessage('browser', { type: 'aumsIntent' }); } catch (e) { return; }
+    Promise.resolve(reply).then((v) => {
+      if (v !== 'registration') return;
+      // A semester marked empty earlier is asked again: this visit is for the credits.
+      try { localStorage.removeItem('aamrRegistrationEmpty'); } catch (e) { /* storage blocked */ }
+      T('intent', 'registration');
+      cancelCourses();
+      clickSidebar('View Course Registration');
+    }).catch(() => { /* older app: no intents */ });
   }
 
   // Courses: the live Sakai frame goes back to its course list itself (one navigation, or none when it is already
@@ -792,6 +813,7 @@
   function run() {
     if (mode !== 'mobile' || !document.body) return;
     fitFrames();
+    takeIntent();
     const f = { hasShowForm: !!document.querySelector('form#showForm'), hasCollectionInput: !!document.querySelector('form#showForm input[name="collectionId"]') };
     const kind = Core.pageKind(location, f);
     if (kind === 'portal-home' && courseDataReady) renderPortal();

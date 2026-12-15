@@ -240,7 +240,7 @@ test('marks: a semester without a table shows the empty note and sends nothing',
   assert((await sentCount()) === before, 'semester without a table was sent');
 });
 
-test('registration: every semester is read in one parallel pass, with its credits', async () => {
+test('registration: every semester is read in one pass, with its credits', async () => {
   await resetSession();
   await setLayout('mobile');
   await nav(`${BASE}${REG}`);

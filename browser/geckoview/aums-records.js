@@ -2,7 +2,8 @@
 // user picked to the app over native messaging. In the phone layout it also shows that semester as a list of white
 // boxes in place of the original table. Runs only in the AUMS frame, only on those three exact paths. The semester
 // picker stays the page's own form submit; the only requests this script makes itself are the parallel, same-origin
-// registration fetches that read every semester's course credits in one pass without reloading the page.
+// registration fetches that read every semester's course credits in one pass without reloading the page. (AUMS
+// serves Registration only after its own menu opened it, so the pass runs on that page, not from Grades or Marks.)
 (function () {
   'use strict';
 
@@ -18,7 +19,11 @@
   // One registration pass reads every semester; already-saved semesters are skipped for a month, the chip forces.
   const REG_CACHE_KEY = 'aamrRegistrationSaved';
   const REG_CACHE_MS = 30 * 24 * 60 * 60 * 1000;
-  const ALL_CONCURRENCY = 3;
+  // One at a time: the JSP keeps per-session screen state, and parallel posts lost a semester on the real portal.
+  const ALL_CONCURRENCY = 1;
+  // A semester with no course list is asked again after a day.
+  const REG_EMPTY_KEY = 'aamrRegistrationEmpty';
+  const REG_EMPTY_MS = 24 * 60 * 60 * 1000;
   const Core = typeof module !== 'undefined' && module.exports ? require('./aums-core.js') : globalThis.AumsCore;
   const NUM = /^\d{1,3}(\.\d{1,2})?$/;
   const MARK = /^(\d{1,3}(\.\d{1,2})?|NP)$/;
@@ -263,34 +268,48 @@
       .filter(o => /^\d{1,4}$/.test(o.value) && /^\d{1,2}$/.test(o.label));
   }
 
-  /** Parses a fetched copy of this page exactly like the live one; null when that semester has no table. */
-  function parseFetched(html) {
+  /** Parses a fetched copy of a result page like the live one; null when that semester has no table. */
+  function parseFetched(html, k) {
+    const as = k || kind;
     const doc = new DOMParser().parseFromString(html, 'text/html');
     for (const t of doc.querySelectorAll('table[border="1"]')) {
       const rows = normalize(Array.from(t.rows, tr => Array.from(tr.cells, c => c.textContent)));
-      if (!findHeader(rows, REQUIRED[kind])) continue;
-      const data = kind === 'grades' ? parseGrades(rows, findCgpa(doc))
-        : kind === 'marks' ? parseMarks(rows) : parseRegistration(rows);
+      if (!findHeader(rows, REQUIRED[as])) continue;
+      const data = as === 'grades' ? parseGrades(rows, findCgpa(doc))
+        : as === 'marks' ? parseMarks(rows) : parseRegistration(rows);
       return hasData(data) ? data : null;
     }
     return null;
   }
 
-  /** The page's own form post with another semester selected, the same submit its picker makes, without a reload. */
-  async function fetchSemester(value) {
-    const sel = selectEl();
+  /**
+   * The same request the semester picker makes: AUMS's picker calls formSubmit('<screen action>'), which writes that
+   * action into the form's hidden "…_action" field before submitting. Without it the JSP answers with its empty start
+   * screen, so the action is read from the picker's own onchange.
+   */
+  async function postSemester(sel, value, url) {
     const form = sel && (sel.form || sel.closest('form'));
     if (!form) return null;
     // The page submits urlencoded; FormData would go multipart and the JSP ignores it.
     const body = new URLSearchParams();
     for (const [k, v] of new FormData(form)) if (typeof v === 'string') body.append(k, v);
-    body.set(SEL_ID, value);
-    const res = await fetch(form.action || location.href, {
+    body.set(sel.name || SEL_ID, value);
+    const step = /formSubmit\(\s*['"]([^'"]+)['"]/.exec(sel.getAttribute('onchange') || '');
+    const actionField = Array.from(form.elements).find(x => x.name && /(^|_)action$/.test(x.name) && x.type === 'hidden');
+    if (step && actionField) body.set(actionField.name, step[1]);
+    // Absolute: Gecko content scripts resolve relative fetch URLs against the extension, not the page.
+    const res = await fetch(new URL(url, location.href).href, {
       method: 'POST', body: body.toString(), credentials: 'same-origin',
       headers: { 'Content-Type': 'application/x-www-form-urlencoded;charset=UTF-8' }
     });
     if (!res.ok) return null;
     return res.text();
+  }
+
+  function fetchSemester(value) {
+    const sel = selectEl();
+    const form = sel && (sel.form || sel.closest('form'));
+    return postSemester(sel, value, (form && form.getAttribute('action')) || location.pathname);
   }
 
   function registrationKnown(value) {
@@ -308,6 +327,14 @@
     } catch (e) { /* storage full or blocked */ }
   }
 
+  function stamp(key, value, ms) {
+    try {
+      const all = JSON.parse(localStorage.getItem(key) || '{}');
+      if (ms === undefined) { all[value] = Date.now(); localStorage.setItem(key, JSON.stringify(all)); return true; }
+      return Date.now() - (all[value] || 0) < ms;
+    } catch (e) { return false; }
+  }
+
   /**
    * Course credits for every semester in one pass: the registration pages are fetched in parallel from this one page
    * with this session's own form, so the app gets every semester without the user opening each of them.
@@ -318,7 +345,7 @@
     if (options.length < 2) return;
     const current = selection();
     const todo = options.filter(o => !(current.valid && o.value === current.semValue)
-      && (force || !registrationKnown(o.value)));
+      && (force || (!registrationKnown(o.value) && !stamp(REG_EMPTY_KEY, o.value, REG_EMPTY_MS))));
     if (!todo.length) return;
     collecting = true;
     const total = todo.length;
@@ -331,6 +358,7 @@
         try {
           const html = await fetchSemester(option.value);
           const data = html && parseFetched(html);
+          if (!data && html) stamp(REG_EMPTY_KEY, option.value);
           if (data) {
             await rememberTitles(data.courses, option.label);
             const message = { type: 'aumsRecord', kind, semValue: option.value, semLabel: option.label, data };

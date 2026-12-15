@@ -149,7 +149,8 @@ class Handler(http.server.BaseHTTPRequestHandler):
         if f is None:
             return self.send_body(404, 'not found', 'text/plain')
         if method == 'POST':
-            if 'htmlPageTopContainer_selectStep' in form:
+            # Like AUMS: a semester is answered only when the picker's formSubmit(...) action is posted with it.
+            if 'htmlPageTopContainer_selectStep' in form and form.get('htmlPageTopContainer_action', [''])[0].endswith('_SCREEN'):
                 step = form['htmlPageTopContainer_selectStep'][0]
                 cand = os.path.splitext(f)[0] + '-' + step + '.html'
                 if os.path.isfile(cand):

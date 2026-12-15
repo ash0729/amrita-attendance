@@ -38,6 +38,9 @@ public final class BrowserActivity extends Activity {
     static final String EXTRA_URL = "browser_url";
     static final String EXTRA_ATTENDANCE_JSON = "browser_attendance_json";
     static final String EXTRA_PAGE_JSON = "browser_page_json";
+    /** One AUMS page to open once the signed-in AUMS shell asks (aums-mobile.js takeIntent). Only "registration". */
+    static final String EXTRA_AUMS_OPEN = "browser_aums_open";
+    private String aumsOpen = "";
     static final String FEEDBACK_EXTENSION = "resource://android/assets/geckoview-feedback/";
     static final String FEEDBACK_EXTENSION_ID = "feedback-helper@amrita-attendance";
     /** students.amrita.edu answers any Firefox/Gecko User-Agent with "Please use Chrome or Safari browser". */
@@ -117,6 +120,7 @@ public final class BrowserActivity extends Activity {
         MainActivity.applyTheme(this); // the process may start here, so the palette may not be set yet
         buildUi();
         String initialUrl = getIntent().getStringExtra(EXTRA_URL);
+        if ("registration".equals(getIntent().getStringExtra(EXTRA_AUMS_OPEN))) aumsOpen = "registration";
         if (initialUrl == null) initialUrl = MainActivity.URL;
         String normalized = normalize(initialUrl);
         String firstUrl = normalized == null ? MainActivity.URL : normalized;
@@ -429,6 +433,14 @@ public final class BrowserActivity extends Activity {
                     if ("browser".equals(nativeApp) && sender.session == session && message instanceof JSONObject
                             && "aumsTheme".equals(((JSONObject) message).optString("type")) && isAumsPage(sender.url)) {
                         return GeckoResult.fromValue(ThemeColors.webHex(MainActivity.currentPreset(BrowserActivity.this)));
+                    }
+                    // The AUMS shell asks once whether the app wants a page opened; the answer is given only once.
+                    if ("browser".equals(nativeApp) && sender.session == session && sender.isTopLevel()
+                            && message instanceof JSONObject && "aumsIntent".equals(((JSONObject) message).optString("type"))
+                            && isAumsPage(sender.url)) {
+                        String open = aumsOpen;
+                        aumsOpen = "";
+                        return GeckoResult.fromValue(open);
                     }
                     if (!"browser".equals(nativeApp) || sender.session != session || !sender.isTopLevel()
                             || !(message instanceof JSONObject)) return null;

@@ -33,6 +33,7 @@ final class CgpaDialog {
     private final HashMap<Term, TextView> summaries = new HashMap<>();
     private final JSONArray saved;
     private final JSONObject records;
+    private AlertDialog dialog;
     private CgpaPlan plan;
     private int active = -1;
     private TextView need;
@@ -61,6 +62,7 @@ final class CgpaDialog {
             active = -1;
             plan = currentDraft();
         }
+        if (plan.fillCredits(records)) dirty = true;
         content = column();
         content.setPadding(dp(Glass.GUTTER), dp(Glass.TRACK), dp(Glass.GUTTER), dp(Glass.GAP));
         scroll = new ScrollView(activity);
@@ -92,7 +94,7 @@ final class CgpaDialog {
         rlp.setMargins(dp(Glass.GUTTER), dp(Glass.TRACK), dp(Glass.GUTTER), dp(Glass.XS));
         if (!Glass.narrow(activity)) container.addView(result, rlp);
         render();
-        AlertDialog dialog = new AlertDialog.Builder(activity)
+        dialog = new AlertDialog.Builder(activity)
                 .setTitle("CGPA calculator").setView(container)
                 .setNegativeButton("Close", null).setPositiveButton("Scenarios", null).create();
         dialog.setOnDismissListener(d -> persist());
@@ -122,6 +124,7 @@ final class CgpaDialog {
     private String name(int i) { return saved.optJSONObject(i).optString("name"); }
 
     private void activate(int index, CgpaPlan next) {
+        next.fillCredits(records);
         active = index;
         plan = next;
         dirty = true;
@@ -222,6 +225,16 @@ final class CgpaDialog {
                         })));
         content.addView(dim(plan.numeric ? "Use your programme’s published points. Letters are excluded."
                 : "Failed courses count. Omit non-GPA courses. Rounded SGPA inputs can affect the estimate."));
+        int missing = plan.missingCredits();
+        if (missing > 0) {
+            LinearLayout credits = card();
+            credits.addView(label("Credits missing", Glass.BODY));
+            credits.addView(dim((missing == 1 ? "1 AUMS semester has" : missing + " AUMS semesters have")
+                    + " no course credits yet. AUMS lists them on its Registration page: the app opens it, reads every"
+                    + " semester and fills the credits in here."));
+            credits.addView(button("Get credits from AUMS", this::getCredits));
+            content.addView(credits);
+        }
         LinearLayout goal = card();
         goal.addView(label("Target CGPA", Glass.BODY));
         LinearLayout fields = line();
@@ -240,6 +253,13 @@ final class CgpaDialog {
         content.addView(button("Reload saved AUMS data", () -> confirm("Replace this estimate with saved AUMS records?",
                 () -> activate(active, fresh(plan.numeric)))));
         update();
+    }
+
+    /** Opens AUMS straight at Registration (after sign-in); its page saves every semester's credits. */
+    private void getCredits() {
+        if (dialog != null) dialog.dismiss();
+        activity.startActivity(BrowserActivity.intent(activity, CampusTab.AUMS_ENTRY)
+                .putExtra(BrowserActivity.EXTRA_AUMS_OPEN, "registration"));
     }
 
     private void addTerm(boolean future) {
