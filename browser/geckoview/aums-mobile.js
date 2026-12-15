@@ -833,7 +833,26 @@ body.workspace .Mrphs-siteHierarchy, body.workspace .Mrphs-skipNav { display: no
 #showForm > .container-fluid, #showForm > br { display: none !important; }
 .grid-stack, .grid-stack-item, .grid-stack-item-content { position: static !important; left: auto !important; top: auto !important; width: auto !important; height: auto !important; min-height: 0 !important; }
 fieldset#fieldset-Iframe1 { margin: 0 !important; padding: 0 !important; border: 0 !important; }
-body { margin: 0 !important; background-color: var(--ec-base) !important; }
+body { margin: 0 !important; }
+body.Mrphs-portal, body:has(#aamx-bar, #aamx-res, #aamx-course, #aamx-courses, #aamx-expired) {
+  background-color: var(--ec-base) !important; color: var(--ec-ink); font-family: system-ui, sans-serif;
+}
+.Mrphs-portal > .Mrphs-sitesNav, #content > .Mrphs-toolsNav { padding: 0 16px; background: var(--ec-base); }
+.Mrphs-portal > .Mrphs-sitesNav a, #content > .Mrphs-toolsNav a, #content > .portal-main a {
+  color: var(--ec-link); display: inline-flex; align-items: center; min-height: 48px; padding: 0 8px;
+}
+.Mrphs-portal > .Mrphs-sitesNav { display: flex; align-items: center; gap: 8px; }
+.Mrphs-portal > .Mrphs-sitesNav > a { flex: none; }
+.Mrphs-portal > .Mrphs-sitesNav > ul, #content > .Mrphs-toolsNav > ul {
+  display: flex; overflow-x: auto; gap: 8px; list-style: none; margin: 0; padding: 0; min-width: 0;
+}
+.Mrphs-portal > .Mrphs-sitesNav li, #content > .Mrphs-toolsNav li { flex: none; }
+.Mrphs-portal #content > h1 { font: 600 1.65rem/1.2 Georgia, serif; margin: 16px; color: var(--ec-ink); }
+.Mrphs-portal #content > :is(.portal-main, .Mrphs-classInfo) {
+  color: var(--ec-ink); margin: 16px; padding: 16px; background: var(--ec-card);
+  border: 1px solid var(--ec-edge); border-radius: 18px; overflow-wrap: anywhere;
+}
+.Mrphs-portal #content > .portal-main h2 { font: 600 1.25rem Georgia, serif; margin: 8px 0; color: var(--ec-ink); }
 /* Sakai's main#content is a flex container: without this, Gecko can shrink our panels below their content and the next
    portlet column draws over the last course tiles. */
 #aamx-courses, #aamx-course, #aamx-banner, #aamx-expired { flex: 0 0 auto !important; width: 100% !important; min-height: min-content !important; box-sizing: border-box; }

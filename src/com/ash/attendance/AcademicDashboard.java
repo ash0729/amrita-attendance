@@ -42,6 +42,15 @@ final class AcademicDashboard {
     private boolean direct;
     private int tab, filter;
 
+    static void showRecord(MainActivity a, String id) {
+        AcademicDashboard dashboard = new AcademicDashboard(a);
+        dashboard.direct = true;
+        dashboard.open();
+        Course course = dashboard.courses.get(id);
+        if (course == null) dashboard.home();
+        else dashboard.detail(course);
+    }
+
     static void resources(MainActivity a) {
         AcademicDashboard dashboard = new AcademicDashboard(a);
         dashboard.direct = true;
@@ -399,7 +408,8 @@ final class AcademicDashboard {
             if (owner == null) continue;
             count++;
             boolean file = i.url.startsWith(StudyRules.ORIGIN + "/access/content/group/");
-            LinearLayout panel = card(i.title, join(i.code, owner.group, owner.site == null ? "" : owner.type, i.kind, i.local ? "Personal" : "AUMS",
+            LinearLayout panel = card(i.title, join(i.code, owner.group,
+                    owner.site == null ? "" : owner.type, i.kind, i.local ? "Personal" : "AUMS",
                     i.status, i.due.isEmpty() ? "" : "Due " + i.due, i.detail), null);
             int icon = file ? Glass.IC_FILE : i.url.isEmpty() ? Glass.IC_BOOK : Glass.IC_LINK;
             panel.addView(new Glass.IconView(a, icon, ACCENT), 0, new LinearLayout.LayoutParams(a.dp(Glass.ROOM), a.dp(Glass.ROOM)));

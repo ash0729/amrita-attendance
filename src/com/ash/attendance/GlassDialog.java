@@ -60,7 +60,7 @@ final class GlassDialog {
         return d;
     }
 
-    /** Single-choice rows; the selected row gets a subtle accent wash and a crisp check icon. */
+    /** Single-choice rows; the selected row gets a filled accent background and check icon. */
     static ListAdapter choices(Context c, String[] items, int selected) {
         return choices(c, items, selected, null);
     }
@@ -89,7 +89,7 @@ final class GlassDialog {
                 t.setTypeface(on ? Glass.semibold() : Typeface.DEFAULT);
                 if (dots != null) {
                     SpannableStringBuilder sb = new SpannableStringBuilder("\u25CF  ").append(item);
-                    sb.setSpan(new ForegroundColorSpan(dots[position]), 0, 1, Spanned.SPAN_EXCLUSIVE_EXCLUSIVE);
+                    sb.setSpan(new ForegroundColorSpan(on ? ThemeColors.PAPER : dots[position]), 0, 1, Spanned.SPAN_EXCLUSIVE_EXCLUSIVE);
                     t.setText(sb);
                 } else {
                     t.setText(item);

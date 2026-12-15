@@ -42,7 +42,7 @@ public class MainActivity extends Activity {
     private FrameLayout refreshButton;
 
     // Palette, filled in by applyTheme() from the phone's light/dark setting.
-    static int BG, TXT, DIM, TER, ACCENT, GOOD, WARN, BAD, ON_GOOD, ON_SEL;
+    static int BG, TXT, DIM, TER, ACCENT, GOOD, WARN, BAD, ON_SEL;
     static boolean dark = true;
 
     LinearLayout list;
@@ -104,9 +104,7 @@ public class MainActivity extends Activity {
 
         refreshButton = Glass.iconButton(this, Glass.IC_REFRESH, TXT,
                 "Fetch from the in-app Firefox browser", v -> {
-                    if (campusMode) campus.refresh();
-                    else if (feedbackMode) openFeedback(kind);
-                    else refresh();
+                    refresh();
                 });
         bar.addView(refreshButton, new LinearLayout.LayoutParams(dp(Glass.TARGET), dp(Glass.TARGET)));
 
@@ -143,7 +141,7 @@ public class MainActivity extends Activity {
         shell.addView(scroll, new LinearLayout.LayoutParams(-1, 0, 1));
 
         // Docked bottom bar: sits cleanly below the scroll viewport with a crisp top hairline.
-        nav = new Glass.NavBar(this, 0);
+        nav = new Glass.NavBar(this);
         String[] names = {"Home", "Campus", "AUMS", "More"};
         int[] icons = {Glass.IC_HOME, Glass.IC_CAMPUS, Glass.IC_BOOK, Glass.IC_MORE};
         for (int i = 0; i < names.length; i++) {
@@ -218,7 +216,6 @@ public class MainActivity extends Activity {
         ACCENT = dark ? accent.darkAccent : accent.lightAccent;
         Glass.fill = accent.lightAccent;
         ON_SEL = ThemeColors.PAPER;
-        ON_GOOD = dark ? BG : ON_SEL;
     }
 
     /** Theme colour list in the menu. Saves the choice and rebuilds this screen with it. */
@@ -244,7 +241,7 @@ public class MainActivity extends Activity {
     }
 
     void updateNav() {
-        nav.select(feedbackMode ? POS_MORE : tab, true);
+        nav.select(feedbackMode ? POS_MORE : tab);
     }
 
     void changeProfile(String next) {
@@ -408,11 +405,11 @@ public class MainActivity extends Activity {
         return start + "-" + String.format(java.util.Locale.ROOT, "%02d", (start + 1) % 100) + (m >= 7 ? " Odd Sem" : " Even Sem");
     }
 
-    boolean showSaved() { return showCached(); }
+
 
     private String preferredAttendanceId() { return prefs.getString("attendance.term.id", ""); }
 
-    boolean showCached() {
+    boolean showSaved() {
         String preferred = preferredAttendanceId();
         String key = preferred.isEmpty() ? "data" : "attendance.data." + preferred;
         String timeKey = preferred.isEmpty() ? "time" : "attendance.time." + preferred;
@@ -426,7 +423,7 @@ public class MainActivity extends Activity {
             JSONObject j = new JSONObject(json);
             if (!j.has("terms") || !AttendanceTerm.accepts(preferred, AttendanceRefresh.selectedTermId(j))) return false;
             if (preferred.isEmpty() && !currentTermName().equals(j.optString("term").trim())) return false;
-            render(j, prefs.getLong(timeKey, 0), true);
+            render(j, prefs.getLong(timeKey, 0));
             return true;
         } catch (Exception e) { return false; }
     }
@@ -525,7 +522,7 @@ public class MainActivity extends Activity {
         return out;
     }
 
-    void render(JSONObject data, long time, boolean cached) {
+    void render(JSONObject data, long time) {
         if (!onHome()) return;
         try {
             JSONArray courses = parse(data.getJSONArray("rows"));
@@ -576,7 +573,7 @@ public class MainActivity extends Activity {
                 TextView toggle = text(allCourses ? "Show less" : "View all", Glass.LABEL, ACCENT, true);
                 toggle.setGravity(Gravity.CENTER);
                 Glass.pressable(toggle);
-                toggle.setOnClickListener(v -> { allCourses = !allCourses; render(data, time, cached); });
+                toggle.setOnClickListener(v -> { allCourses = !allCourses; render(data, time); });
                 section.addView(toggle);
             }
             section.setMinimumHeight(dp(Glass.TARGET));
@@ -624,7 +621,7 @@ public class MainActivity extends Activity {
         metric.addView(value, stacked ? new LinearLayout.LayoutParams(-1, -2) : new LinearLayout.LayoutParams(0, -2, 1));
         panel.addView(metric);
         if (total > 0) {
-            String state = ratio >= TARGET ? "At target" : "Below target";
+            String state = ratio >= TARGET ? "Target met" : "Below target";
             TextView badge = text(state + " · " + TARGET + "%", Glass.META, Glass.fill, true);
             badge.setBackground(Glass.paper(this));
             badge.setPadding(dp(10), dp(Glass.XS), dp(10), dp(Glass.XS));
@@ -802,7 +799,7 @@ public class MainActivity extends Activity {
         if (resultCode != RESULT_OK || data == null) {
             if (requestCode == PICK_ATTENDANCE && onHome()) {
                 if (!showSaved()) showAttendanceHome();
-                else status.setText("Saved attendance · open browser to refresh");
+                else status.append(" · Saved on device");
             }
             return;
         }
@@ -827,7 +824,7 @@ public class MainActivity extends Activity {
             long now = System.currentTimeMillis();
             boolean saved = saveAttendance(attendance, false);
             if (!onHome()) setTab(POS_ATTENDANCE);
-            render(attendance, now, true);
+            render(attendance, now);
             status.setText("Attendance " + (saved ? "saved" : "loaded") + " from Firefox \u00B7 " + term);
         } catch (Exception e) {
             status.setText("Couldn't read attendance from the browser page");
@@ -843,23 +840,6 @@ public class MainActivity extends Activity {
         lp.setMargins(0, dp(5), 0, dp(5));
         l.setLayoutParams(lp);
         return l;
-    }
-
-    /** Intro card shared by the tabs: heading, body, then actions. */
-    LinearLayout introCard(String heading, String body, TextView... actions) {
-        LinearLayout c = card();
-        TextView h = text(heading, Glass.LEAD, TXT, true);
-        h.setTypeface(Glass.semibold());
-        c.addView(h);
-        TextView t = text(body, Glass.CAPTION, DIM, false);
-        t.setPadding(0, dp(Glass.XS), 0, 0);
-        c.addView(t);
-        for (int i = 0; i < actions.length; i++) {
-            LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(-1, -2);
-            lp.topMargin = dp(i == 0 ? 14 : 8);
-            c.addView(actions[i], lp);
-        }
-        return c;
     }
 
     /** Compact tinted label for status and advice text. */

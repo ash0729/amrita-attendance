@@ -351,7 +351,7 @@ final class CampusTab {
     private View rowDivider() {
         View d = new View(a);
         d.setBackground(Glass.divider(a));
-        d.setLayoutParams(new LinearLayout.LayoutParams(-1, Math.max(1, a.dp(1))));
+        d.setLayoutParams(new LinearLayout.LayoutParams(-1, 1));
         return d;
     }
 
@@ -426,7 +426,7 @@ final class CampusTab {
         if (!open) return c;
 
         View div = rowDivider();
-        LinearLayout.LayoutParams dlp = new LinearLayout.LayoutParams(-1, Math.max(1, a.dp(1)));
+        LinearLayout.LayoutParams dlp = new LinearLayout.LayoutParams(-1, 1);
         dlp.topMargin = a.dp(10);
         dlp.bottomMargin = a.dp(2);
         c.addView(div, dlp);
@@ -495,7 +495,10 @@ final class CampusTab {
         List<String> details = new ArrayList<>();
         if (!name.equals(code)) details.add(code);
         if (!credits.isEmpty()) details.add(credits + " cr");
-        card.addView(aumsCourseRow(name, String.join(" · ", details), grade));
+        View row = aumsCourseRow(name, String.join(" · ", details), grade);
+        row.setOnClickListener(v -> AcademicDashboard.showRecord(a, "semester:" + key + ":" + code));
+        Glass.pressable(row);
+        card.addView(row);
     }
 
     private View aumsUpdate(boolean any) {

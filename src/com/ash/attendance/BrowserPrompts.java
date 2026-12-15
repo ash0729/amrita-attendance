@@ -173,7 +173,7 @@ final class BrowserPrompts implements PromptDelegate {
         } else {
             int sel = -1;
             for (int i = 0; i < list.size(); i++) if (list.get(i).selected) sel = i;
-            b.setAdapter(GlassDialog.choices(activity, labels.toArray(new String[0]), sel), (d, i) -> {
+            b.setSingleChoiceItems(GlassDialog.choices(activity, labels.toArray(new String[0]), sel), sel, (d, i) -> {
                 if (list.get(i).disabled) return;
                 r.send(p.confirm(list.get(i)));
                 d.dismiss();

@@ -2,7 +2,6 @@ package com.ash.attendance;
 
 import android.content.Context;
 import android.graphics.Canvas;
-import android.graphics.Color;
 import android.graphics.ColorFilter;
 import android.graphics.Paint;
 import android.graphics.Path;
@@ -25,7 +24,7 @@ import android.widget.TextView;
 
 /**
  * UI surfaces, typography helpers, custom vector icons, and minimal data-viz primitives.
- * Uses crisp tonal layering and 1dp hairline borders instead of heavy gradients or blur effects.
+ * Cards use a one-pixel edge and zero elevation.
  */
 final class Glass {
     private Glass() { }
@@ -36,6 +35,7 @@ final class Glass {
     static final int META = 12, CAPTION = 13, LABEL = 14, BODY = 15, LEAD = 16,
             SECTION = 22, DISPLAY = 34, NUMBER = 42;
     static final int PRESS_MS = 80, ENTER_MS = 160;
+    private static final DecelerateInterpolator EASE = new DecelerateInterpolator();
     static final float RADIUS_CARD = 18, RADIUS_SHEET = 20, RADIUS_CONTROL = 12, RADIUS_TAG = 8, RADIUS_PILL = 99;
 
     static boolean narrow(Context c) {
@@ -270,8 +270,6 @@ final class Glass {
 
     static int withAlpha(int color, int alpha) { return (color & 0x00FFFFFF) | (alpha << 24); }
 
-    static Typeface light() { return Typeface.DEFAULT; }
-
     static Typeface medium() { return Typeface.create("sans-serif-medium", Typeface.NORMAL); }
 
     static Typeface semibold() { return Typeface.create("sans-serif", Typeface.BOLD); }
@@ -292,12 +290,12 @@ final class Glass {
             switch (e.getActionMasked()) {
                 case MotionEvent.ACTION_DOWN:
                     x.animate().scaleX(0.985f).scaleY(0.985f)
-                            .setInterpolator(new DecelerateInterpolator()).setDuration(PRESS_MS).start();
+                            .setInterpolator(EASE).setDuration(PRESS_MS).start();
                     break;
                 case MotionEvent.ACTION_UP:
                 case MotionEvent.ACTION_CANCEL:
                     x.animate().scaleX(1f).scaleY(1f)
-                            .setInterpolator(new DecelerateInterpolator()).setDuration(ENTER_MS).start();
+                            .setInterpolator(EASE).setDuration(ENTER_MS).start();
                     break;
                 default:
                     break;
@@ -312,7 +310,7 @@ final class Glass {
         parent.setAlpha(1f);
         if (!android.animation.ValueAnimator.areAnimatorsEnabled()) return;
         parent.setAlpha(0.9f);
-        parent.animate().alpha(1f).setDuration(ENTER_MS).setInterpolator(new DecelerateInterpolator(1.4f)).start();
+        parent.animate().alpha(1f).setDuration(ENTER_MS).setInterpolator(EASE).start();
     }
 
     /** Sets the formatted percentage immediately without spinning from zero on every tab switch. */
@@ -328,7 +326,7 @@ final class Glass {
         Backdrop(Context c) { super(c); setBackgroundColor(palette.base()); }
     }
 
-    /** Crisp progress bar with a 75% target marker. */
+    /** Progress bar with the student’s chosen attendance target. */
     static final class Bar extends View {
         private final Paint p = new Paint(Paint.ANTI_ALIAS_FLAG);
         private final RectF r = new RectF();
@@ -415,9 +413,8 @@ final class Glass {
         private final java.util.List<LinearLayout> indicators = new java.util.ArrayList<>();
         private final java.util.List<IconView> icons = new java.util.ArrayList<>();
         private final java.util.List<TextView> labels = new java.util.ArrayList<>();
-        private int sel;
 
-        NavBar(Context c, float unused) {
+        NavBar(Context c) {
             super(c);
             setOrientation(VERTICAL);
             setBackgroundColor(palette.card());
@@ -430,8 +427,6 @@ final class Glass {
             row.setPadding(dp(c, Glass.GAP), dp(c, 6), dp(c, Glass.GAP), dp(c, 6));
             addView(row, new LayoutParams(-1, -2));
         }
-
-        void setSource(View src, View hide) { /* kept for compatibility; docked bar needs no live blur */ }
 
         void setBottomInset(int bottomPx) {
             Context c = getContext();
@@ -469,8 +464,7 @@ final class Glass {
             labels.add(t);
         }
 
-        void select(int i, boolean animate) {
-            sel = i;
+        void select(int i) {
             Context c = getContext();
             for (int k = 0; k < labels.size(); k++) {
                 boolean active = k == i;
