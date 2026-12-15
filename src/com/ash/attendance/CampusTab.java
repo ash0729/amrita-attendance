@@ -251,6 +251,8 @@ final class CampusTab {
         return hasPortalTitle(code, portalName) ? portalName.trim() : courseCatalog().optString(code, code);
     }
 
+    String catalogTitle(String code) { return courseCatalog().optString(code); }
+
     private JSONObject courseCatalog() {
         if (courseCatalog == null) {
             try (BufferedReader reader = new BufferedReader(new InputStreamReader(

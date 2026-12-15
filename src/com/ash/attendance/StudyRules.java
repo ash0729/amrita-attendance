@@ -57,6 +57,17 @@ final class StudyRules {
         return 0;
     }
 
+    static boolean matchesFilter(int filter, String kind, String title, String url) {
+        String name = title.toLowerCase(Locale.ROOT);
+        return switch (filter) {
+            case 1 -> "Note".equals(kind) || name.matches(".*\\bnotes?\\b.*");
+            case 2 -> name.matches(".*\\bslides?\\b.*") || (name + " " + url.toLowerCase(Locale.ROOT)).matches(".*\\.pptx?( |$).*");
+            case 3 -> name.matches(".*\\b(labs?|laboratory)\\b.*");
+            case 4 -> !url.isEmpty() && !url.startsWith(ORIGIN + "/access/content/group/");
+            default -> true;
+        };
+    }
+
     static boolean complete(String status) {
         return status.matches("(?i)(done|submitted|graded|returned|completed|closed)");
     }

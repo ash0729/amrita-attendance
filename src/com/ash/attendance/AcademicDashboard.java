@@ -4,6 +4,8 @@ import android.app.AlertDialog;
 import android.text.InputFilter;
 import android.text.InputType;
 import android.view.Gravity;
+import android.view.View;
+import android.widget.HorizontalScrollView;
 import android.widget.CheckBox;
 import android.widget.EditText;
 import android.widget.LinearLayout;
@@ -37,8 +39,28 @@ final class AcademicDashboard {
     private boolean allDue;
 
     static void show(MainActivity a) { new AcademicDashboard(a).open(); }
-    static void resources(MainActivity a) { show(a); }
-    static void showAttendance(MainActivity a, JSONObject row, String term) { show(a); }
+    private boolean direct;
+    private int tab, filter;
+
+    static void resources(MainActivity a) {
+        AcademicDashboard dashboard = new AcademicDashboard(a);
+        dashboard.direct = true;
+        dashboard.open();
+        dashboard.library(null);
+    }
+
+    static void showAttendance(MainActivity a, JSONObject row, String term) {
+        AcademicDashboard dashboard = new AcademicDashboard(a);
+        dashboard.direct = true;
+        dashboard.open();
+        String code = row.optString("code");
+        Course course = new Course("attendance:" + term + ":" + code, code, term);
+        course.attendance = row;
+        course.sourceTitle = row.optString("name");
+        course.title = a.campus.courseName(code, course.sourceTitle);
+        dashboard.courses.put(course.id, course);
+        dashboard.detail(course);
+    }
     static void showItem(MainActivity a, String id) {
         AcademicDashboard dashboard = new AcademicDashboard(a);
         dashboard.open();
@@ -65,14 +87,19 @@ final class AcademicDashboard {
         if (dialog.getWindow() != null) dialog.getWindow().setLayout(-1,
                 Math.round(a.getResources().getDisplayMetrics().heightPixels * .88f));
         dialog.getButton(AlertDialog.BUTTON_NEGATIVE).setOnClickListener(v -> {
-            if (selected.isEmpty()) dialog.dismiss(); else home();
+            back();
         });
         dialog.setOnKeyListener((d, key, event) -> {
             if (key != android.view.KeyEvent.KEYCODE_BACK || selected.isEmpty()) return false;
-            if (event.getAction() == android.view.KeyEvent.ACTION_UP) home();
+            if (event.getAction() == android.view.KeyEvent.ACTION_UP) back();
             return true;
         });
-        home();
+        if (!direct) home();
+    }
+
+    private void back() {
+        if (direct || selected.isEmpty()) dialog.dismiss();
+        else home();
     }
 
     private static final class Course {
@@ -80,7 +107,8 @@ final class AcademicDashboard {
         String title = "", grade = "", credits = "", type = "", category = "", enrollment = "";
         String summary = "";
         long saved;
-        JSONObject site;
+        JSONObject site, attendance;
+        String sourceTitle = "";
         final List<String> marks = new ArrayList<>();
 
         Course(String key, String code, String group) { id = key; this.code = code; this.group = group; }
@@ -116,7 +144,10 @@ final class AcademicDashboard {
         // A deleted portal snapshot must not make the user's notes inaccessible.
         for (AcademicStudy.Item i : items) if (!courses.containsKey(i.courseId))
             courses.put(i.courseId, new Course(i.courseId, i.code, "Saved work"));
-        for (Course c : courses.values()) c.title = a.campus.courseName(c.code, c.title);
+        for (Course c : courses.values()) {
+            c.sourceTitle = c.title;
+            c.title = a.campus.courseName(c.code, c.sourceTitle);
+        }
     }
 
     private void loadSemester(String id, JSONObject sem) {
@@ -186,6 +217,7 @@ final class AcademicDashboard {
             AcademicStudy.Item item = recent.get(i);
             card(item.title, join(item.code, item.kind), () -> detail(courses.get(item.courseId)));
         }
+        action(body, "Notes & Resources", () -> { filter = 0; library(null); });
         action(body, "Offline files", () -> OfflineFiles.show(a));
         attendance();
         if (courses.isEmpty()) {
@@ -229,39 +261,150 @@ final class AcademicDashboard {
     }
 
     private void detail(Course c) {
+        tab = c.attendance == null ? 1 : 0;
+        filter = 0;
+        coursePage(c);
+    }
+
+    private void coursePage(Course c) {
         if (selected.isEmpty()) homeScroll = scroll.getScrollY();
         selected = c.id;
-        dialog.setTitle(c.code);
-        dialog.getButton(AlertDialog.BUTTON_NEGATIVE).setText("Back");
+        dialog.setTitle("Course Details");
+        dialog.getButton(AlertDialog.BUTTON_NEGATIVE).setText(direct ? "Close" : "Back");
         body.removeAllViews();
+        LinearLayout head = new LinearLayout(a);
+        head.setGravity(Gravity.CENTER_VERTICAL);
+        head.addView(Glass.iconButton(a, Glass.IC_BACK, TXT, "Back", v -> back()),
+                new LinearLayout.LayoutParams(a.dp(48), a.dp(48)));
+        TextView code = a.text(c.code, Glass.LABEL, ACCENT, true);
+        code.setPadding(a.dp(12), 0, 0, 0);
+        head.addView(code, new LinearLayout.LayoutParams(0, -2, 1));
+        body.addView(head);
         heading(c.title);
-        note(join(c.group, c.stats(), c.category, c.enrollment.isEmpty() ? "" : "Added to class · " + c.enrollment));
-        if (c.saved > 0) note("Last saved " + DateFormat.getDateTimeInstance(DateFormat.MEDIUM, DateFormat.SHORT)
-                .format(new Date(c.saved)));
-        if (c.site != null) {
-            for (String key : new String[]{"course", "resources", "assignments"}) {
-                String url = c.site.optString(key);
-                if (StudyRules.allowed(url)) action(body, "Open " + key + " in AUMS", () -> openLink(url));
+        if (!c.credits.isEmpty()) body.addView(a.pill(c.credits + " credits", ACCENT));
+        note(c.group);
+        chips(new String[]{"Attendance", "Course Info", "Resources"}, tab, index -> {
+            tab = index;
+            coursePage(c);
+        });
+        if (tab == 0) {
+            JSONObject row = c.attendance;
+            if (row != null) {
+                body.addView(a.attendanceHero("Attendance", row.optInt("attended"), row.optInt("total")));
+                note("Attendance includes duty leave.");
+            } else {
+                note("Attendance is saved separately by semester. Check the term on Home.");
+                action(body, "View attendance", () -> { dialog.dismiss(); a.setTab(POS_ATTENDANCE); });
             }
-        } else {
+        } else if (tab == 1) {
+            if (c.attendance != null && !c.attendance.optString("faculty").isEmpty())
+                note("Faculty · " + c.attendance.optString("faculty"));
+            note(join(c.stats(), c.category, c.enrollment.isEmpty() ? "" : "Added to class · " + c.enrollment));
+            if (c.saved > 0) note("Updated " + CampusTab.ago(c.saved));
             if (!c.marks.isEmpty()) {
                 heading("Exam marks");
                 for (String mark : c.marks) note(mark);
             }
-            for (Course site : courses.values()) if (site.site != null && site.code.equals(c.code))
-                card("Course site · " + site.type, site.group, () -> detail(site));
+            for (Course other : courses.values()) {
+                if (other == c || !other.code.equals(c.code)) continue;
+                card(other.group, other.stats(), () -> detail(other));
+            }
+        } else {
+            library(c);
         }
-        heading("Assignments, resources & notes");
-        note("Portal entries reflect pages you visited. Open AUMS to check for changes. Files require a connection unless downloaded separately.");
-        action(body, "Add to this course", () -> GlassDialog.show(a, new AlertDialog.Builder(a)
-                .setTitle("Save on this device").setItems(new String[]{"Assignment", "Note", "Resource"},
-                        (d, w) -> edit(c, null, new String[]{"Assignment", "Note", "Resource"}[w]))));
-        for (AcademicStudy.Item i : items) if (i.courseId.equals(c.id)) {
-            LinearLayout panel = card(i.title, join(i.kind, i.local ? "Personal" : "AUMS", i.status,
-                    i.due.isEmpty() ? "" : "Due " + i.due, i.detail), null);
-            if (i.local) action(panel, "Edit", () -> edit(c, i, i.kind));
-            if (!i.url.isEmpty()) action(panel, "Open in AUMS", () -> openLink(i.url));
+        if (tab != 2) action(body, "Verify Title", () -> verify(c));
+        scroll.post(() -> scroll.scrollTo(0, 0));
+    }
+
+    private void verify(Course c) {
+        String key = "verified.title." + c.code;
+        java.util.LinkedHashSet<String> choices = new java.util.LinkedHashSet<>();
+        choices.add("Use original title");
+        if (!c.sourceTitle.trim().isEmpty() && !c.sourceTitle.equals(c.code)) choices.add(c.sourceTitle);
+        String catalog = a.campus.catalogTitle(c.code);
+        if (!catalog.isEmpty()) choices.add(catalog);
+        try (var input = a.getAssets().open("geckoview-feedback/course-title-choices.json");
+             var reader = new java.io.BufferedReader(new java.io.InputStreamReader(input, java.nio.charset.StandardCharsets.UTF_8))) {
+            StringBuilder json = new StringBuilder();
+            for (String line; (line = reader.readLine()) != null;) json.append(line);
+            JSONArray titles = new JSONObject(json.toString()).optJSONArray(c.code);
+            for (int i = 0; titles != null && i < titles.length(); i++) choices.add(titles.getString(i));
+        } catch (java.io.IOException | org.json.JSONException ignored) { /* Keep portal and catalog options. */ }
+        String saved = a.prefs.getString(key, "");
+        if (!saved.isEmpty()) choices.add(saved);
+        String[] labels = choices.toArray(new String[0]);
+        int checked = saved.isEmpty() ? 0 : java.util.Arrays.asList(labels).indexOf(saved);
+        GlassDialog.show(a, new AlertDialog.Builder(a).setTitle("Verify Title · " + c.code)
+                .setAdapter(GlassDialog.choices(a, labels, checked), (d, i) -> {
+                    a.prefs.edit().putString(key, i == 0 ? null : labels[i]).apply();
+                    for (Course course : courses.values()) if (course.code.equals(c.code))
+                        course.title = a.campus.courseName(course.code, course.sourceTitle);
+                    if (a.onHome()) a.showSaved();
+                    else if (a.campusMode) a.campus.render(false);
+                    coursePage(c);
+                }).setNegativeButton("Cancel", null));
+    }
+
+    private void chips(String[] names, int current, java.util.function.IntConsumer choose) {
+        HorizontalScrollView viewport = new HorizontalScrollView(a);
+        LinearLayout row = new LinearLayout(a);
+        viewport.addView(row);
+        row.setPadding(0, a.dp(8), 0, a.dp(8));
+        for (int i = 0; i < names.length; i++) {
+            int index = i;
+            TextView chip = a.action(names[i], i == current);
+            chip.setSelected(i == current);
+            chip.setPadding(a.dp(12), 0, a.dp(12), 0);
+            chip.setOnClickListener(v -> choose.accept(index));
+            LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(-2, -2);
+            lp.setMarginEnd(a.dp(4));
+            row.addView(chip, lp);
+            if (i == current) viewport.post(() -> viewport.scrollTo(chip.getLeft() - (viewport.getWidth() - chip.getWidth()) / 2, 0));
         }
+        body.addView(viewport);
+    }
+
+    private void library(Course c) {
+        if (c == null) {
+            if (selected.isEmpty()) homeScroll = scroll.getScrollY();
+            selected = "library";
+            dialog.setTitle("Notes & Resources");
+            dialog.getButton(AlertDialog.BUTTON_NEGATIVE).setText(direct ? "Close" : "Back");
+            body.removeAllViews();
+        } else {
+            if (c.site != null) for (String key : new String[]{"course", "resources", "assignments"}) {
+                String url = c.site.optString(key);
+                if (StudyRules.allowed(url)) action(body, "Open " + key + " in AUMS", () -> openLink(url));
+            }
+            String[] options = {"Assignment", "Note", "Resource"};
+            action(body, "Add to this course", () -> GlassDialog.show(a, new AlertDialog.Builder(a)
+                    .setTitle("Save on this device").setAdapter(GlassDialog.choices(a, options, -1),
+                            (d, w) -> edit(c, null, options[w]))));
+        }
+        chips(new String[]{"All", "Notes", "Slides", "Labs", "Links"}, filter, index -> {
+            filter = index;
+            if (c == null) library(null); else coursePage(c);
+        });
+        int count = 0;
+        for (AcademicStudy.Item i : items) {
+            if (c != null && !i.code.equals(c.code)) continue;
+            if (c == null && "Assignment".equals(i.kind)) continue;
+            if (!StudyRules.matchesFilter(filter, i.kind, i.title, i.url)) continue;
+            Course owner = courses.get(i.courseId);
+            if (owner == null) continue;
+            count++;
+            boolean file = i.url.startsWith(StudyRules.ORIGIN + "/access/content/group/");
+            LinearLayout panel = card(i.title, join(i.code, owner.group, i.kind, i.local ? "Personal" : "AUMS",
+                    i.status, i.due.isEmpty() ? "" : "Due " + i.due, i.detail), null);
+            int icon = file ? Glass.IC_FILE : i.url.isEmpty() ? Glass.IC_BOOK : Glass.IC_LINK;
+            panel.addView(new Glass.IconView(a, icon, ACCENT), 0, new LinearLayout.LayoutParams(a.dp(24), a.dp(24)));
+            if (i.local) action(panel, "Edit", () -> edit(owner, i, i.kind));
+            if (!i.url.isEmpty()) action(panel, file ? "Download in AUMS" : "Open in AUMS", () -> openLink(i.url));
+        }
+        if (count == 0) note(filter == 0 ? "No saved materials yet. Open a course in AUMS to save its resources."
+                : "No matching items. Choose All to see every saved item.");
+        note("Portal entries reflect pages you visited. Downloads require a connection.");
+        action(body, "Offline files", () -> OfflineFiles.show(a));
         scroll.post(() -> scroll.scrollTo(0, 0));
     }
 
@@ -269,6 +412,12 @@ final class AcademicDashboard {
         if (!StudyRules.allowed(url)) return;
         dialog.dismiss();
         a.openCampusBrowser(url);
+    }
+
+    private void refreshLibrary(Course owner) {
+        filter = 0;
+        if ("library".equals(selected)) library(null);
+        else coursePage(courses.getOrDefault(selected, owner));
     }
 
     private void edit(Course c, AcademicStudy.Item old, String kind) {
@@ -284,6 +433,7 @@ final class AcademicDashboard {
         if (assignment) {
             done.setText("Done on this device");
             done.setTextColor(TXT);
+            done.setMinHeight(a.dp(48));
             done.setChecked(old != null && StudyRules.complete(old.status));
             fields.addView(done);
         }
@@ -301,7 +451,7 @@ final class AcademicDashboard {
             if (AcademicStudy.saveLocal(a, old, c.id, c.code, kind, name, value(detail), when, url, done.isChecked())) {
                 editor.dismiss();
                 items = AcademicStudy.items(a);
-                detail(c);
+                refreshLibrary(c);
             } else title.setError("Couldn’t save this entry");
         });
         if (old != null) editor.getButton(AlertDialog.BUTTON_NEUTRAL).setOnClickListener(v ->
@@ -310,7 +460,7 @@ final class AcademicDashboard {
                             if (!AcademicStudy.delete(a, old)) { title.setError("Could not delete this entry"); return; }
                             editor.dismiss();
                             items = AcademicStudy.items(a);
-                            detail(c);
+                            refreshLibrary(c);
                         })));
     }
 
@@ -318,6 +468,8 @@ final class AcademicDashboard {
         EditText t = new EditText(a);
         t.setInputType(InputType.TYPE_CLASS_TEXT);
         t.setSingleLine(true);
+        t.setMinHeight(a.dp(48));
+        t.setContentDescription(label);
         t.setTextColor(TXT);
         t.setHintTextColor(DIM);
         t.setTextSize(15);
@@ -341,6 +493,7 @@ final class AcademicDashboard {
 
     private void heading(String s) {
         TextView t = a.text(s, 17, TXT, true);
+        Glass.heading(t, Glass.SECTION);
         t.setPadding(0, a.dp(15), 0, a.dp(4));
         body.addView(t);
     }

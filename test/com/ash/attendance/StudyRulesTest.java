@@ -22,6 +22,12 @@ public final class StudyRulesTest {
         assert StudyRules.deadline("2026-02-29 09:00") == 0;
         assert StudyRules.deadline("2026-09-05") == 0;
         assert StudyRules.deadline("Sep 5, 2026 6:00 pm UTC") == 0;
+        assert StudyRules.matchesFilter(1, "Note", "Week one", "");
+        assert StudyRules.matchesFilter(2, "Resource", "Presentation", base + file + ".PPTX");
+        assert StudyRules.matchesFilter(3, "Resource", "Lab manual", "");
+        assert !StudyRules.matchesFilter(3, "Resource", "Collaboration", "");
+        assert StudyRules.matchesFilter(4, "Resource", "Page", base + "/portal/site/1001");
+        assert !StudyRules.matchesFilter(4, "Resource", "File", base + file);
         assert StudyRules.complete("Submitted");
         assert !StudyRules.complete("Not submitted");
         System.out.println("Study link, deadline and status checks passed");
