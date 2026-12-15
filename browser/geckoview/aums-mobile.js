@@ -85,6 +85,7 @@
   // ---------- layout switch ----------
   function setMode(m) {
     const next = m === 'original' ? 'original' : 'mobile';
+    try { sessionStorage.setItem('aamx-layout', next); } catch (e) { /* storage blocked */ }
     if (next === mode) return;
     mode = next;
     if (mode === 'original') teardown();
@@ -255,10 +256,14 @@
     const out = [];
     document.querySelectorAll('#selectSiteModal .fav-sites-term').forEach((t) => {
       const term = txt(t.querySelector('h3.favorites-term-header'));
-      t.querySelectorAll('li.fav-sites-entry a[title]').forEach((a) => {
-        const siteId = siteIdFromHref(a.getAttribute('href'));
-        if (!siteId) return;
-        out.push({ siteId, classId: a.getAttribute('title'), label: txt(a.querySelector('span.fullTitle')) || a.getAttribute('title'), term });
+      // A site entry can hold several links to the site (name, favourite star...): the one whose title is a class id
+      // wins; a link without one is used only when its site has no better link in this entry.
+      t.querySelectorAll('li.fav-sites-entry').forEach((li) => {
+        const links = Array.from(li.querySelectorAll('a[title]')).filter((a) => siteIdFromHref(a.getAttribute('href')));
+        const a = links.find((x) => Core.parseClassId(x.getAttribute('title'))) || links[0];
+        if (!a) return;
+        out.push({ siteId: siteIdFromHref(a.getAttribute('href')), classId: a.getAttribute('title'),
+          label: txt(a.querySelector('span.fullTitle')) || a.getAttribute('title'), term });
       });
     });
     if (!out.length) {

@@ -13,8 +13,10 @@ const BASE = `http://127.0.0.1:${PORT}`;
 const SHOTS = path.join(os.tmpdir(), 'amrita-aums-e2e');
 fs.mkdirSync(SHOTS, { recursive: true });
 const read = (p) => fs.readFileSync(path.join(ROOT, p), 'utf8');
-const CORE = read('browser/geckoview/aums-core.js');
-const MOBILE = read('browser/geckoview/aums-mobile.js');
+// AUMS_CORE_JS / AUMS_MOBILE_JS point the run at other copies of the scripts (e.g. an older revision, to prove that a
+// regression test fails on it); the default is the worktree's own files.
+const CORE = process.env.AUMS_CORE_JS ? fs.readFileSync(process.env.AUMS_CORE_JS, 'utf8') : read('browser/geckoview/aums-core.js');
+const MOBILE = process.env.AUMS_MOBILE_JS ? fs.readFileSync(process.env.AUMS_MOBILE_JS, 'utf8') : read('browser/geckoview/aums-mobile.js');
 
 // Test harness: browser.storage shim (localStorage-backed, shared across frames) seeded with one fake portal title,
 // and the AUMS test-host hook. Injected before every document, including iframes.
@@ -61,7 +63,7 @@ const INJECT = [SHIM, CORE, MOBILE].join('\n;\n');
 
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 const profile = fs.mkdtempSync(path.join(os.tmpdir(), 'aums-chrome-'));
-const chrome = spawn(process.env.CHROMIUM_BIN || '/usr/bin/chromium', ['--headless=new', '--no-sandbox', '--disable-gpu', '--no-first-run',
+const chrome = spawn(process.env.CHROMIUM_BIN || ['/usr/bin/chromium', '/usr/bin/chromium-browser', '/usr/bin/google-chrome-stable', '/usr/bin/google-chrome'].find((b) => fs.existsSync(b)) || '/usr/bin/chromium', ['--headless=new', '--no-sandbox', '--disable-gpu', '--no-first-run',
   '--no-default-browser-check', '--disable-extensions', '--remote-debugging-port=0', `--user-data-dir=${profile}`, 'about:blank'],
   { stdio: 'ignore' });
 let cleaned = false;
@@ -102,13 +104,33 @@ await S('Page.enable'); await S('Runtime.enable');
 await S('Page.addScriptToEvaluateOnNewDocument', { source: INJECT });
 
 const loadWaiters = [];
+// Execution contexts by frame id, so a test can run code inside a frame that its parent cannot read (document.domain split).
+const contexts = new Map();
 cdp.on((msg) => {
   if (msg.sessionId !== sessionId) return;
+  if (msg.method === 'Runtime.executionContextCreated') {
+    const c = msg.params.context;
+    if (c.auxData && c.auxData.isDefault) contexts.set(c.auxData.frameId, c.id);
+  } else if (msg.method === 'Runtime.executionContextDestroyed') {
+    for (const [k, v] of contexts) if (v === msg.params.executionContextId) contexts.delete(k);
+  } else if (msg.method === 'Runtime.executionContextsCleared') contexts.clear();
   if (msg.method === 'Page.loadEventFired') loadWaiters.splice(0).forEach((w) => w());
 });
 
 async function ev(expression) {
   const r = await S('Runtime.evaluate', { expression, returnByValue: true, awaitPromise: true });
+  if (r.exceptionDetails) throw new Error('eval failed: ' + (r.exceptionDetails.exception?.description || r.exceptionDetails.text));
+  return r.result.value;
+}
+// Runs `expression` in the document of the frame whose URL path is `pathname`, readable or not.
+async function evIn(pathname, expression) {
+  const walk = (n) => [n.frame, ...(n.childFrames || []).flatMap(walk)];
+  const frames = walk((await S('Page.getFrameTree')).frameTree);
+  const fr = frames.find((f) => new URL(f.url).pathname === pathname);
+  if (!fr) throw new Error('no frame at ' + pathname);
+  const contextId = contexts.get(fr.id);
+  if (!contextId) throw new Error('no context for ' + pathname);
+  const r = await S('Runtime.evaluate', { expression, returnByValue: true, awaitPromise: true, contextId });
   if (r.exceptionDetails) throw new Error('eval failed: ' + (r.exceptionDetails.exception?.description || r.exceptionDetails.text));
   return r.result.value;
 }
@@ -463,8 +485,14 @@ test('Original layout removes every aamx- element, style and viewport meta; Phon
   assert(!(await inTop(`return !!document.querySelector('meta[name="viewport"]')`)), 'viewport meta removed');
   assert(await inTop(`return !!document.querySelector('.page-sidebar-wrapper') && getComputedStyle(document.querySelector('.page-sidebar-wrapper')).display !== 'none'`), 'AUMS sidebar visible again');
   const sakaiAfter = await inSakai(`return d.defaultView.frameElement.getAttribute('style')`);
-  // The fixture sets width:100%;height:1000px inline. Restore must put back that value without the !important priority we added.
-  assert(/height:\s*1000px;/.test(sakaiAfter) && !sakaiAfter.includes('!important'), `sakai frame inline style restored: "${sakaiAfter}"`);
+  // The fixture sets width:100%;height:1000px inline. The layout never edits it, so it is exactly as served.
+  assert(sakaiAfter === 'width:100%;height:1000px', `sakai frame inline style untouched: "${sakaiAfter}"`);
+  const fitLeft = await inTop(`var out=[]; var chain=function(doc){ var h=doc.documentElement;
+      if (h.classList.contains('aamx-fit')) out.push('class'); if (/--aamx-top/.test(h.getAttribute('style')||'')) out.push('prop');
+      return doc; };
+    var m=chain(document); var md=chain(document.getElementById('maincontentframe').contentDocument);
+    chain(md.getElementById('Iframe1').contentDocument); return out;`);
+  assert(fitLeft.length === 0, 'aamx-fit class or --aamx-top-* properties left after Original layout: ' + fitLeft);
   await inTop(`document.getElementById('aamx-btn-courses') === null`);
   // Return to the phone layout with the pill, the only control left in original mode.
   await inTop(`document.getElementById('aamx-restore').click(); return true;`);
@@ -492,9 +520,32 @@ test('Courses button returns the Sakai frame to workspace home', async () => {
   await waitFor('panel again', () => inSakai(`return !!d.getElementById('aamx-courses')`), 15000);
 });
 
-test('sakai frame is sized to its content, so nothing is clipped (360x780)', async () => {
+// Each of the three nested frames gets the rest of its OWN document's viewport: height = innerHeight - frame top.
+const FRAME_FIT = `(function(){var out=[]; var add=function(doc,id){var f=doc.getElementById(id), w=doc.defaultView;
+    var r=f.getBoundingClientRect(); out.push({id:id, h:r.height, top:r.top+w.scrollY, ih:w.innerHeight,
+      fit:doc.documentElement.classList.contains('aamx-fit'), prop:doc.documentElement.style.getPropertyValue('--aamx-top-'+id), inline:f.style.height});
+    return f.contentDocument;};
+  var md=add(document,'maincontentframe'); var id=add(md,'Iframe1'); add(id,'sakaiframeId'); return out;})()`;
+const fitProblems = (rows) => rows.flatMap((r) => {
+  const want = Math.max(240, r.ih - Math.round(r.top));
+  const p = [];
+  if (Math.abs(r.h - want) > 2) p.push(`${r.id} height ${r.h} != ${want} (innerHeight ${r.ih}, top ${r.top})`);
+  if (!r.fit) p.push(`${r.id} host lacks html.aamx-fit`);
+  if (!r.prop) p.push(`${r.id} host lacks --aamx-top-${r.id}`);
+  return p;
+});
+
+test('each nested frame fits the rest of its own document viewport and stays put for 6 s (360x780)', async () => {
   await freshState(); await openTop(360, 780);
-  await waitFor('frame sized', () => inTop(`var f=document.getElementById('sakaiframeId')||(function(){var m=document.getElementById('maincontentframe').contentDocument.getElementById('Iframe1');return m.contentDocument.getElementById('sakaiframeId')})(); var d=f.contentDocument; return f.getBoundingClientRect().height >= d.documentElement.scrollHeight - 2 && d.documentElement.scrollHeight > 400;`), 10000);
+  await waitFor('frames fitted', async () => fitProblems(await ev(FRAME_FIT)).length === 0, 10000);
+  const first = await ev(FRAME_FIT);
+  assert(first.every((r) => r.h > 300 && r.h <= 780), 'plausible heights: ' + JSON.stringify(first.map((r) => r.h)));
+  for (let i = 0; i < 6; i++) {
+    await sleep(1000);
+    const rows = await ev(FRAME_FIT);
+    assert(fitProblems(rows).length === 0, 'sample ' + i + ': ' + fitProblems(rows));
+    assert(rows.every((r, k) => Math.abs(r.h - first[k].h) <= 1), `no growth at sample ${i}: ${rows.map((r) => r.h)} vs ${first.map((r) => r.h)}`);
+  }
   assert(await inTop(`return document.documentElement.scrollWidth <= innerWidth`), 'top has no sideways scroll');
 });
 
@@ -537,8 +588,9 @@ test('tiles, search box and Sakai body keep the same white and grey palette in l
 });
 
 // Document Expired is simulated, not reproduced: the frame's src attribute stays same-origin while its window is moved to
-// another origin (localhost, not the page host), so the page can no longer read it. The guard must reload it within ~3 s.
-test('Document Expired: an unreadable same-origin Sakai frame is reloaded to its own page within 3 s', async () => {
+// another origin (localhost, not the page host), so the page can no longer read it. The guard pings it, hears nothing for
+// PING_WAIT_MS (2.5 s), and reloads it on the next 1 s tick: well inside 2.5 s + 2 s + the reload itself.
+test('Document Expired: an unreadable same-origin Sakai frame is reloaded to its own page once the ping goes unanswered (PING_WAIT_MS + guard ticks)', async () => {
   await freshState();
   await nav(`${BASE}/portal/site/fake-frame`);
   await waitFor('calendar frame loaded', () => inTop(`var f=document.getElementById('portletMainIframe');
@@ -546,8 +598,10 @@ test('Document Expired: an unreadable same-origin Sakai frame is reloaded to its
   await inTop(`document.getElementById('portletMainIframe').contentWindow.location.href = 'http://localhost:${PORT}/__ping'; return true;`);
   await waitFor('frame unreadable', () => inTop(`var f=document.getElementById('portletMainIframe');
     try { return f.contentDocument === null; } catch (e) { return true; }`), 5000);
+  const lostAt = Date.now();
   await waitFor('calendar back in frame', () => inTop(`var f=document.getElementById('portletMainIframe');
-    try { return !!f.contentDocument && !!f.contentDocument.getElementById('fake-cal') && f.contentDocument.location.pathname === '/portal/tool/fake-cal/calendar'; } catch (e) { return false; }`), 3000);
+    try { return !!f.contentDocument && !!f.contentDocument.getElementById('fake-cal') && f.contentDocument.location.pathname === '/portal/tool/fake-cal/calendar'; } catch (e) { return false; }`), 5000);
+  assert(Date.now() - lostAt >= 2000, 'not reloaded before the ping wait: ' + (Date.now() - lostAt) + ' ms');
   const src = await inTop(`return document.getElementById('portletMainIframe').getAttribute('src')`);
   assert(new URL(src, BASE).pathname === '/portal/tool/fake-cal/calendar', 'src attribute points at the same page: ' + src);
 });
@@ -568,11 +622,196 @@ test('Calendar "Full details..." opens as its own page and leaves the course pag
   assert(await inTop(`var f=document.getElementById('portletMainIframe'); try { return !!f.contentDocument.getElementById('fake-cal'); } catch (e) { return false; }`), 'calendar frame stayed');
 });
 
+// ---------------- regression tests for the live-phone failures (frame growth, spurious reloads, drifting dialog) ----------------
+const hits = async () => JSON.parse(await fetchText('/__hits'));
+const FRAME_CHAIN = `var m=document.getElementById('maincontentframe'), md=m.contentDocument, i=md.getElementById('Iframe1'), id=i.contentDocument, s=id.getElementById('sakaiframeId');`;
+const frameHeights = () => ev(`(function(){${FRAME_CHAIN} return [m,i,s].map(function(f){return Math.round(f.getBoundingClientRect().height*10)/10})})()`);
+
+test('Frames never grow: AUMS-style scrollHeight sizing scripts and a 20px-taller portal leave every frame height stable for 8 s', async () => {
+  await freshState();
+  await fetch(BASE + '/__mode?grow=1');
+  await openTop(360, 780);
+  await sleep(1500);
+  // The mimic is live: the page scripts keep writing inline heights, which our stylesheet must outrank.
+  const inline = (await ev(FRAME_FIT)).map((r) => r.inline);
+  assert(inline.every((v) => /px$/.test(v)), 'the AUMS-style sizing script is running: ' + inline);
+  const first = await frameHeights();
+  for (let i = 0; i < 8; i++) {
+    await sleep(1000);
+    const h = await frameHeights();
+    assert(h.every((v, k) => Math.abs(v - first[k]) <= 1 && v <= 780), `heights grew at ${i + 1} s: ${h} vs ${first}`);
+  }
+  const rows = await ev(FRAME_FIT);
+  assert(fitProblems(rows).length === 0, 'fit: ' + fitProblems(rows));
+});
+
+test('Live Sakai frame unreadable by its parent is never reloaded (document.domain split, 22 s)', async () => {
+  await freshState();
+  await fetch(BASE + '/__mode?domain=1');
+  await fetch(BASE + '/__hits?reset=1');
+  await S('Emulation.setDeviceMetricsOverride', { width: 360, height: 780, deviceScaleFactor: 1, mobile: true });
+  await nav(`${BASE}/aums/Jsp/Core_Common/index.jsp?task=off`);
+  await waitFor('top bar', () => inTop(`return !!document.getElementById('aamx-bar')`));
+  await waitFor('portal panel', () => evIn('/portal', `!!document.getElementById('aamx-courses')`));
+  // The split is real: top reads the StaffHomePage frame, but neither it nor /index.jsp can read their live child.
+  assert(await ev(`document.getElementById('maincontentframe').contentDocument !== null`), 'top can read maincontentframe');
+  assert(await ev(`(function(){try { return document.getElementById('maincontentframe').contentDocument.getElementById('Iframe1').contentDocument === null; } catch (e) { return true; }})()`), 'top cannot read Iframe1 document');
+  assert(await evIn('/aums/Jsp/DefineComponent/StaffHomePage.jsp', `(function(){try { return document.getElementById('Iframe1').contentDocument === null; } catch (e) { return true; }})()`), 'StaffHomePage cannot read /index.jsp');
+  assert(await evIn('/index.jsp', `(function(){try { return document.getElementById('sakaiframeId').contentDocument === null; } catch (e) { return true; }})()`), '/index.jsp cannot read its portal child');
+  const t0 = Date.now();
+  for (;;) {
+    const h = await hits();
+    for (const p of ['/portal', '/index.jsp', '/aums/Jsp/DefineComponent/StaffHomePage.jsp']) {
+      assert(h[p] === 1, `${p} was requested ${h[p]} times after ${Math.round((Date.now() - t0) / 1000)} s (expected 1): ${JSON.stringify(h)}`);
+    }
+    if (Date.now() - t0 > 22000) break;
+    await sleep(1000);
+  }
+  assert(await evIn('/portal', `!!document.getElementById('aamx-courses')`), 'portal still shows the course panel');
+  // And the frames still fit although nothing above them can read the child documents.
+  const rows = await Promise.all([['/aums/Jsp/Core_Common/index.jsp', 'maincontentframe'], ['/aums/Jsp/DefineComponent/StaffHomePage.jsp', 'Iframe1'], ['/index.jsp', 'sakaiframeId']].map(([pth, id]) =>
+    evIn(pth, `(function(){var f=document.getElementById('${id}'); var r=f.getBoundingClientRect(); return {id:'${id}', h:r.height, top:r.top+scrollY, ih:innerHeight, fit:document.documentElement.classList.contains('aamx-fit'), prop:document.documentElement.style.getPropertyValue('--aamx-top-${id}')}})()`)));
+  assert(fitProblems(rows).length === 0, 'fit in split mode: ' + fitProblems(rows));
+});
+
+test('Verify title dialog stays put for 10 s of background DOM changes; saving replaces only that tile; the title survives a reload', async () => {
+  await freshState(); await openTop(360, 780);
+  await waitFor('verify action', () => inSakai(`return !!d.querySelector('[aria-label^="Verify title for 22ADM211"]')`));
+  await pickChip('2026-27 Odd');
+  await inSakai(`d.defaultView.__refs = [...d.querySelectorAll('#aamx-courses .aamx-term, #aamx-courses .aamx-tile, #aamx-courses .aamx-course-tile-wrap')];
+    d.defaultView.__wrap = d.querySelector('.aamx-course-tile-wrap[data-site="1003"]'); return true;`);
+  assert((await inSakai(`return d.defaultView.__refs.length`)) >= 6, 'several tiles present');
+  await inSakai(`d.querySelector('[aria-label^="Verify title for 22ADM211"]').click(); return true;`);
+  await waitFor('dialog open with its suggestions', () => inSakai(`var x=d.getElementById('aamx-title-dialog'); return !!x && x.open && !!d.getElementById('aamx-title-choices')`));
+  // Simulated background refresh: the page keeps adding and removing nodes in every frame level.
+  await inSakai(`var w=d.defaultView; w.__churn=w.setInterval(function(){var n=d.createElement('div'); n.className='fake-refresh'; n.textContent='x'; d.getElementById('content').appendChild(n);
+    setTimeout(function(){n.remove()},60)},120); return true;`);
+  await ev(`window.__churn=setInterval(function(){var n=document.createElement('i'); document.body.appendChild(n); setTimeout(function(){n.remove()},50)},150); true`);
+  const rectJs = `var x=d.getElementById('aamx-title-dialog'); if(!x) return null; var r=x.getBoundingClientRect(); var w=d.defaultView, top=0, left=0, f=w.frameElement;
+    while (f) { var fr=f.getBoundingClientRect(); top+=fr.top; left+=fr.left; f=f.ownerDocument.defaultView.frameElement; }
+    return {open:x.open, t:r.top, l:r.left, b:r.bottom, r:r.right, absT:top+r.top, absB:top+r.bottom, absL:left+r.left, absR:left+r.right, ih:w.innerHeight, iw:w.innerWidth, topIh:w.top.innerHeight, topIw:w.top.innerWidth};`;
+  const base = await inSakai(rectJs);
+  assert(base && base.open, 'dialog open');
+  for (let i = 0; i < 20; i++) {
+    await sleep(500);
+    const r = await inSakai(rectJs);
+    assert(r && r.open, 'dialog still open at ' + i * 0.5 + ' s');
+    for (const k of ['t', 'l', 'b', 'r', 'ih']) assert(Math.abs(r[k] - base[k]) <= 0.5, `dialog moved (${k}): ${JSON.stringify(r)} vs ${JSON.stringify(base)}`);
+    assert(r.t >= 0 && r.b <= r.ih + 0.5 && r.l >= 0 && r.r <= r.iw + 0.5, 'inside the frame viewport: ' + JSON.stringify(r));
+    assert(r.absT >= -1 && r.absB <= r.topIh + 1 && r.absL >= -1 && r.absR <= r.topIw + 1, 'inside the visible screen: ' + JSON.stringify(r));
+  }
+  await inSakai(`d.defaultView.clearInterval(d.defaultView.__churn); return true;`);
+  await ev(`clearInterval(window.__churn); true`);
+  await inSakai("var i=d.getElementById('aamx-title-input'); i.value='Leadership from Ramayana'; d.querySelector('#aamx-title-dialog form').requestSubmit(); return true;");
+  await waitFor('new title', () => inSakai(`var t=d.querySelector('.aamx-tile[data-site="1003"] .aamx-tile-title'); return !!t && t.textContent==='Leadership from Ramayana'`));
+  await waitFor('dialog removed', () => inSakai(`return !d.getElementById('aamx-title-dialog')`));
+  const after = await inSakai(`var w=d.defaultView, oldWrap=w.__wrap, kept=0, lost=[];
+    w.__refs.forEach(function(n){ if (n===oldWrap || oldWrap.contains(n)) return; if (n.isConnected) kept++; else lost.push(n.className+':'+(n.dataset.site||'')); });
+    return {oldWrapGone: !oldWrap.isConnected, kept:kept, lost:lost, newWrap: !!d.querySelector('.aamx-course-tile-wrap[data-site="1003"]'), dialog: !!d.getElementById('aamx-title-dialog')};`);
+  assert(after.oldWrapGone, 'the saved course tile wrapper was replaced');
+  assert(after.lost.length === 0 && after.kept >= 4, 'every other node is the same live node: ' + JSON.stringify(after));
+  assert(after.newWrap && !after.dialog, 'new wrapper present, dialog closed: ' + JSON.stringify(after));
+  // Saving the same title again changes nothing.
+  await inSakai(`d.defaultView.__wrap2 = d.querySelector('.aamx-course-tile-wrap[data-site="1003"]'); d.querySelector('.aamx-course-tile-wrap[data-site="1003"] .aamx-verify-title').click(); return true;`);
+  await waitFor('dialog again', () => inSakai(`var x=d.getElementById('aamx-title-dialog'); return !!x && x.open && x.querySelector('input').value==='Leadership from Ramayana'`));
+  await inSakai(`d.querySelector('#aamx-title-dialog form').requestSubmit(); return true;`);
+  await waitFor('dialog closed', () => inSakai(`return !d.getElementById('aamx-title-dialog')`));
+  assert(await inSakai(`return d.defaultView.__wrap2.isConnected && d.querySelector('.aamx-course-tile-wrap[data-site="1003"]') === d.defaultView.__wrap2`), 'unchanged title replaces nothing');
+  await openTop(360, 780);
+  await waitFor('persisted title', () => inSakai(`var t=d.querySelector('.aamx-tile[data-site="1003"] .aamx-tile-title'); return !!t && t.textContent==='Leadership from Ramayana'`));
+});
+
+test('Courses button navigates the Sakai frame once and never reloads #maincontentframe when Sakai is present', async () => {
+  await freshState(); await openTop(360, 780);
+  await clickTile('1001');
+  await waitFor('course home', async () => (await sakaiPath()) === '/portal/site/1001', 15000);
+  await sleep(500);
+  const src0 = await inTop(`return document.getElementById('maincontentframe').getAttribute('src')`);
+  await inTop(`var m=document.getElementById('maincontentframe'); m.contentWindow.__marker='same-document'; window.__mainLoads=0; m.addEventListener('load', function(){window.__mainLoads++}); return true;`);
+  await fetch(BASE + '/__hits?reset=1');
+  await inTop(`document.getElementById('aamx-btn-courses').click(); return true;`);
+  await waitFor('workspace home', async () => (await sakaiPath()).startsWith('/portal/site/%7E'), 15000);
+  await waitFor('panel again', () => inSakai(`return !!d.getElementById('aamx-courses')`), 15000);
+  await sleep(5000); // past the 4 s fallback timer
+  const h = await hits();
+  assert(h['/portal/site/~fake.user'] === 1, 'workspace home requested once: ' + JSON.stringify(h));
+  assert(!h['/aums/Jsp/DefineComponent/StaffHomePage.jsp'] && !h['/index.jsp'], 'no AUMS frame reloaded: ' + JSON.stringify(h));
+  assert(await inTop(`return document.getElementById('maincontentframe').contentWindow.__marker === 'same-document' && window.__mainLoads === 0`), '#maincontentframe was not reloaded');
+  assert((await inTop(`return document.getElementById('maincontentframe').getAttribute('src')`)) === src0, 'src attribute untouched');
+});
+
+test('Courses while the Sakai portal frame is still loading: the portal lands on the course list and #maincontentframe is not reloaded', async () => {
+  await freshState();
+  await fetch(BASE + '/__mode?delay=1500');
+  await S('Emulation.setDeviceMetricsOverride', { width: 360, height: 780, deviceScaleFactor: 1, mobile: true });
+  await nav(`${BASE}/aums/Jsp/Core_Common/index.jsp?task=off`);
+  await waitFor('bar', () => inTop(`return !!document.getElementById('aamx-bar')`));
+  await waitFor('Sakai frame element present, portal not answered yet', () => inTop(`try { var i=document.getElementById('maincontentframe').contentDocument.getElementById('Iframe1'); var s=i.contentDocument.getElementById('sakaiframeId'); return !!s && s.contentDocument.location.href === 'about:blank' ? true : String(!!s && s.contentDocument.location.href); } catch (e) { return 'err ' + e.message; }`), 15000);
+  await inTop(`document.getElementById('maincontentframe').contentWindow.__marker='same-document'; window.__mainLoads=0; document.getElementById('maincontentframe').addEventListener('load', function(){window.__mainLoads++}); return true;`);
+  await fetch(BASE + '/__hits?reset=1');
+  await inTop(`document.getElementById('aamx-btn-courses').click(); return true;`);
+  await waitFor('course list in the portal', () => inSakai(`return !!d.getElementById('aamx-courses') && d.location.pathname.indexOf('/portal') === 0`), 15000);
+  await sleep(5000);
+  assert(await inTop(`return document.getElementById('maincontentframe').contentWindow.__marker === 'same-document' && window.__mainLoads === 0`), '#maincontentframe was not reloaded');
+  assert(await inTop(`return sessionStorage.getItem('aamx-home-at') === null`), 'the home request was consumed');
+  assert(await inSakai(`return !!d.getElementById('aamx-courses')`), 'course list shown');
+});
+
+test('Courses after Grades reloads #maincontentframe immediately', async () => {
+  await freshState(); await openTop(360, 780);
+  const src0 = await inTop(`return document.getElementById('maincontentframe').getAttribute('src')`);
+  await inTop(`document.getElementById('aamx-btn-grades').click(); return true;`);
+  await waitFor('grades loaded', () => inTop(`try { var m=document.getElementById('maincontentframe'); return m.getAttribute('src').includes('StudentGrade') && m.contentDocument.location.pathname.includes('StudentGrade') && !!m.contentDocument.body; } catch (e) { return false; }`), 10000);
+  await fetch(BASE + '/__hits?reset=1');
+  const synchronous = await inTop(`document.getElementById('aamx-btn-courses').click(); return document.getElementById('maincontentframe').getAttribute('src')`);
+  assert(synchronous === src0, 'src restored synchronously by the click: ' + synchronous);
+  await waitFor('AUMS home back', () => inTop(`try { return !!document.getElementById('maincontentframe').contentDocument.getElementById('Iframe1'); } catch (e) { return false; }`), 15000);
+  await waitFor('course list again', () => inSakai(`return !!d.getElementById('aamx-courses')`), 15000);
+  const h = await hits();
+  assert(h['/aums/Jsp/DefineComponent/StaffHomePage.jsp'] === 1, 'AUMS home loaded exactly once: ' + JSON.stringify(h));
+});
+
+test('running the scripts a second time in the same frames adds nothing: one bar, one panel, one style, one reply to a ping', async () => {
+  await freshState(); await openTop(360, 780);
+  const counts = () => inTop(`${FRAME_CHAIN} var q=function(doc,sel){return doc.querySelectorAll(sel).length};
+    return {bar:q(document,'#aamx-bar'), style:q(document,'#aamx-style'), sstyle:q(s.contentDocument,'#aamx-style'), panel:q(s.contentDocument,'#aamx-courses'), restore:q(document,'#aamx-restore')};`);
+  const before = await counts();
+  assert(before.bar === 1 && before.style === 1 && before.sstyle === 1 && before.panel === 1, 'baseline: ' + JSON.stringify(before));
+  await ev(`(0, eval)(${JSON.stringify(CORE)}); (0, eval)(${JSON.stringify(MOBILE)}); true`);
+  await inSakai(`var w=d.defaultView; w.eval(${JSON.stringify(CORE)}); w.eval(${JSON.stringify(MOBILE)}); return true;`);
+  await sleep(1500);
+  assert(JSON.stringify(await counts()) === JSON.stringify(before), 'duplicates after second run: ' + JSON.stringify(await counts()));
+  const replies = await inTop(`${FRAME_CHAIN} window.__r=[]; window.addEventListener('message', function(e){ if (e.data && e.data.aamx==='alive') window.__r.push(e.source===window?'top':e.source===m.contentWindow?'main':e.source===s.contentWindow?'sakai':'other') });
+    window.postMessage({aamx:'ping'}, location.origin); s.contentWindow.postMessage({aamx:'ping'}, location.origin); return true;`);
+  await sleep(600);
+  const got = await inTop(`return window.__r.slice().sort()`);
+  assert(JSON.stringify(got) === JSON.stringify(['sakai', 'top']), 'exactly one alive reply per pinged window: ' + JSON.stringify(got));
+});
+
+test('course header: the class id comes from the site entry whose title parses, not a decoy link before it (truncated header, 1007)', async () => {
+  await freshState();
+  await S('Emulation.setDeviceMetricsOverride', { width: 360, height: 780, deviceScaleFactor: 1, mobile: true });
+  await nav(`${BASE}/portal/site/1007`);
+  await waitFor('course header', () => ev(`!!document.querySelector('#aamx-course h2')`));
+  assert((await ev(`document.querySelector('#aamx-course h2').textContent`)) === '21FAK777 · R.FAK.7', 'header: ' + await ev(`document.querySelector('#aamx-course h2').textContent`));
+});
+
+test('the course search text survives leaving the list and coming back', async () => {
+  await freshState(); await openTop(360, 780);
+  await searchFor('22ADM');
+  await nav(`${BASE}/portal/site/1003`);
+  await waitFor('course page', () => ev(`!!document.getElementById('aamx-course')`));
+  await nav(`${BASE}/aums/Jsp/Core_Common/index.jsp?task=off`);
+  await waitFor('panel', () => inSakai(`return !!d.getElementById('aamx-courses')`));
+  assert((await inSakai(`return d.getElementById('aamx-search').value`)) === '22ADM', 'search text restored');
+  assert((await inSakai(`return d.querySelectorAll('#aamx-courses .aamx-tile').length`)) === 1, 'list filtered by the restored text');
+});
+
 // ---------------- runner ----------------
 let passed = 0;
 let n = 0;
 const failures = [];
-for (const t of tests) {
+for (const t of tests.filter((x) => !process.env.ONLY || x.name.includes(process.env.ONLY))) {
   n += 1;
   try {
     await t.fn();
