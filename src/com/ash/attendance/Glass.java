@@ -340,9 +340,11 @@ final class Glass {
     static void enter(ViewGroup parent) {
         parent.animate().cancel();
         parent.setAlpha(1f);
+        parent.setTranslationY(0);
         if (!android.animation.ValueAnimator.areAnimatorsEnabled()) return;
+        parent.setTranslationY(dp(parent.getContext(), XS));
         parent.setAlpha(0.9f);
-        parent.animate().alpha(1f).setDuration(ENTER_MS).setInterpolator(EASE).start();
+        parent.animate().alpha(1f).translationY(0).setDuration(ENTER_MS).setInterpolator(EASE).start();
     }
 
     /** Sets the formatted percentage immediately without spinning from zero on every tab switch. */

@@ -385,7 +385,7 @@ final class AcademicDashboard {
                     a.prefs.edit().putString(key, i == 0 ? null : labels[i]).apply();
                     c.title = a.campus.courseName(c.id, c.code, c.sourceTitle);
                     if (a.onHome()) a.showSaved();
-                    else if (a.campusMode) a.campus.render(false);
+                    else if (a.campusMode) a.campus.render();
                     coursePage(c);
                 }).setNegativeButton("Cancel", null));
     }

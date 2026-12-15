@@ -72,6 +72,7 @@ android {
 }
 
 dependencies {
+    implementation 'androidx.swiperefreshlayout:swiperefreshlayout:1.1.0'
     // GeckoView already supplies AndroidX Core at runtime. Expose its FileProvider to javac.
     compileOnly('androidx.core:core:1.19.1') { transitive = false }
     implementation 'org.mozilla.geckoview:geckoview-arm64-v8a:160.0.20261116130455'

@@ -68,10 +68,10 @@ final class CampusTab {
 
     void show(boolean records) {
         aumsView = records;
-        render(true);
+        render();
     }
 
-    void render(boolean animate) {
+    void render() {
         LinearLayout list = a.list;
         list.removeAllViews();
         a.setTitle(aumsView ? "AUMS" : "Campus Hub");
@@ -79,7 +79,6 @@ final class CampusTab {
         a.status.setText(offline + (aumsView ? "Coimbatore · " + AcademicProfile.label(a) : "Student services and saved pages"));
         if (aumsView) aums(list);
         else hub(list);
-        if (animate) Glass.enter(list);
     }
 
     void refresh() { a.openCampusBrowser(aumsView ? AUMS_ENTRY : PORTAL); }
@@ -186,7 +185,7 @@ final class CampusTab {
         GlassDialog.show(a, new AlertDialog.Builder(a)
                 .setTitle("Forget AUMS sign-in?")
                 .setMessage("The saved username and password are removed from this phone.")
-                .setPositiveButton("Forget", (d, w) -> { LoginVault.clear(a); render(false); })
+                .setPositiveButton("Forget", (d, w) -> { LoginVault.clear(a); render(); })
                 .setNegativeButton("Cancel", null));
     }
 
@@ -417,7 +416,7 @@ final class CampusTab {
         cp.setMarginStart(a.dp(Glass.GAP));
         head.addView(chev, cp);
         head.setContentDescription("Semester " + label + ", " + String.join(", ", facts) + (open ? ", collapse" : ", expand"));
-        head.setOnClickListener(v -> { if (!openSems.remove(key)) openSems.add(key); render(false); });
+        head.setOnClickListener(v -> { if (!openSems.remove(key)) openSems.add(key); render(); });
         Glass.pressable(head);
         c.addView(head);
 
@@ -521,7 +520,7 @@ final class CampusTab {
         GlassDialog.show(a, new AlertDialog.Builder(a)
                 .setTitle("Delete AUMS records?")
                 .setMessage("The grades, marks and registration saved from AUMS are removed from this phone.")
-                .setPositiveButton("Delete", (d, w) -> { AumsStore.clear(a); render(false); })
+                .setPositiveButton("Delete", (d, w) -> { AumsStore.clear(a); render(); })
                 .setNegativeButton("Cancel", null));
     }
 
@@ -614,7 +613,7 @@ final class CampusTab {
                         if (p.contains(key + "_time")) edit.putLong(key + "_time" + scope, p.getLong(key + "_time", 0));
                     }
                     edit.apply();
-                    render(false);
+                    render();
                 }));
     }
 
@@ -631,7 +630,7 @@ final class CampusTab {
             if (sel) c.post(() -> sv.scrollTo(Math.max(0, c.getLeft() - (sv.getWidth() - c.getWidth()) / 2), 0));
             c.setOnClickListener(v -> {
                 p.edit().putString(DAY_MONTH + CampusStore.scope(p), m).apply();
-                render(false);
+                render();
             });
             LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(-2, -2);
             lp.setMargins(0, a.dp(Glass.RULE), a.dp(Glass.GAP), a.dp(Glass.TRACK));
@@ -893,12 +892,12 @@ final class CampusTab {
                     TextView more = a.text(full ? "Show fewer" : "Show all " + n + " rows", Glass.CAPTION, MainActivity.ACCENT, true);
                     more.setPadding(0, a.dp(Glass.PAD), 0, 0);
                     Glass.pressable(more);
-                    more.setOnClickListener(v -> { if (!all.remove(key)) all.add(key); render(false); });
+                    more.setOnClickListener(v -> { if (!all.remove(key)) all.add(key); render(); });
                     c.addView(more);
                 }
             }
             Glass.pressable(c);
-            c.setOnClickListener(v -> { if (!open.remove(key)) open.add(key); render(false); });
+            c.setOnClickListener(v -> { if (!open.remove(key)) open.add(key); render(); });
             list.addView(c);
         }
     }
@@ -954,7 +953,7 @@ final class CampusTab {
         TextView t = a.text(full ? "Show fewer" : "Show all " + n, Glass.CAPTION, MainActivity.ACCENT, true);
         t.setPadding(a.dp(Glass.XS), a.dp(Glass.GAP), 0, a.dp(Glass.XS));
         Glass.pressable(t);
-        t.setOnClickListener(v -> { if (!all.remove(key)) all.add(key); render(false); });
+        t.setOnClickListener(v -> { if (!all.remove(key)) all.add(key); render(); });
         return t;
     }
 

@@ -12,6 +12,8 @@ import android.widget.LinearLayout;
 import android.widget.ScrollView;
 import android.widget.TextView;
 
+import androidx.swiperefreshlayout.widget.SwipeRefreshLayout;
+
 import org.json.JSONArray;
 import org.json.JSONObject;
 
@@ -46,6 +48,7 @@ public class MainActivity extends Activity {
 
     LinearLayout list;
     ScrollView scroll;
+    private SwipeRefreshLayout pull;
     TextView titleView, status;
     SharedPreferences prefs;
     boolean feedbackMode;
@@ -159,7 +162,12 @@ public class MainActivity extends Activity {
         page.addView(list);
         column.addView(page, new FrameLayout.LayoutParams(-1, -2));
         scroll.addView(column, new ScrollView.LayoutParams(-1, -2));
-        shell.addView(scroll, new LinearLayout.LayoutParams(-1, 0, 1));
+        pull = new SwipeRefreshLayout(this);
+        pull.setColorSchemeColors(ACCENT);
+        pull.setProgressBackgroundColorSchemeColor(Glass.palette.card());
+        pull.addView(scroll, new FrameLayout.LayoutParams(-1, -1));
+        pull.setOnRefreshListener(this::refreshAttendance);
+        shell.addView(pull, new LinearLayout.LayoutParams(-1, 0, 1));
 
         // Docked bottom bar: sits cleanly below the scroll viewport with a crisp top hairline.
         nav = new Glass.NavBar(this);
@@ -285,6 +293,9 @@ public class MainActivity extends Activity {
         this.tab = tab;
         campusMode = tab == POS_CAMPUS || tab == POS_AUMS;
         feedbackMode = tab == POS_FEEDBACK;
+        pull.setEnabled(onHome());
+        pull.setRefreshing(onHome() && attendanceRefresh != null);
+        status.setMinimumHeight(0);
         refreshButton.setVisibility(tab == POS_MORE ? View.GONE : View.VISIBLE);
         refreshButton.setContentDescription(tab == POS_AUMS ? "Open AUMS" : campusMode ? "Open student portal"
                 : feedbackMode ? "Open feedback" : "Refresh attendance");
@@ -294,7 +305,11 @@ public class MainActivity extends Activity {
             setTitle("Feedback");
             showFeedbackHome();
         } else if (tab == POS_MORE) more();
-        else if (!showSaved()) showAttendanceHome();
+        else if (!showSaved()) {
+            if (attendanceRefresh == null) showAttendanceHome();
+            else loadingAttendance();
+        }
+        Glass.enter(scroll);
     }
 
     boolean onHome() { return tab == POS_ATTENDANCE; }
@@ -317,7 +332,6 @@ public class MainActivity extends Activity {
         list.addView(link(Glass.IC_PALETTE, "Theme colour", currentPreset(this).name, v -> pickThemeColour()));
         list.addView(link(Glass.IC_CLOCK, "Notifications", "Deadlines and attendance target", v -> AcademicAlerts.settings(this)));
         list.addView(link(Glass.IC_REFRESH, getString(R.string.update_check), "App updates", v -> updater.check()));
-        Glass.enter(list);
     }
 
     private void greeting() {
@@ -339,7 +353,51 @@ public class MainActivity extends Activity {
     void refresh() {
         if (campusMode) campus.refresh();
         else if (feedbackMode) openFeedback(kind);
-        else openAttendanceBrowser(URL);
+        else refreshAttendance();
+    }
+
+    private void refreshAttendance() {
+        if (attendanceRefresh != null) return;
+        if (!AcademicProfile.online(this)) {
+            pull.setRefreshing(false);
+            status.setText("Offline · Reconnect to refresh");
+        } else if (!showingCurrentAttendance() || displayedAttendanceTerm == null) {
+            pull.setRefreshing(false);
+            openAttendanceBrowser(URL);
+        } else {
+            maybeAutoRefresh(true);
+        }
+    }
+
+    // Reserve the first result's footprint without presenting placeholder academic values.
+    private void loadingAttendance() {
+        status.setText("Updating attendance…");
+        list.removeAllViews();
+        try {
+            addAttendanceTermPicker(new JSONArray(prefs.getString("attendance.term.names", "[]")),
+                    new JSONArray(prefs.getString("attendance.term.ids", "[]")),
+                    prefs.getString("attendance.term.name", "Current semester (automatic)"));
+        } catch (org.json.JSONException ignored) { }
+        LinearLayout hero = hero("Updating attendance…");
+        hero.setMinimumHeight(dp(Glass.TARGET * (Glass.narrow(this) ? 7 : 4)));
+        list.addView(hero);
+        TextView heading = text("My Courses", Glass.SECTION, TXT, true);
+        Glass.section(heading);
+        heading.setMinimumHeight(dp(Glass.TARGET));
+        heading.setGravity(Gravity.CENTER_VERTICAL);
+        list.addView(heading);
+        for (int i = 0; i < 4; i++) {
+            LinearLayout row = card();
+            row.setImportantForAccessibility(View.IMPORTANT_FOR_ACCESSIBILITY_NO_HIDE_DESCENDANTS);
+            for (int width : new int[]{Glass.TARGET * 3, Glass.TARGET * 2}) {
+                View line = new View(this);
+                line.setBackground(Glass.surface(this, Glass.RADIUS_TAG));
+                LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(dp(width), dp(Glass.PAD));
+                lp.topMargin = dp(Glass.XS);
+                row.addView(line, lp);
+            }
+            list.addView(row);
+        }
     }
 
     void showAttendanceHome() {
@@ -360,7 +418,6 @@ public class MainActivity extends Activity {
                         : "Reconnect to sign in and save your first semester.", v -> openAttendanceBrowser(URL)));
         list.addView(link(Glass.IC_BOOK, "Explore AUMS", "Registration, grades and study materials", v -> setTab(POS_AUMS)));
         list.addView(link(Glass.IC_PERSON, "Student profile", AcademicProfile.label(this), v -> AcademicProfile.choose(this)));
-        Glass.enter(list);
     }
 
     void showFeedbackHome() {
@@ -373,7 +430,6 @@ public class MainActivity extends Activity {
                 + "You enter the email OTP and tap Finish yourself.", Glass.META, DIM, false);
         note.setPadding(dp(Glass.XS), dp(Glass.PAD), dp(Glass.XS), 0);
         list.addView(note);
-        Glass.enter(list);
     }
 
     LinearLayout heroLink(String title, String description, View.OnClickListener click) {
@@ -584,7 +640,6 @@ public class MainActivity extends Activity {
                 lp.topMargin = dp(Glass.PAD);
                 none.addView(fetch, lp);
                 list.addView(none);
-                Glass.enter(list);
                 return;
             }
 
@@ -622,7 +677,6 @@ public class MainActivity extends Activity {
             LinearLayout.LayoutParams fetchParams = new LinearLayout.LayoutParams(-1, -2);
             fetchParams.topMargin = dp(Glass.GAP);
             list.addView(fetch, fetchParams);
-            Glass.enter(list);
         } catch (Exception e) {
             status.setText("Could not display this attendance record");
         }
@@ -738,14 +792,23 @@ public class MainActivity extends Activity {
         }
         autoAttempt = now;
         prefs.edit().putLong("attendance.lastAttempt", System.currentTimeMillis()).apply();
-        if (showingCurrentAttendance()) status.setText("Updating attendance…");
+        if (showingCurrentAttendance()) {
+            // Leave the cached list, timestamp and scroll offset intact while the request runs.
+            status.setMinimumHeight(status.getHeight());
+            if (displayedAttendanceTerm == null) loadingAttendance();
+            else status.announceForAccessibility("Updating attendance");
+            pull.setRefreshing(true);
+        }
         attendanceRefresh = new AttendanceRefresh(preferredAttendanceId(), data -> {
             attendanceRefresh = null;
+            pull.setRefreshing(false);
             if (data != null && saveAttendance(data, true)) {
                 if (showingCurrentAttendance()) showSaved();
             } else if (showingCurrentAttendance()) {
-                if (!showSaved()) status.setText("Sign in to refresh attendance");
-                else status.append(" · Refresh failed");
+                if (displayedAttendanceTerm == null) {
+                    showAttendanceHome();
+                    status.setText("Sign in to refresh attendance");
+                } else status.setText("Refresh failed · Showing saved attendance");
             }
         });
         attendanceRefresh.start(this);
@@ -780,6 +843,7 @@ public class MainActivity extends Activity {
 
     private void cancelAttendanceRefresh() {
         if (attendanceRefresh == null) return;
+        pull.setRefreshing(false);
         attendanceRefresh.cancel();
         attendanceRefresh = null;
         if (showingCurrentAttendance()) {
@@ -821,7 +885,7 @@ public class MainActivity extends Activity {
     @Override protected void onActivityResult(int requestCode, int resultCode, Intent data) {
         super.onActivityResult(requestCode, resultCode, data);
         if (updater.onActivityResult(requestCode)) return;
-        if (requestCode == PICK_CAMPUS && campusMode) campus.render(false);
+        if (requestCode == PICK_CAMPUS && campusMode) campus.render();
         if (resultCode != RESULT_OK || data == null) {
             if (requestCode == PICK_ATTENDANCE && onHome()) {
                 if (!showSaved()) showAttendanceHome();
