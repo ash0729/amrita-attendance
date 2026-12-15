@@ -57,6 +57,7 @@ public final class BrowserActivity extends Activity {
     private final BrowserPrompts prompts = new BrowserPrompts(this);
     private final BrowserDownloads downloads = new BrowserDownloads(this);
     private final ArrayDeque<Opener> openers = new ArrayDeque<>();
+
     private GeckoSession session;
     private WebExtension extension;
     private EditText address;
@@ -78,6 +79,8 @@ public final class BrowserActivity extends Activity {
     private boolean picking;
     private String requestedAttendanceUrl;
     private String pageUrl = "";
+    /** Set when the top-level page moves from the AUMS sign-in to AUMS; cleared once that page has loaded. */
+    private boolean purgeAfterSignIn;
     private boolean downloadDenied;
     private boolean busPassReady;
 
@@ -308,6 +311,12 @@ public final class BrowserActivity extends Activity {
 
             @Override public void onPageStop(GeckoSession current, boolean success) {
                 AumsTrace.event("pageStop", pageUrl, success ? "ok" : "failed");
+                // Purged once the signed-in page has finished loading, so its frames' history starts clean.
+                if (current == session && purgeAfterSignIn) {
+                    purgeAfterSignIn = false;
+                    AumsTrace.event("purgeHistory", pageUrl, "after sign-in");
+                    current.purgeHistory();
+                }
                 if (current == session) progress.setVisibility(View.GONE);
             }
         });
@@ -317,12 +326,16 @@ public final class BrowserActivity extends Activity {
                     Boolean hasUserGesture) {
                 AumsTrace.event("location", uri, Boolean.TRUE.equals(hasUserGesture) ? "gesture" : "");
                 if (current != session) return;
+                // Signed in to AUMS: the CAS sign-in step must not stay in Back history, where going back replays
+                // its POST and leaves a blank page. The AUMS home becomes the start of this page's history.
+                if (isAumsSignIn(pageUrl) && isAumsPage(uri) && !isAumsSignIn(uri)) purgeAfterSignIn = true;
                 pageUrl = uri;
                 updateExternal();
                 setAddress(uri);
             }
 
             @Override public void onCanGoBack(GeckoSession current, boolean value) {
+                AumsTrace.event("canGoBack", null, String.valueOf(value));
                 if (current != session) return;
                 canGoBack = value;
                 updateNavigationButtons();
@@ -716,6 +729,12 @@ public final class BrowserActivity extends Activity {
         String host = uri.getHost();
         return isStandardHttps(uri) && ("login.microsoft.com".equalsIgnoreCase(host)
                 || "login.microsoftonline.com".equalsIgnoreCase(host));
+    }
+
+    static boolean isAumsSignIn(String url) {
+        if (!isAumsPage(url)) return false;
+        String path = Uri.parse(url).getPath();
+        return path != null && path.startsWith("/cas/");
     }
 
     static boolean isAumsPage(String url) {
