@@ -405,7 +405,7 @@ public class MainActivity extends Activity {
         String preferred = prefs.getString("attendance.term.name", "");
         displayedAttendanceTerm = null;
         displayedAttendanceId = null;
-        status.setText(preferred.isEmpty() ? "No attendance saved yet" : preferred + " · no attendance saved");
+        status.setText(preferred.isEmpty() ? "No attendance saved yet" : AcademicFormat.term(preferred) + " · no attendance saved");
         try {
             addAttendanceTermPicker(new JSONArray(prefs.getString("attendance.term.names", "[]")),
                     new JSONArray(prefs.getString("attendance.term.ids", "[]")),
@@ -520,8 +520,9 @@ public class MainActivity extends Activity {
                 choices.add(id);
             }
         }
+        String[] captions = labels.stream().map(AcademicFormat::term).toArray(String[]::new);
         GlassDialog.show(this, new android.app.AlertDialog.Builder(this).setTitle("Default semester")
-                .setAdapter(GlassDialog.choices(this, labels.toArray(new String[0]), choices.indexOf(preferredAttendanceId())), (d, i) -> {
+                .setAdapter(GlassDialog.choices(this, captions, choices.indexOf(preferredAttendanceId())), (d, i) -> {
                     String id = choices.get(i);
                     cancelAttendanceRefresh();
                     SharedPreferences.Editor edit = prefs.edit()
@@ -556,7 +557,7 @@ public class MainActivity extends Activity {
         TextView cap = text("Semester", Glass.META, DIM, true);
         t.addView(cap);
 
-        TextView value = text(caption, Glass.LABEL, TXT, true);
+        TextView value = text(AcademicFormat.term(caption), Glass.LABEL, TXT, true);
         value.setGravity(Gravity.END);
 
         LinearLayout.LayoutParams vp = new LinearLayout.LayoutParams(0, -2, 1);
@@ -568,7 +569,7 @@ public class MainActivity extends Activity {
         cp.setMarginStart(dp(Glass.TRACK));
         t.addView(chevron, cp);
 
-        t.setContentDescription("Semester, " + term + ", change default");
+        t.setContentDescription("Semester, " + AcademicFormat.term(term) + ", change default");
         Glass.pressable(t);
         t.setOnClickListener(v -> pickAttTerm(names, ids));
         list.addView(t);
@@ -618,13 +619,13 @@ public class MainActivity extends Activity {
             displayedAttendanceTerm = term;
             displayedAttendanceId = AttendanceRefresh.selectedTermId(data);
             greeting();
-            status.setText((AcademicProfile.online(this) ? "" : "Offline · ") + (term.isEmpty() ? "" : term + " · ")
+            status.setText((AcademicProfile.online(this) ? "" : "Offline · ") + (term.isEmpty() ? "" : AcademicFormat.term(term) + " · ")
                     + (time > 0 ? "Updated " + CampusTab.ago(time) : "Saved on this phone"));
 
             final JSONArray tn = data.optJSONArray("terms"), ti = data.optJSONArray("ids");
             addAttendanceTermPicker(tn, ti, term);
             if (courses.length() == 0) {
-                status.setText((term.isEmpty() ? "" : term + " \u00B7 ") + "No attendance recorded yet");
+                status.setText((term.isEmpty() ? "" : AcademicFormat.term(term) + " \u00B7 ") + "No attendance recorded yet");
                 LinearLayout none = card();
                 none.addView(text("Nothing has been recorded for this semester yet.", Glass.LABEL, DIM, false));
                 if (tn != null && tn.length() > 1) {
@@ -665,7 +666,7 @@ public class MainActivity extends Activity {
                 LinearLayout row = link(-1, campus.courseName("attendance:" + term + ":" + code, code, c.getString("name")),
                         code + " · " + cardAdvice(attended, t), v -> AcademicDashboard.showAttendance(this, c, term));
                 LinearLayout copy = (LinearLayout) row.getChildAt(0);
-                TextView value = Glass.tnum(text(t == 0 ? "—" : String.format("%.2f%%", pct),
+                TextView value = Glass.tnum(text(t == 0 ? "—" : AcademicFormat.percent(pct),
                         Glass.LEAD, t == 0 ? DIM : colorFor(pct), true));
                 if (Glass.narrow(this)) copy.addView(value);
                 else row.addView(value, 1);
@@ -693,7 +694,7 @@ public class MainActivity extends Activity {
         eyebrow.setLetterSpacing(.09f);
         eyebrow.setAllCaps(true);
         double ratio = total == 0 ? 0 : 100.0 * attended / total;
-        TextView value = Glass.tnum(text(total == 0 ? "—" : String.format("%.1f%%", ratio), Glass.NUMBER, ON_SEL, true));
+        TextView value = Glass.tnum(text(total == 0 ? "—" : AcademicFormat.percent(ratio), Glass.NUMBER, ON_SEL, true));
         value.setTypeface(Glass.display(this));
         LinearLayout metric = new LinearLayout(this);
         android.content.res.Configuration config = getResources().getConfiguration();
@@ -704,7 +705,7 @@ public class MainActivity extends Activity {
         panel.addView(metric);
         if (loading || total > 0) {
             String state = ratio >= TARGET ? "Target met" : "Below target";
-            TextView badge = text((loading ? "Target" : state) + " · " + TARGET + "%", Glass.META, Glass.fill, true);
+            TextView badge = text((loading ? "Target" : state) + " · " + AcademicFormat.percent(TARGET), Glass.META, Glass.fill, true);
             badge.setBackground(Glass.paper(this));
             badge.setPadding(dp(Glass.GAP), dp(Glass.XS), dp(Glass.GAP), dp(Glass.XS));
             metric.addView(badge, new LinearLayout.LayoutParams(-2, -2));
@@ -738,7 +739,7 @@ public class MainActivity extends Activity {
             return n == 0 ? "On the edge: don't miss the next class" : "Can miss " + n + " more class" + (n == 1 ? "" : "es");
         }
         int x = (int) Math.ceil((double) -slack / (100 - TARGET));
-        return "Attend next " + x + " class" + (x == 1 ? "" : "es") + " to reach " + TARGET + "%";
+        return "Attend next " + x + " class" + (x == 1 ? "" : "es") + " to reach " + AcademicFormat.percent(TARGET);
     }
 
     /** The same advice in two or three words, for the tight footer of a course card. */
@@ -867,7 +868,7 @@ public class MainActivity extends Activity {
             if (!r.day.isEmpty() || !r.monthly.isEmpty()) {
                 String term = prefs.getString("attendance.term.name", currentTermName());
                 GlassDialog.show(this, new android.app.AlertDialog.Builder(this)
-                        .setTitle("Save attendance for " + term + "?")
+                        .setTitle("Save attendance for " + AcademicFormat.term(term) + "?")
                         .setMessage("Check that the portal page belongs to this semester and profile (" + AcademicProfile.label(this) + ").")
                         .setNegativeButton("Cancel", null)
                         .setPositiveButton("Save", (d, w) -> {
@@ -921,7 +922,7 @@ public class MainActivity extends Activity {
             boolean saved = saveAttendance(attendance, false);
             if (!onHome()) setTab(POS_ATTENDANCE);
             render(attendance, now);
-            status.setText("Attendance " + (saved ? "saved" : "loaded") + " from Firefox \u00B7 " + term);
+            status.setText("Attendance " + (saved ? "saved" : "loaded") + " from Firefox \u00B7 " + AcademicFormat.term(term));
         } catch (Exception e) {
             status.setText("Couldn't read attendance from the browser page");
         }

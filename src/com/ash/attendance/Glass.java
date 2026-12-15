@@ -351,7 +351,7 @@ final class Glass {
     static void countUp(final TextView tv, double to, int color) {
         tnum(tv);
         tv.setTextColor(color);
-        tv.setText(String.format("%.2f%%", to));
+        tv.setText(AcademicFormat.percent(to));
     }
 
     // ---------------------------------------------------------------------------------------------------

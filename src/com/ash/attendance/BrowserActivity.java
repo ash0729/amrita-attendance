@@ -530,7 +530,7 @@ public final class BrowserActivity extends Activity {
 
     private void showAttendanceAction() {
         String term = attendanceData.optString("term");
-        useAttendance.setText(term.isEmpty() ? "Use attendance from Firefox" : "Use attendance · " + term);
+        useAttendance.setText(term.isEmpty() ? "Use attendance from Firefox" : "Use attendance · " + AcademicFormat.term(term));
         useAttendance.setVisibility(View.VISIBLE);
     }
 

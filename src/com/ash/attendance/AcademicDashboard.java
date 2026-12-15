@@ -156,7 +156,7 @@ final class AcademicDashboard {
         String sourceTitle = "";
         final List<String> marks = new ArrayList<>();
 
-        Course(String key, String code, String group) { id = key; this.code = code; this.group = group; }
+        Course(String key, String code, String group) { id = key; this.code = code; this.group = AcademicFormat.term(group); }
 
         String stats() {
             return join(code, credits.isEmpty() ? "" : credits + " credits",
@@ -231,7 +231,7 @@ final class AcademicDashboard {
                         if (scores == null || !scores.has(code)) continue;
                         String score = scores.optString(code);
                         c.marks.add(join(exam.optString("name"), exam.optString("type"), exam.optString("period"),
-                                score.equals("NP") ? "Not published" : score));
+                                score.equals("NP") ? "Not published" : AcademicFormat.mark(score)));
                     }
                 }
             }
@@ -299,9 +299,9 @@ final class AcademicDashboard {
                 JSONObject row = rows.getJSONObject(i);
                 int risk = AlertRules.risk(row.getInt("attended"), row.getInt("total"), MainActivity.TARGET);
                 if (risk == 0) continue;
-                if (first) heading("Attendance · " + saved.optString("term"));
+                if (first) heading("Attendance · " + AcademicFormat.term(saved.optString("term")));
                 first = false;
-                card(row.optString("name"), risk == 3 ? "Below " + MainActivity.TARGET + "%" : "One absence from shortage",
+                card(row.optString("name"), risk == 3 ? "Below " + AcademicFormat.percent(MainActivity.TARGET) : "One absence from shortage",
                         () -> a.setTab(POS_ATTENDANCE));
             }
         } catch (Exception malformed) { note("Could not read saved attendance."); }

@@ -311,7 +311,7 @@ final class BrowserDownloads {
                     long copied = count;
                     activity.runOnUiThread(() -> {
                         if (current == this && dialog != null) dialog.setMessage(name + "\n" + format(copied)
-                                + (size > 0 ? " of " + format(size) + " · " + (100 * copied / size) + "%" : ""));
+                                + (size > 0 ? " of " + format(size) + " · " + AcademicFormat.percent(100.0 * copied / size) : ""));
                     });
                 }
             }

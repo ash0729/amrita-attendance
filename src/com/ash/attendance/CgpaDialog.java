@@ -286,7 +286,7 @@ final class CgpaDialog {
     private LinearLayout semester(Term t) {
         LinearLayout panel = card(), head = line(), modes = line();
         head.setGravity(Gravity.CENTER_VERTICAL);
-        TextView heading = label(t.label, Glass.SECTION);
+        TextView heading = label(AcademicFormat.term(t.label), Glass.SECTION);
         Glass.section(heading);
         weighted(head, heading, 1);
         TextView bySgpa = segTab("SGPA"), byCourse = segTab("Courses");
@@ -307,15 +307,15 @@ final class CgpaDialog {
                 + (t.registered.isEmpty() ? " · Credits missing" : " · " + t.registered + " registered credits")));
         if (!t.courses) {
             LinearLayout pair = line();
-            field(pair, "Quick SGPA", entry("0–10", t.label + " SGPA", true, t.sgpa, s -> { t.sgpa = s; edit(t); }));
-            field(pair, "Graded credits", entry("Credits", t.label + " credits", true, t.credits,
+            field(pair, "Quick SGPA", entry("0–10", AcademicFormat.term(t.label) + " SGPA", true, t.sgpa, s -> { t.sgpa = s; edit(t); }));
+            field(pair, "Graded credits", entry("Credits", AcademicFormat.term(t.label) + " credits", true, t.credits,
                     s -> { t.credits = s; edit(t); }));
             panel.addView(pair);
         } else {
             for (int i = 0; i < t.rows.size(); i++) course(panel, t, t.rows.get(i), i + 1);
             panel.addView(button("+ Add course", () -> { t.rows.add(new Course()); rebuild(t); }));
         }
-        if (t.id.isEmpty()) panel.addView(button("Remove semester", () -> confirm("Remove " + t.label + "?",
+        if (t.id.isEmpty()) panel.addView(button("Remove semester", () -> confirm("Remove " + AcademicFormat.term(t.label) + "?",
                 () -> { plan.terms.remove(t); dirty = true; render(); })));
         return panel;
     }
@@ -340,7 +340,7 @@ final class CgpaDialog {
         panel.addView(caption);
         LinearLayout fields = line();
         fields.setGravity(Gravity.CENTER_VERTICAL);
-        String description = t.label + " " + name;
+        String description = AcademicFormat.term(t.label) + " " + name;
         if (plan.numeric) {
             String initial = r.grade;
             try { gpa(initial); } catch (IllegalArgumentException e) { initial = ""; }

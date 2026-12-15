@@ -5,7 +5,7 @@ cd "$(dirname "$0")"
 out=build/campus-test
 rm -rf "$out"
 mkdir -p "$out"
-javac -d "$out" src/com/ash/attendance/{Campus,UpdateRelease,AumsRecords,AumsLogin,ThemeColors,CgpaCalculator,AttendanceTerm,AlertRules,DocumentRules,StudyRules}.java test/com/ash/attendance/{CampusTest,UpdateReleaseTest,AumsRecordsTest,AumsLoginTest,ThemeColorsTest,CgpaCalculatorTest,AttendanceTermTest,AlertRulesTest,DocumentRulesTest,StudyRulesTest}.java
+javac -d "$out" src/com/ash/attendance/{AcademicFormat,Campus,UpdateRelease,AumsRecords,AumsLogin,ThemeColors,CgpaCalculator,AttendanceTerm,AlertRules,DocumentRules,StudyRules}.java test/com/ash/attendance/{CampusTest,UpdateReleaseTest,AumsRecordsTest,AumsLoginTest,ThemeColorsTest,CgpaCalculatorTest,AttendanceTermTest,AlertRulesTest,DocumentRulesTest,StudyRulesTest}.java
 java -cp "$out" com.ash.attendance.CampusTest
 java -ea -cp "$out" com.ash.attendance.UpdateReleaseTest
 java -ea -cp "$out" com.ash.attendance.AumsRecordsTest

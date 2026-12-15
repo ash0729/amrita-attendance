@@ -84,7 +84,7 @@ final class CampusTab {
     void refresh() { a.openCampusBrowser(aumsView ? AUMS_ENTRY : PORTAL); }
 
     private void hub(LinearLayout list) {
-        list.addView(a.heroLink("Open student portal", "Tap Use this page in the browser to keep a copy here.",
+        list.addView(a.heroLink("Open student portal", "Tap “Use this page” in the browser to keep a copy here.",
                 v -> a.openCampusBrowser(PORTAL)));
         LinearLayout classes = section(), hostel = section(), pages = section();
         classAttendance(classes);
@@ -148,7 +148,7 @@ final class CampusTab {
         aumsRecords(history, records);
         String chosen = p.getString("attendance.term.name", "");
         list.addView(a.link(Glass.IC_ATTENDANCE, chosen.isEmpty() ? "Current Semester" : "Selected Semester",
-                chosen.isEmpty() ? "Attendance and semester selection" : chosen,
+                chosen.isEmpty() ? "Attendance and semester selection" : AcademicFormat.term(chosen),
                 v -> a.setTab(MainActivity.POS_ATTENDANCE)));
         list.addView(a.link(Glass.IC_CLOCK, "Academic History", "Saved registrations and semesters", v -> jump(history)));
         list.addView(a.link(Glass.IC_GRAPH, "Grades & Results", "View saved marks and course details", v -> AcademicDashboard.show(a)));
@@ -383,7 +383,7 @@ final class CampusTab {
     }
 
     private View aumsSemester(String key, JSONObject sem) {
-        String label = sem.optString("label", key);
+        String label = AcademicFormat.term(sem.optString("label", key));
         JSONObject grades = sem.optJSONObject("grades");
         JSONObject marks = sem.optJSONObject("marks");
         JSONObject registration = sem.optJSONObject("registration");
@@ -479,7 +479,7 @@ final class CampusTab {
                     LinearLayout row = new LinearLayout(a);
                     row.setGravity(Gravity.CENTER_VERTICAL);
                     row.addView(a.text(e.optString("name"), Glass.CAPTION, MainActivity.DIM, false), new LinearLayout.LayoutParams(0, -2, 1));
-                    row.addView(Glass.tnum(a.text(values.optString(code), Glass.CAPTION, MainActivity.TXT, true)));
+                    row.addView(Glass.tnum(a.text(AcademicFormat.mark(values.optString(code)), Glass.CAPTION, MainActivity.TXT, true)));
                     c.addView(row, gap(Glass.XS));
                 }
             }
@@ -553,7 +553,7 @@ final class CampusTab {
 
     private void classAttendance(LinearLayout list) {
         String scope = CampusStore.scope(p);
-        String term = p.getString("attendance.term.name", MainActivity.currentTermName());
+        String term = AcademicFormat.term(p.getString("attendance.term.name", MainActivity.currentTermName()));
         if (p.contains("campus_day") || p.contains("campus_monthly")) {
             list.addView(button("Review earlier attendance", false, v -> reviewLegacy(scope, term)));
         }
@@ -735,7 +735,7 @@ final class CampusTab {
                     new LinearLayout.LayoutParams(0, -2, 1));
             if (!m.get("pct").isEmpty()) {
                 double pct = Double.parseDouble(m.get("pct"));
-                row.addView(smallPill(String.format(Locale.US, "%.1f%%", pct), MainActivity.colorFor(pct)));
+                row.addView(smallPill(AcademicFormat.percent(pct), MainActivity.colorFor(pct)));
             }
             c.addView(row, gap(Glass.GAP));
         }

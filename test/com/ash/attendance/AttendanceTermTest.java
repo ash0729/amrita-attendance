@@ -7,6 +7,16 @@ import java.util.Set;
 
 final class AttendanceTermTest {
     public static void main(String[] args) {
+        assert AcademicFormat.percent(100).equals("100.0%");
+        assert AcademicFormat.percent(96.46).equals("96.5%");
+        assert AcademicFormat.mark(" 90.00 %").equals("90.0%");
+        assert AcademicFormat.mark("18/20").equals("18/20");
+        assert AcademicFormat.mark("NP").equals("NP");
+        assert AcademicFormat.term("Course sites · 2026-2027 Even Semester").equals("Course sites · 2026-27 Even Sem");
+        assert AcademicFormat.term("1999 – 2000 ODD SEM (A)").equals("1999-00 Odd Sem (A)");
+        assert AcademicFormat.term("Semester 2").equals("Semester 2");
+        assert AcademicFormat.term("2026-27 Odd Sem").equals("2026-27 Odd Sem");
+        assert AttendanceTerm.verifiedId("13", "2026-2027 Odd Semester", "2026-27 Odd Sem").isEmpty();
         String label = "2026-27 Odd Sem";
         if (!"13".equals(AttendanceTerm.verifiedId(" 13 ", label, label))) throw new AssertionError("matching term");
         if (!"".equals(AttendanceTerm.verifiedId("13", label, "2026-27 Even Sem"))) throw new AssertionError("mismatched rows");
