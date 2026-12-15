@@ -50,6 +50,7 @@ final class AcademicProfile {
                     }
                     EditText input = new EditText(a);
                     input.setSingleLine();
+                    Glass.field(input, "Local nickname");
                     input.setHint("Local nickname");
                     input.setFilters(new android.text.InputFilter[]{new android.text.InputFilter.LengthFilter(32)});
                     GlassDialog.show(a, new AlertDialog.Builder(a).setTitle("New student profile")

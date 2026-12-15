@@ -39,6 +39,15 @@ public final class ThemeColorsTest {
                     ThemeColors.contrast(p.webAccent, 0xFFFFFFFF));
             atLeast(n + " web accent on lavender", 4.5,
                     ThemeColors.contrast(p.webAccent, 0xFFEEF0F7));
+            for (ThemeColors.Palette palette : new ThemeColors.Palette[]{ThemeColors.DAY, ThemeColors.NIGHT}) {
+                int accent = palette == ThemeColors.DAY ? p.lightAccent : p.darkAccent;
+                for (int background : new int[]{palette.base(), palette.card(), palette.control()}) {
+                    for (int ink : new int[]{palette.ink(), palette.muted(), palette.good(), palette.warn(), palette.bad(), accent}) {
+                        atLeast(n + " text " + Integer.toHexString(ink) + " on " + Integer.toHexString(background),
+                                4.5, ThemeColors.contrast(ink, background));
+                    }
+                }
+            }
             String hex = ThemeColors.webHex(p);
             checks++;
             if (!hex.matches("^#[0-9a-f]{6}$")) { failed++; System.out.println("FAIL webHex " + n + ": " + hex); }

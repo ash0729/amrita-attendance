@@ -4,7 +4,6 @@ import android.app.Activity;
 import android.content.Context;
 import android.content.Intent;
 import android.content.SharedPreferences;
-import android.graphics.Color;
 import android.os.Bundle;
 import android.view.Gravity;
 import android.view.HapticFeedbackConstants;
@@ -17,8 +16,6 @@ import android.widget.TextView;
 import org.json.JSONArray;
 import org.json.JSONObject;
 
-import java.text.DateFormat;
-import java.util.Date;
 import java.util.List;
 
 /**
@@ -92,13 +89,13 @@ public class MainActivity extends Activity {
         LinearLayout bar = new LinearLayout(this);
         bar.setOrientation(LinearLayout.HORIZONTAL);
         bar.setGravity(Gravity.CENTER_VERTICAL);
-        bar.setPadding(dp(18), dp(14), dp(18), dp(10));
+        bar.setPadding(dp(Glass.GUTTER), dp(14), dp(Glass.GUTTER), dp(10));
 
         LinearLayout titles = new LinearLayout(this);
         titles.setOrientation(LinearLayout.VERTICAL);
         titleView = text("", Glass.DISPLAY, TXT, true);
         Glass.heading(titleView, Glass.DISPLAY);
-        status = text("", 12, DIM, false);
+        status = text("", Glass.META, DIM, false);
         status.setPadding(0, dp(2), 0, 0);
         status.setAccessibilityLiveRegion(View.ACCESSIBILITY_LIVE_REGION_POLITE);
         titles.addView(titleView);
@@ -111,7 +108,7 @@ public class MainActivity extends Activity {
                     else if (feedbackMode) openFeedback(kind);
                     else refresh();
                 });
-        bar.addView(refreshButton, new LinearLayout.LayoutParams(dp(48), dp(48)));
+        bar.addView(refreshButton, new LinearLayout.LayoutParams(dp(Glass.TARGET), dp(Glass.TARGET)));
 
         FrameLayout menu = Glass.iconButton(this, Glass.IC_MORE, TXT,
                 getString(R.string.app_menu), anchor -> GlassDialog.menu(this,
@@ -124,8 +121,8 @@ public class MainActivity extends Activity {
                             else if (i == 4) AcademicAlerts.settings(this);
                             else updater.check();
                         }));
-        LinearLayout.LayoutParams menuParams = new LinearLayout.LayoutParams(dp(48), dp(48));
-        menuParams.setMarginStart(dp(8));
+        LinearLayout.LayoutParams menuParams = new LinearLayout.LayoutParams(dp(Glass.TARGET), dp(Glass.TARGET));
+        menuParams.setMarginStart(dp(Glass.GAP));
         bar.addView(menu, menuParams);
 
 
@@ -135,7 +132,7 @@ public class MainActivity extends Activity {
         scroll.setClipToPadding(false);
         list = new LinearLayout(this);
         list.setOrientation(LinearLayout.VERTICAL);
-        list.setPadding(dp(16), dp(4), dp(16), dp(24));
+        list.setPadding(dp(Glass.INSET), dp(Glass.XS), dp(Glass.INSET), dp(Glass.ROOM));
         Glass.Column column = new Glass.Column(this, 620);
         LinearLayout page = new LinearLayout(this);
         page.setOrientation(LinearLayout.VERTICAL);
@@ -156,7 +153,7 @@ public class MainActivity extends Activity {
         shell.addView(nav, new LinearLayout.LayoutParams(-1, -2));
 
         root.setOnApplyWindowInsetsListener((v, ins) -> {
-            bar.setPadding(dp(18), dp(14) + ins.getSystemWindowInsetTop(), dp(18), dp(10));
+            bar.setPadding(dp(Glass.GUTTER), dp(14) + ins.getSystemWindowInsetTop(), dp(Glass.GUTTER), dp(10));
             nav.setBottomInset(ins.getSystemWindowInsetBottom());
             return ins.consumeSystemWindowInsets();
         });
@@ -262,7 +259,7 @@ public class MainActivity extends Activity {
 
     /** Takes one of the POS_ constants. */
     void setTab(int tab) {
-        if (nav != null) nav.performHapticFeedback(HapticFeedbackConstants.KEYBOARD_TAP);
+        if (nav != null && nav.isLaidOut()) nav.performHapticFeedback(HapticFeedbackConstants.KEYBOARD_TAP);
         scrollTop();
         this.tab = tab;
         campusMode = tab == POS_CAMPUS || tab == POS_AUMS;
@@ -311,6 +308,7 @@ public class MainActivity extends Activity {
     void setTitle(String s) {
         titleView.setOnTouchListener(null);
         titleView.setOnClickListener(null);
+        titleView.setClickable(false);
         titleView.setContentDescription(null);
         titleView.setMinHeight(0);
         titleView.setText(s);
@@ -350,8 +348,8 @@ public class MainActivity extends Activity {
         list.addView(link(Glass.IC_FEEDBACK, "Class TLP feedback", "Teaching and learning by faculty member", v -> openFeedback(1)));
 
         TextView note = text("Select a rating in the browser\u2019s feedback panel to fill all questions. "
-                + "You enter the email OTP and tap Finish yourself.", 12, DIM, false);
-        note.setPadding(dp(4), dp(12), dp(4), 0);
+                + "You enter the email OTP and tap Finish yourself.", Glass.META, DIM, false);
+        note.setPadding(dp(Glass.XS), dp(Glass.PAD), dp(Glass.XS), 0);
         list.addView(note);
         Glass.enter(list);
     }
@@ -359,9 +357,13 @@ public class MainActivity extends Activity {
     LinearLayout heroLink(String title, String description, View.OnClickListener click) {
         LinearLayout c = hero(title);
         TextView body = text(description, Glass.BODY, ON_SEL, false);
-        body.setPadding(0, dp(8), 0, dp(12));
-        c.addView(body);
-        c.addView(new Glass.IconView(this, Glass.IC_CHEVRON_RIGHT, ON_SEL), new LinearLayout.LayoutParams(dp(24), dp(24)));
+        body.setPadding(0, dp(Glass.GAP), dp(Glass.GAP), 0);
+        LinearLayout row = new LinearLayout(this);
+        row.setGravity(Gravity.CENTER_VERTICAL);
+        row.addView(body, new LinearLayout.LayoutParams(0, -2, 1));
+        row.addView(new Glass.IconView(this, Glass.IC_CHEVRON_RIGHT, ON_SEL),
+                new LinearLayout.LayoutParams(dp(Glass.ROOM), dp(Glass.ROOM)));
+        c.addView(row);
         c.setOnClickListener(click);
         Glass.pressable(c);
         return c;
@@ -369,7 +371,7 @@ public class MainActivity extends Activity {
 
     LinearLayout hero(String title) {
         LinearLayout c = card();
-        c.setPadding(dp(20), dp(18), dp(20), dp(18));
+        c.setPadding(dp(20), dp(Glass.GUTTER), dp(20), dp(Glass.GUTTER));
         c.setBackground(Glass.selected(this, Glass.RADIUS_SHEET));
         TextView heading = text(title, Glass.SECTION, ON_SEL, true);
         Glass.heading(heading, Glass.SECTION);
@@ -381,10 +383,10 @@ public class MainActivity extends Activity {
         LinearLayout c = card();
         c.setOrientation(LinearLayout.HORIZONTAL);
         c.setGravity(Gravity.CENTER_VERTICAL);
-        c.addView(new Glass.IconView(this, icon, ACCENT), new LinearLayout.LayoutParams(dp(26), dp(26)));
+        if (icon >= 0) c.addView(new Glass.IconView(this, icon, ACCENT), new LinearLayout.LayoutParams(dp(26), dp(26)));
         LinearLayout copy = new LinearLayout(this);
         copy.setOrientation(LinearLayout.VERTICAL);
-        copy.setPadding(dp(12), 0, dp(8), 0);
+        copy.setPadding(icon < 0 ? 0 : dp(Glass.PAD), 0, dp(Glass.GAP), 0);
         copy.addView(text(title, Glass.LEAD, TXT, true));
         if (!description.isEmpty()) copy.addView(text(description, Glass.CAPTION, DIM, false));
         c.addView(copy, new LinearLayout.LayoutParams(0, -2, 1));
@@ -469,23 +471,23 @@ public class MainActivity extends Activity {
         t.setOrientation(LinearLayout.HORIZONTAL);
         t.setGravity(Gravity.CENTER_VERTICAL);
         t.setBackground(Glass.surface(this, Glass.RADIUS_CONTROL));
-        t.setPadding(dp(14), dp(10), dp(12), dp(10));
+        t.setPadding(dp(14), dp(10), dp(Glass.PAD), dp(10));
         LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(-1, -2);
-        lp.setMargins(0, dp(2), 0, dp(8));
+        lp.setMargins(0, dp(2), 0, dp(Glass.GAP));
         t.setLayoutParams(lp);
 
-        TextView cap = text("Semester", 12, DIM, true);
+        TextView cap = text("Semester", Glass.META, DIM, true);
         t.addView(cap);
 
-        TextView value = text(caption, 14, TXT, true);
+        TextView value = text(caption, Glass.LABEL, TXT, true);
         value.setGravity(Gravity.END);
 
         LinearLayout.LayoutParams vp = new LinearLayout.LayoutParams(0, -2, 1);
-        vp.setMarginStart(dp(12));
+        vp.setMarginStart(dp(Glass.PAD));
         t.addView(value, vp);
 
         Glass.IconView chevron = new Glass.IconView(this, Glass.IC_CHEVRON_DOWN, ACCENT, 16);
-        LinearLayout.LayoutParams cp = new LinearLayout.LayoutParams(dp(18), dp(18));
+        LinearLayout.LayoutParams cp = new LinearLayout.LayoutParams(dp(Glass.GUTTER), dp(Glass.GUTTER));
         cp.setMarginStart(dp(6));
         t.addView(chevron, cp);
 
@@ -515,6 +517,7 @@ public class MainActivity extends Activity {
                 o.put("total", total);
                 o.put("attended", present + dl);
                 o.put("absent", absent);
+                o.put("leave", dl);
                 o.put("pct", pct);
                 out.put(o);
             } catch (Exception skip) { /* not a data row */ }
@@ -523,14 +526,16 @@ public class MainActivity extends Activity {
     }
 
     void render(JSONObject data, long time, boolean cached) {
-        if (campusMode) return;
+        if (!onHome()) return;
         try {
             JSONArray courses = parse(data.getJSONArray("rows"));
             list.removeAllViews();
-            int T = 0, A = 0;
+            int T = 0, A = 0, absent = 0, leave = 0;
             for (int i = 0; i < courses.length(); i++) {
                 T += courses.getJSONObject(i).getInt("total");
                 A += courses.getJSONObject(i).getInt("attended");
+                absent += courses.getJSONObject(i).getInt("absent");
+                leave += courses.getJSONObject(i).getInt("leave");
             }
             String term = data.optString("term", "").trim();
             displayedAttendanceTerm = term;
@@ -544,10 +549,10 @@ public class MainActivity extends Activity {
             if (courses.length() == 0) {
                 status.setText((term.isEmpty() ? "" : term + " \u00B7 ") + "No attendance recorded yet");
                 LinearLayout none = card();
-                none.addView(text("Nothing has been recorded for this semester yet.", 14, DIM, false));
+                none.addView(text("Nothing has been recorded for this semester yet.", Glass.LABEL, DIM, false));
                 if (tn != null && tn.length() > 1) {
-                    TextView hint = text("Pick another semester above.", 13, DIM, false);
-                    hint.setPadding(0, dp(4), 0, 0);
+                    TextView hint = text("Pick another semester above.", Glass.CAPTION, DIM, false);
+                    hint.setPadding(0, dp(Glass.XS), 0, 0);
                     none.addView(hint);
                 }
                 String termFetch = displayedAttendanceId.isEmpty() ? URL : AttendanceRefresh.termUrl(displayedAttendanceId);
@@ -561,7 +566,7 @@ public class MainActivity extends Activity {
                 return;
             }
 
-            list.addView(attendanceHero("Overall attendance", A, T));
+            list.addView(attendanceHero("Overall attendance", A, T, absent, leave));
             LinearLayout section = new LinearLayout(this);
             section.setGravity(Gravity.CENTER_VERTICAL);
             TextView title = text("My Courses", Glass.SECTION, TXT, true);
@@ -574,18 +579,16 @@ public class MainActivity extends Activity {
                 toggle.setOnClickListener(v -> { allCourses = !allCourses; render(data, time, cached); });
                 section.addView(toggle);
             }
-            section.setMinimumHeight(dp(48));
+            section.setMinimumHeight(dp(Glass.TARGET));
             list.addView(section);
             for (int i = 0; i < courses.length() && (allCourses || i < 4); i++) {
                 JSONObject c = courses.getJSONObject(i);
                 int t = c.getInt("total"), attended = c.getInt("attended");
                 double pct = c.getDouble("pct");
                 String code = c.getString("code");
-                LinearLayout row = link(Glass.IC_BOOK, campus.courseName(code, c.getString("name")),
+                LinearLayout row = link(-1, campus.courseName("attendance:" + term + ":" + code, code, c.getString("name")),
                         code + " · " + cardAdvice(attended, t), v -> AcademicDashboard.showAttendance(this, c, term));
-                row.removeViewAt(0);
                 LinearLayout copy = (LinearLayout) row.getChildAt(0);
-                copy.setPadding(0, 0, dp(8), 0);
                 TextView value = Glass.tnum(text(t == 0 ? "—" : String.format("%.2f%%", pct),
                         Glass.LEAD, t == 0 ? DIM : colorFor(pct), true));
                 if (Glass.narrow(this)) copy.addView(value);
@@ -603,34 +606,45 @@ public class MainActivity extends Activity {
         }
     }
 
-    LinearLayout attendanceHero(String title, int attended, int total) {
+    LinearLayout attendanceHero(String title, int attended, int total, int absent, int leave) {
         LinearLayout panel = hero(title);
+        TextView eyebrow = (TextView) panel.getChildAt(0);
+        eyebrow.setTypeface(Glass.semibold());
+        eyebrow.setTextSize(Glass.META);
+        eyebrow.setLetterSpacing(.09f);
+        eyebrow.setAllCaps(true);
         double ratio = total == 0 ? 0 : 100.0 * attended / total;
         TextView value = Glass.tnum(text(total == 0 ? "—" : String.format("%.1f%%", ratio), Glass.NUMBER, ON_SEL, true));
         value.setTypeface(Glass.semibold());
-        panel.addView(value);
+        LinearLayout metric = new LinearLayout(this);
+        android.content.res.Configuration config = getResources().getConfiguration();
+        boolean stacked = config.screenWidthDp / config.fontScale < 390;
+        metric.setOrientation(stacked ? LinearLayout.VERTICAL : LinearLayout.HORIZONTAL);
+        metric.setGravity(Gravity.CENTER_VERTICAL);
+        metric.addView(value, stacked ? new LinearLayout.LayoutParams(-1, -2) : new LinearLayout.LayoutParams(0, -2, 1));
+        panel.addView(metric);
         if (total > 0) {
             String state = ratio >= TARGET ? "At target" : "Below target";
             TextView badge = text(state + " · " + TARGET + "%", Glass.META, Glass.fill, true);
             badge.setBackground(Glass.paper(this));
-            badge.setPadding(dp(10), dp(4), dp(10), dp(4));
-            panel.addView(badge, new LinearLayout.LayoutParams(-2, -2));
+            badge.setPadding(dp(10), dp(Glass.XS), dp(10), dp(Glass.XS));
+            metric.addView(badge, new LinearLayout.LayoutParams(-2, -2));
             Glass.Bar progress = new Glass.Bar(this, TARGET);
             progress.set(ratio, ON_SEL);
             LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(-1, dp(6));
-            lp.setMargins(0, dp(16), 0, dp(12));
+            lp.setMargins(0, dp(Glass.INSET), 0, dp(Glass.PAD));
             panel.addView(progress, lp);
         }
         LinearLayout stats = new LinearLayout(this);
         if (Glass.narrow(this)) stats.setOrientation(LinearLayout.VERTICAL);
         for (String label : new String[]{"Present", "Absent", "Total"}) {
-            int number = label.equals("Present") ? attended : label.equals("Absent") ? total - attended : total;
+            int number = label.equals("Present") ? attended : label.equals("Absent") ? absent : total;
             boolean stack = stats.getOrientation() == LinearLayout.VERTICAL;
             TextView stat = Glass.tnum(text(label + (stack ? "  " : "\n") + number, Glass.LABEL, ON_SEL, true));
             stats.addView(stat, stack ? new LinearLayout.LayoutParams(-1, -2) : new LinearLayout.LayoutParams(0, -2, 1));
         }
         panel.addView(stats);
-        TextView hint = text(advice(attended, total), Glass.CAPTION, ON_SEL, false);
+        TextView hint = text((leave > 0 ? "Includes " + leave + " duty leave · " : "") + advice(attended, total), Glass.CAPTION, ON_SEL, false);
         hint.setPadding(0, dp(10), 0, 0);
         panel.addView(hint);
         return panel;
@@ -663,11 +677,11 @@ public class MainActivity extends Activity {
     static int colorFor(double p) { return p >= Math.min(100, TARGET + 5) ? GOOD : p >= TARGET ? WARN : BAD; }
 
     TextView action(String label, boolean primary) {
-        TextView t = text(label, 14, primary ? ON_SEL : TXT, true);
+        TextView t = text(label, Glass.LABEL, primary ? ON_SEL : TXT, true);
         t.setTypeface(primary ? Glass.semibold() : Glass.medium());
         t.setGravity(Gravity.CENTER);
-        t.setMinHeight(dp(48));
-        t.setPadding(dp(16), dp(11), dp(16), dp(11));
+        t.setMinHeight(dp(Glass.TARGET));
+        t.setPadding(dp(Glass.INSET), dp(11), dp(Glass.INSET), dp(11));
         t.setBackground(primary ? Glass.selected(this, Glass.RADIUS_CONTROL)
                 : Glass.surface(this, Glass.RADIUS_CONTROL));
         Glass.pressable(t);
@@ -768,7 +782,7 @@ public class MainActivity extends Activity {
                         .setNegativeButton("Cancel", null)
                         .setPositiveButton("Save", (d, w) -> {
                             String saved = CampusStore.save(prefs, page, r, System.currentTimeMillis());
-                            if (campusMode) campus.render(false); else setTab(POS_CAMPUS);
+                            setTab(POS_CAMPUS);
                             status.setText(saved);
                         }));
                 return;
@@ -777,8 +791,7 @@ public class MainActivity extends Activity {
         } catch (Exception e) {
             note = "Couldn't read that page";
         }
-        if (campusMode) campus.render(false);
-        else setTab(POS_CAMPUS);
+        setTab(POS_CAMPUS);
         status.setText(note);
     }
 
@@ -824,7 +837,7 @@ public class MainActivity extends Activity {
     LinearLayout card() {
         LinearLayout l = new LinearLayout(this);
         l.setOrientation(LinearLayout.VERTICAL);
-        l.setPadding(dp(16), dp(15), dp(16), dp(15));
+        l.setPadding(dp(Glass.INSET), dp(15), dp(Glass.INSET), dp(15));
         l.setBackground(Glass.card(this, Glass.RADIUS_CARD));
         LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(-1, -2);
         lp.setMargins(0, dp(5), 0, dp(5));
@@ -835,11 +848,11 @@ public class MainActivity extends Activity {
     /** Intro card shared by the tabs: heading, body, then actions. */
     LinearLayout introCard(String heading, String body, TextView... actions) {
         LinearLayout c = card();
-        TextView h = text(heading, 16, TXT, true);
+        TextView h = text(heading, Glass.LEAD, TXT, true);
         h.setTypeface(Glass.semibold());
         c.addView(h);
-        TextView t = text(body, 13, DIM, false);
-        t.setPadding(0, dp(4), 0, 0);
+        TextView t = text(body, Glass.CAPTION, DIM, false);
+        t.setPadding(0, dp(Glass.XS), 0, 0);
         c.addView(t);
         for (int i = 0; i < actions.length; i++) {
             LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(-1, -2);
@@ -853,8 +866,8 @@ public class MainActivity extends Activity {
     TextView pill(String s, int color) { return pill(s, color, 8); }
 
     TextView pill(String s, int color, int topMarginDp) {
-        TextView t = text(s, 12, color, true);
-        t.setPadding(dp(10), dp(4), dp(10), dp(4));
+        TextView t = text(s, Glass.META, color, true);
+        t.setPadding(dp(10), dp(Glass.XS), dp(10), dp(Glass.XS));
         t.setBackground(Glass.pill(this, color));
         LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(-2, -2);
         lp.setMargins(0, dp(topMarginDp), 0, 0);

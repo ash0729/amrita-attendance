@@ -249,7 +249,7 @@ public final class AppUpdater {
         ColorStateList accent = ColorStateList.valueOf(MainActivity.ACCENT);
         bar.setProgressTintList(accent);
         bar.setIndeterminateTintList(accent);
-        int side = Glass.dp(activity, 24);
+        int side = Glass.dp(activity, Glass.ROOM);
         bar.setPadding(side, 0, side, 0);
         progress = new AlertDialog.Builder(activity)
                 .setTitle(title).setView(bar)

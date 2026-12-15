@@ -32,7 +32,7 @@ final class Glass {
 
     static ThemeColors.Palette palette = ThemeColors.NIGHT;
     static int fill = ThemeColors.byId(null).lightAccent;
-    static final int GAP = 8, INSET = 16, TARGET = 48;
+    static final int XS = 4, GAP = 8, PAD = 12, INSET = 16, GUTTER = 18, ROOM = 24, TARGET = 48;
     static final int META = 12, CAPTION = 13, LABEL = 14, BODY = 15, LEAD = 16,
             SECTION = 22, DISPLAY = 34, NUMBER = 42;
     static final int PRESS_MS = 80, ENTER_MS = 160;
@@ -41,6 +41,17 @@ final class Glass {
     static boolean narrow(Context c) {
         android.content.res.Configuration config = c.getResources().getConfiguration();
         return config.screenWidthDp / config.fontScale < 340;
+    }
+
+    static void field(android.widget.EditText input, String label) {
+        Context c = input.getContext();
+        input.setContentDescription(label);
+        input.setTextSize(BODY);
+        input.setMinHeight(dp(c, TARGET));
+        input.setBackground(input(c));
+        input.setPadding(dp(c, Glass.PAD), dp(c, GAP), dp(c, Glass.PAD), dp(c, GAP));
+        input.setTextColor(palette.ink());
+        input.setHintTextColor(palette.muted());
     }
 
     static Typeface display(Context c) { return c.getResources().getFont(R.font.dm_serif_display); }
@@ -387,7 +398,7 @@ final class Glass {
         btn.setContentDescription(description);
         btn.setBackground(surface(c, RADIUS_CONTROL));
         IconView iv = new IconView(c, kind, color, 19);
-        FrameLayout.LayoutParams lp = new FrameLayout.LayoutParams(dp(c, 20), dp(c, 20), Gravity.CENTER);
+        FrameLayout.LayoutParams lp = new FrameLayout.LayoutParams(dp(c, Glass.ROOM), dp(c, Glass.ROOM), Gravity.CENTER);
         btn.addView(iv, lp);
         btn.setOnClickListener(onClick);
         pressable(btn);
@@ -416,7 +427,7 @@ final class Glass {
             row = new LinearLayout(c);
             row.setOrientation(HORIZONTAL);
             row.setBaselineAligned(false);
-            row.setPadding(dp(c, 8), dp(c, 6), dp(c, 8), dp(c, 6));
+            row.setPadding(dp(c, Glass.GAP), dp(c, 6), dp(c, Glass.GAP), dp(c, 6));
             addView(row, new LayoutParams(-1, -2));
         }
 
@@ -424,7 +435,7 @@ final class Glass {
 
         void setBottomInset(int bottomPx) {
             Context c = getContext();
-            row.setPadding(dp(c, 8), dp(c, 6), dp(c, 8), dp(c, 6) + bottomPx);
+            row.setPadding(dp(c, Glass.GAP), dp(c, 6), dp(c, Glass.GAP), dp(c, 6) + bottomPx);
         }
 
         void add(String label, int kind, View.OnClickListener onClick) {
@@ -432,12 +443,12 @@ final class Glass {
             LinearLayout item = new LinearLayout(c);
             item.setOrientation(VERTICAL);
             item.setGravity(Gravity.CENTER);
-            item.setPadding(0, dp(c, 4), 0, dp(c, 4));
+            item.setPadding(0, dp(c, Glass.XS), 0, dp(c, Glass.XS));
 
             FrameLayout pill = new FrameLayout(c);
             IconView icon = new IconView(c, kind, MainActivity.DIM, 20);
-            pill.addView(icon, new FrameLayout.LayoutParams(dp(c, 20), dp(c, 20), Gravity.CENTER));
-            item.addView(pill, new LinearLayout.LayoutParams(dp(c, 56), dp(c, 30)));
+            pill.addView(icon, new FrameLayout.LayoutParams(dp(c, Glass.ROOM), dp(c, Glass.ROOM), Gravity.CENTER));
+            item.addView(pill, new LinearLayout.LayoutParams(dp(c, 40), dp(c, 28)));
 
             TextView t = new TextView(c);
             t.setText(label);
@@ -446,9 +457,10 @@ final class Glass {
             t.setTextColor(MainActivity.DIM);
             t.setIncludeFontPadding(false);
             t.setGravity(Gravity.CENTER);
-            t.setPadding(0, dp(c, 4), 0, 0);
+            t.setPadding(0, dp(c, Glass.XS), 0, 0);
             item.addView(t);
 
+            item.setContentDescription(label);
             item.setOnClickListener(onClick);
             pressable(item);
             row.addView(item, new LinearLayout.LayoutParams(0, -1, 1));
@@ -463,7 +475,14 @@ final class Glass {
             for (int k = 0; k < labels.size(); k++) {
                 boolean active = k == i;
                 int color = active ? ThemeColors.PAPER : MainActivity.DIM;
-                indicators.get(k).setSelected(active);
+                LinearLayout item = indicators.get(k);
+                boolean compact = c.getResources().getConfiguration().screenWidthDp
+                        / c.getResources().getConfiguration().fontScale < 210;
+                labels.get(k).setVisibility(compact && !active ? GONE : VISIBLE);
+                LayoutParams lp = (LayoutParams) item.getLayoutParams();
+                lp.weight = compact && active ? 2 : 1;
+                item.setLayoutParams(lp);
+                item.setSelected(active);
                 labels.get(k).setTextColor(color);
                 labels.get(k).setTypeface(active ? semibold() : medium());
                 icons.get(k).setColor(color);

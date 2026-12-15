@@ -20,22 +20,24 @@ public final class AcademicAlerts extends JobService {
         SharedPreferences p = prefs(a);
         LinearLayout content = new LinearLayout(a);
         content.setOrientation(LinearLayout.VERTICAL);
-        content.setPadding(a.dp(18), a.dp(8), a.dp(18), 0);
+        content.setPadding(a.dp(Glass.GUTTER), a.dp(Glass.GAP), a.dp(Glass.GUTTER), 0);
         CheckBox[] boxes = new CheckBox[NAMES.length];
         for (int i = 0; i < NAMES.length; i++) {
             CheckBox box = boxes[i] = new CheckBox(a);
             box.setText(NAMES[i]);
+            box.setButtonTintList(android.content.res.ColorStateList.valueOf(MainActivity.ACCENT));
             box.setTextColor(MainActivity.TXT);
-            box.setMinHeight(a.dp(48));
+            box.setMinHeight(a.dp(Glass.TARGET));
             box.setChecked(p.getBoolean("on" + i, false));
             content.addView(box);
         }
-        content.addView(a.text("Attendance target (%)", 14, MainActivity.TXT, true));
+        content.addView(a.text("Attendance target (%)", Glass.LABEL, MainActivity.TXT, true));
         EditText target = new EditText(a);
+        Glass.field(target, "Attendance target in percent");
         target.setInputType(android.text.InputType.TYPE_CLASS_NUMBER);
         target.setText(String.valueOf(MainActivity.TARGET));
         content.addView(target);
-        content.addView(a.text("Reminders use saved records. Open AUMS to refresh course materials.", 13, MainActivity.DIM, false));
+        content.addView(a.text("Reminders use saved records. Open AUMS to refresh course materials.", Glass.CAPTION, MainActivity.DIM, false));
         ScrollView scroll = new ScrollView(a);
         scroll.addView(content);
         AlertDialog dialog = GlassDialog.show(a, new AlertDialog.Builder(a).setTitle("Notifications")

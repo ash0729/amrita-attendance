@@ -138,27 +138,29 @@ public final class BrowserActivity extends Activity {
         LinearLayout toolbar = new LinearLayout(this);
         toolbar.setGravity(Gravity.CENTER_VERTICAL);
         toolbar.setPadding(dp(6), dp(5), dp(6), dp(5));
-        toolbar.setBackground(Glass.card(this, 14));
+        toolbar.setBackground(Glass.card(this, Glass.RADIUS_CARD));
 
         View close = Glass.iconButton(this, Glass.IC_CLOSE, MainActivity.TXT, "Close browser", v -> finish());
-        toolbar.addView(close, new LinearLayout.LayoutParams(dp(38), dp(38)));
+        toolbar.addView(close, new LinearLayout.LayoutParams(dp(Glass.TARGET), dp(Glass.TARGET)));
 
         back = Glass.iconButton(this, Glass.IC_BACK, MainActivity.TXT, "Back", v -> goBack());
-        LinearLayout.LayoutParams backParams = new LinearLayout.LayoutParams(dp(38), dp(38));
-        backParams.setMarginStart(dp(4));
+        LinearLayout.LayoutParams backParams = new LinearLayout.LayoutParams(dp(Glass.TARGET), dp(Glass.TARGET));
+        backParams.setMarginStart(dp(Glass.XS));
         toolbar.addView(back, backParams);
 
         address = new EditText(this);
         address.setSingleLine(true);
-        address.setTextSize(13);
+        address.setMinHeight(dp(Glass.TARGET));
+        address.setContentDescription("Website address");
+        address.setTextSize(Glass.CAPTION);
         address.setTextColor(MainActivity.TXT);
         address.setHintTextColor(MainActivity.DIM);
         address.setHint("Website address");
         address.setInputType(InputType.TYPE_CLASS_TEXT | InputType.TYPE_TEXT_VARIATION_URI);
         address.setImeOptions(EditorInfo.IME_ACTION_GO);
         address.setSelectAllOnFocus(true);
-        address.setPadding(dp(12), 0, dp(12), 0);
-        address.setCompoundDrawablePadding(dp(8));
+        address.setPadding(dp(Glass.PAD), 0, dp(Glass.PAD), 0);
+        address.setCompoundDrawablePadding(dp(Glass.GAP));
         address.setBackground(Glass.input(this));
         address.setOnEditorActionListener((v, action, event) -> {
             if (action == EditorInfo.IME_ACTION_GO
@@ -169,22 +171,22 @@ public final class BrowserActivity extends Activity {
             }
             return false;
         });
-        LinearLayout.LayoutParams addressParams = new LinearLayout.LayoutParams(0, dp(38), 1);
+        LinearLayout.LayoutParams addressParams = new LinearLayout.LayoutParams(0, -2, 1);
         addressParams.setMargins(dp(6), 0, dp(6), 0);
         toolbar.addView(address, addressParams);
 
         View menu = Glass.iconButton(this, Glass.IC_MORE, MainActivity.TXT,
                 "Menu: portal sections, hide parts of the page, forward", v -> showMenu());
-        toolbar.addView(menu, new LinearLayout.LayoutParams(dp(38), dp(38)));
+        toolbar.addView(menu, new LinearLayout.LayoutParams(dp(Glass.TARGET), dp(Glass.TARGET)));
 
         View reload = Glass.iconButton(this, Glass.IC_REFRESH, MainActivity.TXT, "Reload",
                 v -> { if (session != null) session.reload(); });
-        LinearLayout.LayoutParams reloadParams = new LinearLayout.LayoutParams(dp(38), dp(38));
-        reloadParams.setMarginStart(dp(4));
+        LinearLayout.LayoutParams reloadParams = new LinearLayout.LayoutParams(dp(Glass.TARGET), dp(Glass.TARGET));
+        reloadParams.setMarginStart(dp(Glass.XS));
         toolbar.addView(reload, reloadParams);
 
         LinearLayout.LayoutParams barParams = new LinearLayout.LayoutParams(-1, -2);
-        barParams.setMargins(dp(12), dp(8), dp(12), dp(8));
+        barParams.setMargins(dp(Glass.PAD), dp(Glass.GAP), dp(Glass.PAD), dp(Glass.GAP));
         root.addView(toolbar, barParams);
 
         useAttendance = accentButton("Use attendance from Firefox", "Use attendance from this Firefox page");
@@ -193,8 +195,8 @@ public final class BrowserActivity extends Activity {
             setResult(RESULT_OK, new Intent().putExtra(EXTRA_ATTENDANCE_JSON, attendanceData.toString()));
             finish();
         });
-        LinearLayout.LayoutParams pickParams = new LinearLayout.LayoutParams(-1, dp(44));
-        pickParams.setMargins(dp(12), dp(0), dp(12), dp(8));
+        LinearLayout.LayoutParams pickParams = new LinearLayout.LayoutParams(-1, -2);
+        pickParams.setMargins(dp(Glass.PAD), dp(0), dp(Glass.PAD), dp(Glass.GAP));
         root.addView(useAttendance, pickParams);
 
         usePage = accentButton("Use this page", "Keep a copy of this page's tables in the Campus tab");
@@ -207,8 +209,8 @@ public final class BrowserActivity extends Activity {
 
         externalHint = new TextView(this);
         externalHint.setTextColor(MainActivity.DIM);
-        externalHint.setTextSize(13);
-        externalHint.setPadding(dp(20), dp(4), dp(20), 0);
+        externalHint.setTextSize(Glass.CAPTION);
+        externalHint.setPadding(dp(20), dp(Glass.XS), dp(20), 0);
         externalHint.setVisibility(View.GONE);
         root.addView(externalHint);
         external = accentButton("Open in Chrome or Edge", "Open in Chrome or Edge");
@@ -233,7 +235,7 @@ public final class BrowserActivity extends Activity {
 
     private Button accentButton(String label, String description) {
         Button b = button(label, description);
-        b.setTextSize(14);
+        b.setTextSize(Glass.LABEL);
         b.setTextColor(MainActivity.ON_SEL);
         b.setBackground(Glass.selected(this, Glass.RADIUS_CONTROL));
         b.setTypeface(Glass.semibold());
@@ -244,12 +246,13 @@ public final class BrowserActivity extends Activity {
     private Button button(String label, String description) {
         Button button = new Button(this);
         button.setText(label);
-        button.setTextSize(16);
+        button.setTextSize(Glass.LEAD);
         button.setTextColor(MainActivity.TXT);
         button.setContentDescription(description);
+        button.setMinHeight(dp(Glass.TARGET));
         button.setMinWidth(0);
         button.setMinimumWidth(0);
-        button.setPadding(dp(12), 0, dp(12), 0);
+        button.setPadding(dp(Glass.PAD), 0, dp(Glass.PAD), 0);
         button.setAllCaps(false);
         button.setStateListAnimator(null);
         button.setBackground(Glass.surface(this, Glass.RADIUS_CONTROL));
@@ -637,7 +640,7 @@ public final class BrowserActivity extends Activity {
 
     private void glassList(String title, String[] items, Pick pick) {
         android.app.AlertDialog.Builder b = new android.app.AlertDialog.Builder(this)
-                .setItems(items, (d, i) -> pick.at(i));
+                .setAdapter(GlassDialog.choices(this, items, -1), (d, i) -> pick.at(i));
         if (title != null) b.setTitle(title);
         android.app.AlertDialog d = b.create();
         d.show();

@@ -57,7 +57,7 @@ final class AcademicDashboard {
         Course course = new Course("attendance:" + term + ":" + code, code, term);
         course.attendance = row;
         course.sourceTitle = row.optString("name");
-        course.title = a.campus.courseName(code, course.sourceTitle);
+        course.title = a.campus.courseName(course.id, code, course.sourceTitle);
         dashboard.courses.put(course.id, course);
         dashboard.detail(course);
     }
@@ -146,7 +146,7 @@ final class AcademicDashboard {
             courses.put(i.courseId, new Course(i.courseId, i.code, "Saved work"));
         for (Course c : courses.values()) {
             c.sourceTitle = c.title;
-            c.title = a.campus.courseName(c.code, c.sourceTitle);
+            c.title = a.campus.courseName(c.id, c.code, c.sourceTitle);
         }
     }
 
@@ -198,8 +198,10 @@ final class AcademicDashboard {
         dialog.setTitle("Academics");
         dialog.getButton(AlertDialog.BUTTON_NEGATIVE).setText("Close");
         body.removeAllViews();
-        note(AcademicProfile.online(a) ? "Saved on this phone · open AUMS to refresh" : "Offline · saved on this phone");
-        heading("Upcoming & overdue");
+        LinearLayout overview = a.hero("Upcoming & overdue");
+        overview.addView(a.text(AcademicProfile.online(a) ? "Saved on this phone · open AUMS to refresh"
+                : "Offline · saved on this phone", Glass.CAPTION, ON_SEL, false));
+        body.addView(overview);
         int count = 0;
         for (AcademicStudy.Item i : items) {
             if (i.dueAt <= 0 || StudyRules.complete(i.status)) continue;
@@ -207,7 +209,8 @@ final class AcademicDashboard {
             card(i.title, join(i.code, i.dueAt < System.currentTimeMillis() ? "Overdue" : "Due",
                     i.due + " IST", i.status), () -> detail(courses.get(i.courseId)));
         }
-        if (count == 0) note("No pending deadlines with a saved date and time.");
+        overview.addView(a.text(count == 0 ? "No pending deadlines with a saved date and time."
+                : count + (count == 1 ? " deadline" : " deadlines"), Glass.LEAD, ON_SEL, true));
         if (count > 4) action(body, allDue ? "Show fewer" : "Show all " + count, () -> { allDue = !allDue; home(); });
         List<AcademicStudy.Item> recent = new ArrayList<>(items);
         recent.removeIf(item -> "Assignment".equals(item.kind));
@@ -275,9 +278,9 @@ final class AcademicDashboard {
         LinearLayout head = new LinearLayout(a);
         head.setGravity(Gravity.CENTER_VERTICAL);
         head.addView(Glass.iconButton(a, Glass.IC_BACK, TXT, "Back", v -> back()),
-                new LinearLayout.LayoutParams(a.dp(48), a.dp(48)));
+                new LinearLayout.LayoutParams(a.dp(Glass.TARGET), a.dp(Glass.TARGET)));
         TextView code = a.text(c.code, Glass.LABEL, ACCENT, true);
-        code.setPadding(a.dp(12), 0, 0, 0);
+        code.setPadding(a.dp(Glass.PAD), 0, 0, 0);
         head.addView(code, new LinearLayout.LayoutParams(0, -2, 1));
         body.addView(head);
         heading(c.title);
@@ -290,8 +293,8 @@ final class AcademicDashboard {
         if (tab == 0) {
             JSONObject row = c.attendance;
             if (row != null) {
-                body.addView(a.attendanceHero("Attendance", row.optInt("attended"), row.optInt("total")));
-                note("Attendance includes duty leave.");
+                body.addView(a.attendanceHero("Attendance", row.optInt("attended"), row.optInt("total"),
+                        row.optInt("absent"), row.optInt("leave")));
             } else {
                 note("Attendance is saved separately by semester. Check the term on Home.");
                 action(body, "View attendance", () -> { dialog.dismiss(); a.setTab(POS_ATTENDANCE); });
@@ -317,10 +320,13 @@ final class AcademicDashboard {
     }
 
     private void verify(Course c) {
-        String key = "verified.title." + c.code;
+        String key = "verified.title." + c.id;
         java.util.LinkedHashSet<String> choices = new java.util.LinkedHashSet<>();
         choices.add("Use original title");
-        if (!c.sourceTitle.trim().isEmpty() && !c.sourceTitle.equals(c.code)) choices.add(c.sourceTitle);
+        for (Course source : courses.values()) {
+            if (source.code.equals(c.code) && !source.sourceTitle.trim().isEmpty()
+                    && !source.sourceTitle.equals(c.code)) choices.add(source.sourceTitle);
+        }
         String catalog = a.campus.catalogTitle(c.code);
         if (!catalog.isEmpty()) choices.add(catalog);
         try (var input = a.getAssets().open("geckoview-feedback/course-title-choices.json");
@@ -337,8 +343,7 @@ final class AcademicDashboard {
         GlassDialog.show(a, new AlertDialog.Builder(a).setTitle("Verify Title · " + c.code)
                 .setAdapter(GlassDialog.choices(a, labels, checked), (d, i) -> {
                     a.prefs.edit().putString(key, i == 0 ? null : labels[i]).apply();
-                    for (Course course : courses.values()) if (course.code.equals(c.code))
-                        course.title = a.campus.courseName(course.code, course.sourceTitle);
+                    c.title = a.campus.courseName(c.id, c.code, c.sourceTitle);
                     if (a.onHome()) a.showSaved();
                     else if (a.campusMode) a.campus.render(false);
                     coursePage(c);
@@ -349,15 +354,15 @@ final class AcademicDashboard {
         HorizontalScrollView viewport = new HorizontalScrollView(a);
         LinearLayout row = new LinearLayout(a);
         viewport.addView(row);
-        row.setPadding(0, a.dp(8), 0, a.dp(8));
+        row.setPadding(0, a.dp(Glass.GAP), 0, a.dp(Glass.GAP));
         for (int i = 0; i < names.length; i++) {
             int index = i;
             TextView chip = a.action(names[i], i == current);
             chip.setSelected(i == current);
-            chip.setPadding(a.dp(12), 0, a.dp(12), 0);
+            chip.setPadding(a.dp(Glass.PAD), 0, a.dp(Glass.PAD), 0);
             chip.setOnClickListener(v -> choose.accept(index));
             LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(-2, -2);
-            lp.setMarginEnd(a.dp(4));
+            lp.setMarginEnd(a.dp(Glass.XS));
             row.addView(chip, lp);
             if (i == current) viewport.post(() -> viewport.scrollTo(chip.getLeft() - (viewport.getWidth() - chip.getWidth()) / 2, 0));
         }
@@ -387,17 +392,17 @@ final class AcademicDashboard {
         });
         int count = 0;
         for (AcademicStudy.Item i : items) {
-            if (c != null && !i.code.equals(c.code)) continue;
+            if (c != null && !i.courseId.equals(c.id) && (c.site != null || !i.code.equals(c.code))) continue;
             if (c == null && "Assignment".equals(i.kind)) continue;
             if (!StudyRules.matchesFilter(filter, i.kind, i.title, i.url)) continue;
             Course owner = courses.get(i.courseId);
             if (owner == null) continue;
             count++;
             boolean file = i.url.startsWith(StudyRules.ORIGIN + "/access/content/group/");
-            LinearLayout panel = card(i.title, join(i.code, owner.group, i.kind, i.local ? "Personal" : "AUMS",
+            LinearLayout panel = card(i.title, join(i.code, owner.group, owner.site == null ? "" : owner.type, i.kind, i.local ? "Personal" : "AUMS",
                     i.status, i.due.isEmpty() ? "" : "Due " + i.due, i.detail), null);
             int icon = file ? Glass.IC_FILE : i.url.isEmpty() ? Glass.IC_BOOK : Glass.IC_LINK;
-            panel.addView(new Glass.IconView(a, icon, ACCENT), 0, new LinearLayout.LayoutParams(a.dp(24), a.dp(24)));
+            panel.addView(new Glass.IconView(a, icon, ACCENT), 0, new LinearLayout.LayoutParams(a.dp(Glass.ROOM), a.dp(Glass.ROOM)));
             if (i.local) action(panel, "Edit", () -> edit(owner, i, i.kind));
             if (!i.url.isEmpty()) action(panel, file ? "Download in AUMS" : "Open in AUMS", () -> openLink(i.url));
         }
@@ -433,7 +438,8 @@ final class AcademicDashboard {
         if (assignment) {
             done.setText("Done on this device");
             done.setTextColor(TXT);
-            done.setMinHeight(a.dp(48));
+            done.setMinHeight(a.dp(Glass.TARGET));
+            done.setButtonTintList(android.content.res.ColorStateList.valueOf(ACCENT));
             done.setChecked(old != null && StudyRules.complete(old.status));
             fields.addView(done);
         }
@@ -468,18 +474,18 @@ final class AcademicDashboard {
         EditText t = new EditText(a);
         t.setInputType(InputType.TYPE_CLASS_TEXT);
         t.setSingleLine(true);
-        t.setMinHeight(a.dp(48));
+        t.setMinHeight(a.dp(Glass.TARGET));
         t.setContentDescription(label);
         t.setTextColor(TXT);
         t.setHintTextColor(DIM);
-        t.setTextSize(15);
+        t.setTextSize(Glass.BODY);
         t.setFilters(new InputFilter[]{new InputFilter.LengthFilter(limit)});
         t.setHint(label);
         t.setText(value);
         t.setBackground(Glass.input(a));
-        t.setPadding(a.dp(10), a.dp(12), a.dp(10), a.dp(12));
+        t.setPadding(a.dp(10), a.dp(Glass.PAD), a.dp(10), a.dp(Glass.PAD));
         LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(-1, -2);
-        lp.topMargin = a.dp(8);
+        lp.topMargin = a.dp(Glass.GAP);
         parent.addView(t, lp);
         return t;
     }
@@ -487,28 +493,28 @@ final class AcademicDashboard {
     private LinearLayout column() {
         LinearLayout v = new LinearLayout(a);
         v.setOrientation(LinearLayout.VERTICAL);
-        v.setPadding(a.dp(18), a.dp(6), a.dp(18), a.dp(12));
+        v.setPadding(a.dp(Glass.GUTTER), a.dp(6), a.dp(Glass.GUTTER), a.dp(Glass.PAD));
         return v;
     }
 
     private void heading(String s) {
-        TextView t = a.text(s, 17, TXT, true);
+        TextView t = a.text(s, Glass.LEAD, TXT, true);
         Glass.heading(t, Glass.SECTION);
-        t.setPadding(0, a.dp(15), 0, a.dp(4));
+        t.setPadding(0, a.dp(15), 0, a.dp(Glass.XS));
         body.addView(t);
     }
 
     private void note(String s) {
-        TextView t = a.text(s, 14, DIM, false);
+        TextView t = a.text(s, Glass.LABEL, DIM, false);
         t.setPadding(0, a.dp(3), 0, a.dp(6));
         body.addView(t);
     }
 
     private LinearLayout card(String title, String text, Runnable click) {
         LinearLayout panel = a.card();
-        panel.addView(a.text(title, 15, click == null ? TXT : ACCENT, true));
-        TextView sub = a.text(text, 13, DIM, false);
-        sub.setPadding(0, a.dp(4), 0, 0);
+        panel.addView(a.text(title, Glass.BODY, click == null ? TXT : ACCENT, true));
+        TextView sub = a.text(text, Glass.CAPTION, DIM, false);
+        sub.setPadding(0, a.dp(Glass.XS), 0, 0);
         panel.addView(sub);
         if (click != null) {
             panel.setOnClickListener(v -> click.run());
@@ -519,14 +525,14 @@ final class AcademicDashboard {
     }
 
     private void action(LinearLayout parent, String title, Runnable click) {
-        TextView t = a.text(title, 14, ACCENT, true);
+        TextView t = a.text(title, Glass.LABEL, ACCENT, true);
         t.setGravity(Gravity.CENTER);
-        t.setMinimumHeight(a.dp(48));
-        t.setBackground(Glass.tag(a, ACCENT, 12));
+        t.setMinimumHeight(a.dp(Glass.TARGET));
+        t.setBackground(Glass.surface(a, Glass.RADIUS_CONTROL));
         t.setOnClickListener(v -> click.run());
         Glass.pressable(t);
         LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(-1, -2);
-        lp.topMargin = a.dp(8);
+        lp.topMargin = a.dp(Glass.GAP);
         parent.addView(t, lp);
     }
 

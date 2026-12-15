@@ -62,14 +62,14 @@ final class CgpaDialog {
             plan = currentDraft();
         }
         content = column();
-        content.setPadding(dp(18), dp(6), dp(18), dp(10));
+        content.setPadding(dp(Glass.GUTTER), dp(6), dp(Glass.GUTTER), dp(10));
         scroll = new ScrollView(activity);
         scroll.setVerticalScrollBarEnabled(false);
         scroll.addView(content);
         result = Glass.tnum(label("", 14));
         result.setTypeface(Glass.semibold());
-        result.setTextColor(MainActivity.ACCENT);
-        result.setBackground(Glass.tag(activity, MainActivity.ACCENT, 12));
+        result.setTextColor(MainActivity.ON_SEL);
+        result.setBackground(Glass.selected(activity, Glass.RADIUS_CARD));
         result.setPadding(dp(14), dp(10), dp(14), dp(10));
         result.setAccessibilityLiveRegion(View.ACCESSIBILITY_LIVE_REGION_POLITE);
     }
@@ -89,8 +89,8 @@ final class CgpaDialog {
         LinearLayout container = column();
         container.addView(scroll, new LinearLayout.LayoutParams(-1, 0, 1f));
         LinearLayout.LayoutParams rlp = new LinearLayout.LayoutParams(-1, -2);
-        rlp.setMargins(dp(18), dp(6), dp(18), dp(4));
-        container.addView(result, rlp);
+        rlp.setMargins(dp(Glass.GUTTER), dp(6), dp(Glass.GUTTER), dp(Glass.XS));
+        if (!Glass.narrow(activity)) container.addView(result, rlp);
         render();
         AlertDialog dialog = new AlertDialog.Builder(activity)
                 .setTitle("CGPA calculator").setView(container)
@@ -206,6 +206,7 @@ final class CgpaDialog {
 
     private void render() {
         content.removeAllViews();
+        if (Glass.narrow(activity)) content.addView(result);
         summaries.clear();
         content.addView(button((active < 0 ? "Local draft" : name(active)) + "  ▾", this::scenarios));
         String published = records.isNull("cgpa") ? "" : records.optString("cgpa");
@@ -289,10 +290,10 @@ final class CgpaDialog {
         heading.setTypeface(Glass.semibold());
         weighted(head, heading, 1);
         TextView bySgpa = segTab("SGPA"), byCourse = segTab("Courses");
-        modes.setBackground(Glass.surface(activity, 9));
+        modes.setBackground(Glass.surface(activity, Glass.RADIUS_CONTROL));
         modes.setPadding(dp(3), dp(3), dp(3), dp(3));
-        modes.addView(bySgpa, new LinearLayout.LayoutParams(-2, dp(36)));
-        modes.addView(byCourse, new LinearLayout.LayoutParams(-2, dp(36)));
+        modes.addView(bySgpa, new LinearLayout.LayoutParams(-2, -2));
+        modes.addView(byCourse, new LinearLayout.LayoutParams(-2, -2));
         head.addView(modes);
         panel.addView(head);
         styleSeg(bySgpa, !t.courses);
@@ -334,8 +335,8 @@ final class CgpaDialog {
                 + " · " + (r.originalCredits.isEmpty() ? "missing credits" : r.originalCredits + " cr") : "Local";
         String kind = r.changed() && !r.grade.isEmpty() ? " · Predicted" : "";
         TextView caption = dim(name + " · " + origin + kind);
-        caption.setTextSize(12);
-        caption.setPadding(0, dp(8), 0, dp(3));
+        caption.setTextSize(Glass.META);
+        caption.setPadding(0, dp(Glass.GAP), 0, dp(3));
         panel.addView(caption);
         LinearLayout fields = line();
         fields.setGravity(Gravity.CENTER_VERTICAL);
@@ -357,7 +358,7 @@ final class CgpaDialog {
         weighted(fields, entry("Cr", description + " credits", true, r.credits, s -> { r.credits = s; edit(t); }), 1);
         FrameLayout remove = Glass.iconButton(activity, Glass.IC_CLOSE, MainActivity.DIM, "Remove " + name, null);
         remove.setOnClickListener(v -> { t.rows.remove(r); rebuild(t); });
-        fields.addView(remove, new LinearLayout.LayoutParams(dp(40), dp(40)));
+        fields.addView(remove, new LinearLayout.LayoutParams(dp(Glass.TARGET), dp(Glass.TARGET)));
         panel.addView(fields);
     }
 
@@ -392,8 +393,8 @@ final class CgpaDialog {
 
     private LinearLayout card() {
         LinearLayout panel = column();
-        panel.setBackground(Glass.card(activity, 14));
-        panel.setPadding(dp(14), dp(12), dp(14), dp(12));
+        panel.setBackground(Glass.card(activity, Glass.RADIUS_CARD));
+        panel.setPadding(dp(14), dp(Glass.PAD), dp(14), dp(Glass.PAD));
         LinearLayout.LayoutParams plp = new LinearLayout.LayoutParams(-1, -2);
         plp.setMargins(0, dp(5), 0, dp(5));
         panel.setLayoutParams(plp);
@@ -402,15 +403,16 @@ final class CgpaDialog {
 
     private void field(LinearLayout pair, String title, EditText edit) {
         LinearLayout col = column();
-        col.setPadding(0, dp(8), 0, dp(6));
+        col.setPadding(0, dp(Glass.GAP), 0, dp(6));
         col.addView(fieldLabel(title));
         col.addView(edit);
         weighted(pair, col, 1);
     }
 
     private void weighted(LinearLayout parent, View child, int weight) {
-        LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(0, -2, weight);
-        lp.setMarginEnd(dp(4));
+        LinearLayout.LayoutParams lp = parent.getOrientation() == LinearLayout.VERTICAL
+                ? new LinearLayout.LayoutParams(-1, -2) : new LinearLayout.LayoutParams(0, -2, weight);
+        lp.setMarginEnd(dp(Glass.XS));
         parent.addView(child, lp);
     }
 
@@ -427,11 +429,11 @@ final class CgpaDialog {
         view.setSingleLine(true);
         view.setTextColor(MainActivity.TXT);
         view.setHintTextColor(MainActivity.TER);
-        view.setTextSize(15);
+        view.setTextSize(Glass.BODY);
         view.setFontFeatureSettings("tnum");
         view.setBackground(Glass.input(activity));
-        view.setMinHeight(dp(42));
-        view.setPadding(dp(12), dp(8), dp(12), dp(8));
+        view.setMinHeight(dp(Glass.TARGET));
+        view.setPadding(dp(Glass.PAD), dp(Glass.GAP), dp(Glass.PAD), dp(Glass.GAP));
         view.setInputType(decimal ? InputType.TYPE_CLASS_NUMBER | InputType.TYPE_NUMBER_FLAG_DECIMAL
                 : InputType.TYPE_CLASS_TEXT | InputType.TYPE_TEXT_FLAG_NO_SUGGESTIONS);
         view.setFilters(new android.text.InputFilter[]{new android.text.InputFilter.LengthFilter(decimal ? 15 : 48)});
@@ -446,42 +448,45 @@ final class CgpaDialog {
 
     private TextView fieldLabel(String text) {
         TextView v = dim(text);
-        v.setTextSize(11);
-        v.setPadding(dp(2), 0, 0, dp(4));
+        v.setTextSize(Glass.META);
+        v.setPadding(dp(2), 0, 0, dp(Glass.XS));
         return v;
     }
 
     private String value(EditText input) { return input.getText().toString().trim(); }
     private int dp(int value) { return Math.round(value * activity.getResources().getDisplayMetrics().density); }
     private LinearLayout column() { LinearLayout v = new LinearLayout(activity); v.setOrientation(LinearLayout.VERTICAL); return v; }
-    private LinearLayout line() { return new LinearLayout(activity); }
+    private LinearLayout line() {
+        return Glass.narrow(activity) ? column() : new LinearLayout(activity);
+    }
 
     private TextView segTab(String title) {
         TextView v = new TextView(activity);
         v.setText(title);
-        v.setTextSize(12);
+        v.setTextSize(Glass.META);
         v.setGravity(Gravity.CENTER);
-        v.setPadding(dp(12), 0, dp(12), 0);
+        v.setPadding(dp(Glass.PAD), 0, dp(Glass.PAD), 0);
         Glass.pressable(v);
         return v;
     }
 
     private void styleSeg(TextView v, boolean lit) {
         v.setBackground(lit ? Glass.selected(activity, Glass.RADIUS_CONTROL) : null);
-        v.setTextColor(lit ? MainActivity.TXT : MainActivity.DIM);
+        v.setSelected(lit);
+        v.setTextColor(lit ? MainActivity.ON_SEL : MainActivity.DIM);
         v.setTypeface(lit ? Glass.semibold() : Glass.medium());
     }
 
     private TextView tonalButton(String title) {
         TextView v = new TextView(activity);
         v.setText(title);
-        v.setTextSize(13);
+        v.setTextSize(Glass.CAPTION);
         v.setTypeface(Glass.medium());
         v.setTextColor(MainActivity.ACCENT);
         v.setGravity(Gravity.CENTER);
-        v.setMinHeight(dp(40));
-        v.setPadding(dp(12), dp(8), dp(12), dp(8));
-        v.setBackground(Glass.surface(activity, 10));
+        v.setMinHeight(dp(Glass.TARGET));
+        v.setPadding(dp(Glass.PAD), dp(Glass.GAP), dp(Glass.PAD), dp(Glass.GAP));
+        v.setBackground(Glass.surface(activity, Glass.RADIUS_CONTROL));
         Glass.pressable(v);
         return v;
     }

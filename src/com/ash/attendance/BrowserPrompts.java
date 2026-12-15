@@ -173,7 +173,7 @@ final class BrowserPrompts implements PromptDelegate {
         } else {
             int sel = -1;
             for (int i = 0; i < list.size(); i++) if (list.get(i).selected) sel = i;
-            b.setSingleChoiceItems(names, sel, (d, i) -> {
+            b.setAdapter(GlassDialog.choices(activity, labels.toArray(new String[0]), sel), (d, i) -> {
                 if (list.get(i).disabled) return;
                 r.send(p.confirm(list.get(i)));
                 d.dismiss();
@@ -353,12 +353,12 @@ final class BrowserPrompts implements PromptDelegate {
         EditText e = new EditText(activity);
         e.setInputType(type);
         e.setSingleLine(true);
-        e.setTextSize(15);
+        e.setTextSize(Glass.BODY);
         e.setTextColor(MainActivity.TXT);
         e.setHintTextColor(MainActivity.DIM);
         e.setBackground(Glass.input(activity));
-        e.setMinHeight(Glass.dp(activity, 42));
-        e.setPadding(Glass.dp(activity, 12), Glass.dp(activity, 8), Glass.dp(activity, 12), Glass.dp(activity, 8));
+        e.setMinHeight(Glass.dp(activity, Glass.TARGET));
+        e.setPadding(Glass.dp(activity, Glass.PAD), Glass.dp(activity, Glass.GAP), Glass.dp(activity, Glass.PAD), Glass.dp(activity, Glass.GAP));
         if (value != null) e.setText(value);
         e.setSelectAllOnFocus(true);
         return e;
@@ -367,7 +367,7 @@ final class BrowserPrompts implements PromptDelegate {
     private LinearLayout pad(android.view.View v) {
         LinearLayout box = new LinearLayout(activity);
         int p = Glass.dp(activity, 21);
-        box.setPadding(p, Glass.dp(activity, 8), p, 0);
+        box.setPadding(p, Glass.dp(activity, Glass.GAP), p, 0);
         box.addView(v, new LinearLayout.LayoutParams(-1, -2));
         return box;
     }
