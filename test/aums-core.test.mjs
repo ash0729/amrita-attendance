@@ -220,18 +220,40 @@ test('pageKind classifies the AUMS and Sakai page shapes', () => {
 test('shouldReloadFrame reloads a same-origin frame that shows a Document Expired page', () => {
   const origin = 'https://aumscb.amrita.edu';
   const base = { srcAttr: '/portal/tool/fake-cal/calendar', pageOrigin: origin, accessible: true,
-    documentURI: 'about:neterror?e=expired', lastReloadAt: null, reloadCount: 0, now: 1000 };
+    documentURI: 'about:neterror?e=expired', alive: false, pingedAt: null, lastReloadAt: null, reloadCount: 0, now: 1000 };
   assert.equal(Core.shouldReloadFrame(base), true);
-  assert.equal(Core.shouldReloadFrame({ ...base, documentURI: undefined, accessible: false }), true);
-  assert.equal(Core.shouldReloadFrame({ ...base, accessible: false, documentURI: null }), true);
+  assert.equal(Core.shouldReloadFrame({ ...base, documentURI: 'about:neterror' }), true);
   assert.equal(Core.shouldReloadFrame({ ...base, srcAttr: 'portal/tool/x', pageOrigin: 'http://127.0.0.1:8766' }), true);
   assert.equal(Core.shouldReloadFrame({ ...base, srcAttr: 'http://127.0.0.1:9999/x', pageOrigin: 'http://127.0.0.1:8766' }), false);
+});
+
+test('shouldReloadFrame never reloads a frame that answered the alive ping', () => {
+  const origin = 'https://aumscb.amrita.edu';
+  const base = { srcAttr: '/portal', pageOrigin: origin, accessible: false, documentURI: null,
+    alive: true, pingedAt: 0, lastReloadAt: null, reloadCount: 0, now: 100000 };
+  assert.equal(Core.shouldReloadFrame(base), false);
+  assert.equal(Core.shouldReloadFrame({ ...base, accessible: true, documentURI: 'about:neterror' }), false);
+});
+
+test('shouldReloadFrame: an unreadable frame is broken only PING_WAIT_MS after an unanswered ping', () => {
+  const origin = 'https://aumscb.amrita.edu';
+  assert.equal(Core.PING_WAIT_MS, 2500);
+  const base = { srcAttr: '/portal', pageOrigin: origin, accessible: false, documentURI: null,
+    alive: false, pingedAt: 10000, lastReloadAt: null, reloadCount: 0 };
+  assert.equal(Core.shouldReloadFrame({ ...base, now: 10000 + 2499 }), false);
+  assert.equal(Core.shouldReloadFrame({ ...base, now: 10000 + 2500 }), true);
+  assert.equal(Core.shouldReloadFrame({ ...base, now: 10000 + 60000 }), true);
+  assert.equal(Core.shouldReloadFrame({ ...base, pingedAt: null, now: 999999 }), false, 'never pinged');
+  assert.equal(Core.shouldReloadFrame({ ...base, pingedAt: undefined, now: 999999 }), false, 'never pinged');
+  assert.equal(Core.shouldReloadFrame({ ...base, alive: undefined, now: 999999 }), false, 'alive unknown');
+  assert.equal(Core.shouldReloadFrame({ ...base, documentURI: undefined, now: 999999 }), true);
 });
 
 test('shouldReloadFrame leaves cross-origin, about:blank, normal and missing-src frames alone', () => {
   const origin = 'https://aumscb.amrita.edu';
   const base = { srcAttr: '/portal/tool/fake-cal/calendar', pageOrigin: origin, accessible: false,
-    documentURI: null, lastReloadAt: null, reloadCount: 0, now: 1000 };
+    documentURI: null, alive: false, pingedAt: 0, lastReloadAt: null, reloadCount: 0, now: 100000 };
+  assert.equal(Core.shouldReloadFrame(base), true, 'sanity: the base frame is broken');
   assert.equal(Core.shouldReloadFrame({ ...base, srcAttr: 'https://example.org/x' }), false);
   assert.equal(Core.shouldReloadFrame({ ...base, srcAttr: '//example.org/x' }), false);
   assert.equal(Core.shouldReloadFrame({ ...base, srcAttr: 'http://aumscb.amrita.edu/x' }), false);
@@ -244,11 +266,15 @@ test('shouldReloadFrame leaves cross-origin, about:blank, normal and missing-src
 
 test('shouldReloadFrame respects the 15 s gap and the 3 reloads per page', () => {
   const origin = 'https://aumscb.amrita.edu';
-  const broken = { srcAttr: '/portal/x', pageOrigin: origin, accessible: false, documentURI: null };
+  const broken = { srcAttr: '/portal/x', pageOrigin: origin, accessible: false, documentURI: null, alive: false, pingedAt: 0 };
   assert.equal(Core.shouldReloadFrame({ ...broken, lastReloadAt: 1000, reloadCount: 1, now: 15999 }), false);
   assert.equal(Core.shouldReloadFrame({ ...broken, lastReloadAt: 1000, reloadCount: 1, now: 16000 }), true);
   assert.equal(Core.shouldReloadFrame({ ...broken, lastReloadAt: 1000, reloadCount: 3, now: 99999 }), false);
-  assert.equal(Core.shouldReloadFrame({ ...broken, lastReloadAt: null, reloadCount: 2, now: 1 }), true);
+  assert.equal(Core.shouldReloadFrame({ ...broken, lastReloadAt: null, reloadCount: 2, now: 2500 }), true);
+  const neterror = { ...broken, accessible: true, documentURI: 'about:neterror', alive: false, pingedAt: null };
+  assert.equal(Core.shouldReloadFrame({ ...neterror, lastReloadAt: 1000, reloadCount: 1, now: 15999 }), false);
+  assert.equal(Core.shouldReloadFrame({ ...neterror, lastReloadAt: 1000, reloadCount: 3, now: 99999 }), false);
+  assert.equal(Core.shouldReloadFrame({ ...neterror, lastReloadAt: null, reloadCount: 0, now: 1 }), true);
 });
 
 test('accentPress mixes the accent about 6% into white; anything that is not #rrggbb gives null', () => {

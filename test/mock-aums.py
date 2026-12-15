@@ -6,13 +6,41 @@ import os
 import re
 import sys
 import threading
+import time
 import json
 import mimetypes
 from urllib.parse import urlsplit, unquote, parse_qs
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 FIX = os.path.join(ROOT, 'test', 'fixtures', 'aums')
-STATE = {'expired': False, 'access': []}
+STATE = {'expired': False, 'access': [], 'hits': {}, 'modes': {}}
+# Optional page behaviours, switched with /__mode?domain=1&grow=1 (cleared by /__restore):
+#   domain  the top page, the AUMS JSP frames and the Sakai portal run document.domain = document.domain, the live split
+#           (the Sakai container /index.jsp does not, so it cannot read its own live portal child)
+#   delay=MS  every /portal* response waits MS first (a Sakai frame that is still loading)
+#   grow    every document that hosts an iframe sizes it to the child's scrollHeight on a timer, as AUMS's page script
+#           does, and the portal document is 20px taller than its viewport (Sakai's min-height:100vh pagebody)
+DOMAIN_JS = '<script>try{document.domain=document.domain}catch(e){}</script>'
+GROW_JS = ('<script>setInterval(function(){document.querySelectorAll("iframe").forEach(function(f){'
+           'try{var d=f.contentDocument;if(d&&d.documentElement)f.style.height=d.documentElement.scrollHeight+"px"}catch(e){}})},150)</script>')
+GROW_CSS = '<style>#content{min-height:100vh}#content:after{content:"";display:block;height:20px}</style>'
+
+
+def inject_html(path, data):
+    modes = STATE['modes']
+    add = ''
+    if modes.get('domain') == '1' and (path.startswith('/portal') or path.startswith('/aums/Jsp/')) and path != '/index.jsp':
+        add += DOMAIN_JS
+    if modes.get('grow') == '1':
+        if path.startswith('/portal'):
+            add += GROW_CSS
+        else:
+            add += GROW_JS
+    if not add:
+        return data
+    text = data.decode('utf-8')
+    m = re.search(r'<head[^>]*>', text, re.I)
+    return (text[:m.end()] + add + text[m.end():]).encode('utf-8') if m else text.encode('utf-8')
 LOCK = threading.Lock()
 
 
@@ -46,6 +74,8 @@ class Handler(http.server.BaseHTTPRequestHandler):
         self.send_header('Content-Type', ctype)
         self.send_header('Content-Length', str(len(data)))
         self.send_header('Cache-Control', 'no-store')
+        # Without this Chromium ignores the document.domain setter, and the live frame split cannot be reproduced.
+        self.send_header('Origin-Agent-Cluster', '?0')
         for k, v in (headers or {}).items():
             self.send_header(k, v)
         self.end_headers()
@@ -57,6 +87,9 @@ class Handler(http.server.BaseHTTPRequestHandler):
             ctype = 'text/html; charset=utf-8'
         with open(f, 'rb') as fh:
             data = fh.read()
+        if ctype.startswith('text/html') and not f.startswith(os.path.join(FIX, 'access')):
+            with LOCK:
+                data = inject_html(urlsplit(self.path).path, data)
         self.send_body(200, data, ctype, headers)
 
     def route(self, method, form):
@@ -71,6 +104,22 @@ class Handler(http.server.BaseHTTPRequestHandler):
             return self.send_body(200, json.dumps(choices), 'application/json')
         if method == 'GET' and path == '/__ping':
             return self.send_body(200, 'ok', 'text/plain')
+        if path == '/__mode':
+            q = parse_qs(parts.query)
+            with LOCK:
+                STATE['modes'] = {k: v[0] for k, v in q.items() if v}
+            return self.send_body(200, json.dumps(STATE['modes']), 'application/json')
+        if path == '/__hits':
+            with LOCK:
+                if 'reset' in parse_qs(parts.query):
+                    STATE['hits'] = {}
+                return self.send_body(200, json.dumps(STATE['hits']), 'application/json')
+        if not path.startswith('/__'):
+            with LOCK:
+                STATE['hits'][path] = STATE['hits'].get(path, 0) + 1
+                delay = int(STATE['modes'].get('delay') or 0) if path.startswith('/portal') else 0
+            if delay:
+                time.sleep(delay / 1000.0)
         if path == '/__expire':
             with LOCK:
                 STATE['expired'] = True
@@ -78,6 +127,7 @@ class Handler(http.server.BaseHTTPRequestHandler):
         if path == '/__restore':
             with LOCK:
                 STATE['expired'] = False
+                STATE['modes'] = {}
             return self.send_body(200, 'restored', 'text/plain')
         if path == '/__log':
             with LOCK:

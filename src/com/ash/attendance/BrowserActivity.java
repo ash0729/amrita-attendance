@@ -57,6 +57,7 @@ public final class BrowserActivity extends Activity {
     private final BrowserPrompts prompts = new BrowserPrompts(this);
     private final BrowserDownloads downloads = new BrowserDownloads(this);
     private final ArrayDeque<Opener> openers = new ArrayDeque<>();
+
     private GeckoSession session;
     private WebExtension extension;
     private EditText address;
@@ -78,6 +79,10 @@ public final class BrowserActivity extends Activity {
     private boolean picking;
     private String requestedAttendanceUrl;
     private String pageUrl = "";
+    /** The session whose top-level page just moved from the AUMS sign-in to AUMS; cleared once that page stops. */
+    private GeckoSession purgeAfterSignIn;
+    /** Last committed top-level location per session, from onLocationChange only. */
+    private final java.util.WeakHashMap<GeckoSession, String> committed = new java.util.WeakHashMap<>();
     private boolean downloadDenied;
     private boolean busPassReady;
 
@@ -311,6 +316,14 @@ public final class BrowserActivity extends Activity {
 
             @Override public void onPageStop(GeckoSession current, boolean success) {
                 AumsTrace.event("pageStop", pageUrl, success ? "ok" : "failed");
+                // Purged once the signed-in page has finished loading, so its frames' history starts clean.
+                if (purgeAfterSignIn == current) {
+                    purgeAfterSignIn = null;
+                    if (success) {
+                        AumsTrace.event("purgeHistory", pageUrl, "after sign-in");
+                        current.purgeHistory();
+                    }
+                }
                 if (current == session) progress.setVisibility(View.GONE);
             }
         });
@@ -319,6 +332,12 @@ public final class BrowserActivity extends Activity {
                     java.util.List<GeckoSession.PermissionDelegate.ContentPermission> permissions,
                     Boolean hasUserGesture) {
                 AumsTrace.event("location", uri, Boolean.TRUE.equals(hasUserGesture) ? "gesture" : "");
+                // Signed in to AUMS: the CAS sign-in step must not stay in Back history, where going back replays
+                // its POST and leaves a blank page. The AUMS home becomes the start of this session's history.
+                // Compared with the last committed location (not pageUrl, which onPageStart already moved on).
+                String previous = committed.put(current, uri);
+                if (isAumsSignIn(previous) && isAumsPage(uri) && !isAumsSignIn(uri)) purgeAfterSignIn = current;
+                else if (purgeAfterSignIn == current) purgeAfterSignIn = null;
                 if (current != session) return;
                 pageUrl = uri;
                 updateExternal();
@@ -326,6 +345,7 @@ public final class BrowserActivity extends Activity {
             }
 
             @Override public void onCanGoBack(GeckoSession current, boolean value) {
+                AumsTrace.event("canGoBack", null, String.valueOf(value));
                 if (current != session) return;
                 canGoBack = value;
                 updateNavigationButtons();
@@ -719,6 +739,12 @@ public final class BrowserActivity extends Activity {
         String host = uri.getHost();
         return isStandardHttps(uri) && ("login.microsoft.com".equalsIgnoreCase(host)
                 || "login.microsoftonline.com".equalsIgnoreCase(host));
+    }
+
+    static boolean isAumsSignIn(String url) {
+        if (!isAumsPage(url)) return false;
+        String path = Uri.parse(url).getPath();
+        return path != null && path.startsWith("/cas/");
     }
 
     static boolean isAumsPage(String url) {
