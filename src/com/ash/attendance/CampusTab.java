@@ -46,6 +46,8 @@ import java.util.TreeSet;
 /** The Campus tab: imported day attendance, hostel details, passes, and AUMS records. */
 final class CampusTab {
     static final String PORTAL = "https://" + MainActivity.HOST + "/";
+    static final String ATTENDANCE_PAGE = "https://" + MainActivity.HOST + "/client/class-attendance";
+    static final String HOSTEL_PAGE = "https://" + MainActivity.HOST + "/hostel/index";
     static final String AUMS_ENTRY = "https://aumscb.amrita.edu/aums/Jsp/Core_Common/index.jsp?task=off";
     static final String AUMS_DIRECTORY = "https://www.amrita.edu/aums/";
     private static final String DAY_MONTH = "campus.day.month";
@@ -90,8 +92,18 @@ final class CampusTab {
         classAttendance(classes);
         hostel(hostel);
         generic(pages);
-        tilePair(list, tile("Attendance", Glass.IC_ATTENDANCE, v -> jump(classes)),
-                tile("Hostel & passes", Glass.IC_HOME, v -> jump(hostel)));
+        boolean savedDays = hasSavedClassAttendance();
+        boolean savedHostel = hasSavedHostel();
+        tilePair(list, tile("Attendance", Glass.IC_ATTENDANCE, v -> {
+                    if (savedDays) jump(classes);
+                    else a.openCampusBrowser(ATTENDANCE_PAGE);
+                }),
+                tile("Hostel & passes", Glass.IC_HOME, v -> {
+                    if (savedHostel) jump(hostel);
+                    else a.openCampusBrowser(HOSTEL_PAGE);
+                }));
+        tilePair(list, tile("Timetable", Glass.IC_CLOCK, v -> a.openCampusBrowser(MainActivity.TIMETABLE_URL)),
+                tile("Marks", Glass.IC_GRAPH, v -> a.openCampusBrowser(MainActivity.MARKS_URL)));
         tilePair(list, tile("Saved pages", Glass.IC_FILE, v -> jump(pages)),
                 tile("Offline files", Glass.IC_DOWNLOAD, v -> OfflineFiles.show(a)));
         tilePair(list, tile("Academics", Glass.IC_BOOK, v -> AcademicDashboard.show(a)),
@@ -550,6 +562,23 @@ final class CampusTab {
     }
 
     // ------------------------------------------------------------------------------------------ class attendance
+
+    private boolean hasSavedClassAttendance() {
+        String scope = CampusStore.scope(p);
+        return !CampusStore.records(p.getString("campus_day" + scope, null)).isEmpty()
+                || !CampusStore.records(p.getString("campus_monthly" + scope, null)).isEmpty()
+                || p.contains(DAY_MONTH + scope);
+    }
+
+    private boolean hasSavedHostel() {
+        try {
+            JSONObject h = new JSONObject(p.getString("campus_hostel", "{}"));
+            if (h.optJSONObject("info") != null && h.optJSONObject("info").length() > 0) return true;
+            if (!h.optString("homePass", "").isEmpty()) return true;
+        } catch (Exception ignored) { }
+        return !CampusStore.records(p.getString("campus_hostel_att", null)).isEmpty()
+                || !CampusStore.records(p.getString("campus_passes", null)).isEmpty();
+    }
 
     private void classAttendance(LinearLayout list) {
         String scope = CampusStore.scope(p);
