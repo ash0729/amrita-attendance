@@ -56,13 +56,16 @@ Attendance
 
 - Sign in through the in-app Firefox browser, then tap **Use attendance · [term]** to save the table in the app.
 - One card per course: percentage, classes attended out of total, absences.
+- Courses below the attendance target sit at the top. Search by name or code, or filter to **Below target**.
 - A ring for overall attendance, and a tick at 75% on every bar.
 - Tells you "Can miss 5 more classes" or "Attend next 3 classes to reach 75%". It uses present plus duty leave over total, which is how the portal gets its own percentage (I checked every course).
+- First launch walks through sign-in in three steps. If a refresh fails, saved numbers stay on screen with a retry and a Chrome or Edge fallback.
+- Home and Campus open the portal timetable and mark list in the in-app browser. Passes and leave are still filed only on the official form.
 - Choose **Default semester** to keep a term selected across restarts and refreshes. Use **Current semester (automatic)** to follow the current term again.
 - The day-wise month selection is saved per semester and per local profile, and restored after a restart or a background refresh. Choosing a month with no records keeps that month selected and shows an empty state instead of jumping to another month.
 - Keeps the last attendance table available offline. When you open the app or return from myAmrita, it tries to refresh the current term in the background.
 - Tap Refresh to open the in-app browser when the portal needs you to sign in again.
-- The Campus tab can open the official myAmrita app.
+- The Campus tab can open the official myAmrita app. Empty Attendance and Hostel tiles open those portal pages instead of scrolling to a blank section.
 
 App browser
 

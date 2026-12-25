@@ -89,6 +89,10 @@ public class PreviewTest {
             MainActivity a = controller.get();
             View root = a.findViewById(android.R.id.content);
             shot(root, mode + "-welcome");
+            assertNotNull(find(root, "Attendance"));
+            assertTrue(find(root, "Save your attendance") != null || find(root, "You’re offline") != null);
+            assertNotNull(find(root, "Timetable"));
+            assertNotNull(find(root, "Marks"));
             a.loadingAttendance();
             shot(root, mode + "-loading");
             JSONArray rows = new JSONArray();
@@ -131,11 +135,13 @@ public class PreviewTest {
             frame.recycle();
             assertFalse(pull.isRefreshing());
             assertNotNull(find(root, "Offline · Reconnect to refresh"));
-            assertNotNull(find(root, "View all"));
-            assertTrue(find(root, "View all").performClick());
             assertNotNull(find(root, "Laboratory"));
-            assertTrue(find(root, "Show less").performClick());
-            assertNull(find(root, "Laboratory"));
+            assertNotNull(findHint(root, "Search courses"));
+            click(root, "Below target · 1");
+            assertNotNull(find(root, "Laboratory"));
+            assertNull(find(root, "Design Studio"));
+            click(root, "All");
+            assertNotNull(find(root, "Design Studio"));
             assertNotNull(find(root, "90.0%"));
             AcademicDashboard.resources(a);
             assertNull(find(root, "All"));
@@ -245,6 +251,16 @@ public class PreviewTest {
         if (view instanceof TextView t && t.getText().toString().equals(text)) return t;
         if (view instanceof ViewGroup group) for (int i = 0; i < group.getChildCount(); i++) {
             TextView result = find(group.getChildAt(i), text);
+            if (result != null) return result;
+        }
+        return null;
+    }
+
+    private TextView findHint(View view, String hint) {
+        if (view.getVisibility() != View.VISIBLE) return null;
+        if (view instanceof TextView t && hint.equals(String.valueOf(t.getHint()))) return t;
+        if (view instanceof ViewGroup group) for (int i = 0; i < group.getChildCount(); i++) {
+            TextView result = findHint(group.getChildAt(i), hint);
             if (result != null) return result;
         }
         return null;
