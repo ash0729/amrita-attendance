@@ -59,33 +59,71 @@ public final class AppUpdater {
 
     void check() {
         if (worker != null || installerOpen) return;
-        run("Checking for updates…", "Couldn’t check for updates", 0, () -> {
-            PackageInfo installed = packageManager().getPackageInfo(activity.getPackageName(), 0);
-            if (apk.lastModified() <= installed.lastUpdateTime) apk.delete();
-            JSONObject latest = new JSONObject(readLatest());
-            String tag = latest.getString("tag_name");
-            if (!UpdateRelease.newer(tag, installed.versionName)) return null;
-            JSONArray assets = latest.getJSONArray("assets");
-            for (int i = 0; i < assets.length(); i++) {
-                JSONObject asset = assets.getJSONObject(i);
-                if (UpdateRelease.APK.equals(asset.optString("name")) && "uploaded".equals(asset.optString("state"))) {
-                    return UpdateRelease.fromAsset(tag, asset.getString("browser_download_url"),
-                            asset.getLong("size"), asset.isNull("digest") ? "" : asset.optString("digest"));
-                }
-            }
-            throw new IOException("The latest release is missing its APK");
-        }, update -> {
+        run("Checking for updates…", "Couldn’t check for updates", 0, this::findUpdate, update -> {
             if (update == null) {
                 dialog(new AlertDialog.Builder(activity).setMessage(R.string.update_current));
                 return;
             }
-            show(new AlertDialog.Builder(activity)
-                    .setTitle(activity.getString(R.string.update_available, update.version()))
-                    .setMessage(activity.getString(R.string.update_download_size,
-                            android.text.format.Formatter.formatFileSize(activity, update.size())))
-                    .setPositiveButton(R.string.update_download, (d, w) -> download(update))
-                    .setNegativeButton(android.R.string.cancel, null));
+            offer(update, false);
         });
+    }
+
+    /** Looks for a newer release without a progress dialog, and pops up only when one exists. */
+    void checkQuiet() {
+        if (worker != null || installerOpen || !resumed) return;
+        android.content.SharedPreferences prefs = activity.getSharedPreferences("theme", 0);
+        long now = System.currentTimeMillis();
+        if (now - prefs.getLong("update.lastQuiet", 0) < 6L * 60 * 60 * 1000) return;
+        worker = new Thread(() -> {
+            UpdateRelease update = null;
+            boolean checked = false;
+            try { update = findUpdate(); checked = true; }
+            catch (Exception ignored) { }
+            UpdateRelease found = update;
+            boolean ok = checked;
+            activity.runOnUiThread(() -> {
+                worker = null;
+                if (ok) prefs.edit().putLong("update.lastQuiet", System.currentTimeMillis()).apply();
+                if (activity.isDestroyed() || activity.isFinishing() || found == null) return;
+                android.content.SharedPreferences store = activity.getSharedPreferences("theme", 0);
+                if (found.version().equals(store.getString("update.snooze.tag", ""))
+                        && System.currentTimeMillis() - store.getLong("update.snooze.at", 0) < 24L * 60 * 60 * 1000)
+                    return;
+                offer(found, true);
+            });
+        }, "app-update-quiet");
+        worker.start();
+    }
+
+    private UpdateRelease findUpdate() throws Exception {
+        PackageInfo installed = packageManager().getPackageInfo(activity.getPackageName(), 0);
+        if (apk.lastModified() <= installed.lastUpdateTime) apk.delete();
+        JSONObject latest = new JSONObject(readLatest());
+        String tag = latest.getString("tag_name");
+        if (!UpdateRelease.newer(tag, installed.versionName)) return null;
+        JSONArray assets = latest.getJSONArray("assets");
+        for (int i = 0; i < assets.length(); i++) {
+            JSONObject asset = assets.getJSONObject(i);
+            if (UpdateRelease.APK.equals(asset.optString("name")) && "uploaded".equals(asset.optString("state"))) {
+                return UpdateRelease.fromAsset(tag, asset.getString("browser_download_url"),
+                        asset.getLong("size"), asset.isNull("digest") ? "" : asset.optString("digest"));
+            }
+        }
+        throw new IOException("The latest release is missing its APK");
+    }
+
+    private void offer(UpdateRelease update, boolean quiet) {
+        AlertDialog.Builder builder = new AlertDialog.Builder(activity)
+                .setTitle(activity.getString(R.string.update_available, update.version()))
+                .setMessage(activity.getString(R.string.update_download_size,
+                        android.text.format.Formatter.formatFileSize(activity, update.size())))
+                .setPositiveButton(R.string.update_download, (d, w) -> download(update))
+                .setNegativeButton(quiet ? "Later" : activity.getString(android.R.string.cancel), (d, w) -> {
+                    if (quiet) activity.getSharedPreferences("theme", 0).edit()
+                            .putString("update.snooze.tag", update.version())
+                            .putLong("update.snooze.at", System.currentTimeMillis()).apply();
+                });
+        show(builder);
     }
 
     private void download(UpdateRelease update) {

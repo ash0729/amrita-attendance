@@ -33,8 +33,8 @@ final class ThemeColors {
     // Foreground accents and filled surfaces have different contrast requirements.
     record Palette(int base, int card, int control, int edge, int ink, int muted,
                    int good, int warn, int bad) {}
-    static final Palette NIGHT = new Palette(0xFF0B0B0C, 0xFF19181A, 0xFF252326, 0xFF403B40,
-            0xFFFAF9F7, 0xFFC0B9BE, 0xFF78DEAD, 0xFFFFCC76, 0xFFFF9393);
+    static final Palette NIGHT = new Palette(0xFF000000, 0xFF121212, 0xFF1C1C1C, 0xFF2A2A2A,
+            0xFFF5F5F5, 0xFFB3B3B3, 0xFF78DEAD, 0xFFFFCC76, 0xFFFF9393);
     static final Palette DAY = new Palette(0xFFFAF9F7, 0xFFFFFFFF, 0xFFF3F0EF, 0xFFDED9D8,
             0xFF19171A, 0xFF5F585C, 0xFF11633F, 0xFF824600, 0xFFA41F32);
     static final int PAPER = 0xFFFFFFFF;

@@ -382,7 +382,7 @@
   // ---------------------------------------------------------------- phone view
 
   const CSS = `
-html.aamr-phone body { background: #eef0f7 !important; }
+html.aamr-phone body { background: var(--ec-base, #ffffff) !important; }
 html.aamr-phone .aamr-hide { display: none !important; }
 /* No empty bands above the semester box: AUMS wraps the form in .row > .col-md-12 > .reg > .portlet (padding, margins,
    a white bordered box). In the phone view those wrappers are flat; the cards below are the boxes. */
@@ -402,28 +402,28 @@ html.aamr-phone #htmlPageTopContainer_selectStep#htmlPageTopContainer_selectStep
   box-sizing: border-box !important; width: 100% !important; height: 48px !important; min-height: 48px !important;
   clip: auto !important; clip-path: none !important; overflow: visible !important; opacity: 1 !important;
   margin: 0 !important; padding: 10px 12px !important; font: 16px system-ui, -apple-system, "Segoe UI", sans-serif !important;
-  color: #1d1f2b !important; background: #ffffff !important; border: 1px solid #e6e8f0 !important; border-radius: 16px !important;
+  color: var(--ec-ink, #1d1f2b) !important; background: var(--ec-card, #ffffff) !important; border: 1px solid var(--ec-edge, #e6e8f0) !important; border-radius: 8px !important;
   box-shadow: 0 1px 4px rgba(30,40,90,.07) !important; color-scheme: light; }
 html.aamr-phone #htmlPageTopContainer_selectStep + .select2-container { display: none !important; }
 #aamr-view { box-sizing: border-box; max-width: 100%; margin: 0; padding: 0 0 16px; font: 16px/1.4 system-ui, -apple-system, "Segoe UI", sans-serif;
-  color: #1d1f2b; color-scheme: light; overflow-wrap: break-word; }
+  color: var(--ec-ink, #1d1f2b); color-scheme: var(--ec-scheme, light); overflow-wrap: break-word; }
 #aamr-view * { box-sizing: border-box; max-width: 100%; overflow-wrap: break-word; hyphens: auto; }
 #aamr-view p { margin: 0; }
 #aamr-view .aamr-h { margin: 16px 0 10px; font-size: 20px; font-weight: 600; color: var(--aamx-accent); }
-#aamr-view .aamr-box { margin: 0 0 10px; padding: 14px 16px; border-radius: 16px; background: #ffffff; color: #1d1f2b;
-  box-shadow: 0 1px 4px rgba(30,40,90,.07); }
+#aamr-view .aamr-box { margin: 0 0 10px; padding: 14px 0; border-radius: 0; background: transparent; color: var(--ec-ink, #1d1f2b);
+  border-bottom: 1px solid var(--ec-edge, #e6e8f0); box-shadow: none; }
 #aamr-view .aamr-note { color: #6b6f80; }
 #aamr-view .aamr-name { font-size: 16px; font-weight: 600; color: var(--aamx-accent); }
 #aamr-view .aamr-meta { margin-top: 4px; font-size: 14px; color: #6b6f80; }
 #aamr-view .aamr-row { display: flex; align-items: center; justify-content: space-between; gap: 12px; }
 #aamr-view .aamr-main { min-width: 0; flex: 1 1 auto; }
-#aamr-view .aamr-grade { flex: 0 0 auto; font-size: 22px; font-weight: 600; color: #1d1f2b; }
+#aamr-view .aamr-grade { flex: 0 0 auto; font-size: 22px; font-weight: 600; color: var(--ec-ink, #1d1f2b); }
 #aamr-view .aamr-sum, #aamr-view .aamr-total { font-size: 16px; font-weight: 600; }
 #aamr-view .aamr-exam { display: flex; justify-content: space-between; align-items: baseline; gap: 12px; margin-top: 8px; font-size: 15px; }
 #aamr-view .aamr-exam-value { flex: 0 0 auto; text-align: right; font-weight: 600; }
 #aamr-view .aamr-exam-value.aamr-np { color: #6b6f80; font-weight: 500; }
 #aamr-fetch-all { display: block; margin: 10px auto 0; padding: 10px 18px; border: 0; border-radius: 16px;
-  background: #ffffff; color: var(--aamx-accent, #b0103f); color-scheme: light; cursor: pointer;
+  background: var(--ec-card, #ffffff); color: var(--aamx-accent, #b0103f); color-scheme: var(--ec-scheme, light); cursor: pointer;
   font: 600 14px system-ui, -apple-system, "Segoe UI", sans-serif; box-shadow: 0 1px 4px rgba(30,40,90,.07); }
 #aamr-fetch-all:disabled { opacity: .55; cursor: default; }
 `;
@@ -630,7 +630,7 @@ html.aamr-phone #htmlPageTopContainer_selectStep + .select2-container { display:
       node.setAttribute('role', 'status');
       node.style.cssText = 'position:fixed;left:50%;bottom:8px;transform:translateX(-50%);z-index:2147483647;max-width:calc(100% - 16px);'
         + 'box-sizing:border-box;margin:0;padding:6px 12px;border-radius:16px;font:14px/1.3 system-ui,sans-serif;'
-        + 'background:#ffffff;color:#1d1f2b;color-scheme:light;box-shadow:0 1px 4px rgba(30,40,90,.07);'
+        + 'background:var(--ec-card,#ffffff);color:var(--ec-ink,#1d1f2b);color-scheme:var(--ec-scheme,light);box-shadow:none;border:1px solid var(--ec-edge,#e6e8f0);'
         + 'overflow-wrap:anywhere;pointer-events:none;transition:opacity .4s;';
       (document.body || document.documentElement).appendChild(node);
     }

@@ -126,7 +126,7 @@ final class AcademicDashboard {
         body.addView(bar);
         if (course != null) {
             if (!course.credits.isEmpty()) {
-                TextView credits = a.pill(course.credits + " credits", ACCENT, 0);
+                TextView credits = a.text(course.credits + " credits", Glass.META, DIM, true);
                 int space = pageWidth() - a.dp(Glass.TARGET + Glass.GAP);
                 credits.measure(0, 0);
                 label.measure(0, 0);
@@ -242,8 +242,6 @@ final class AcademicDashboard {
         selected = "";
         page("Academics", null);
         LinearLayout overview = a.hero("Upcoming & overdue");
-        overview.addView(a.text(AcademicProfile.online(a) ? "Saved on this phone · open AUMS to refresh"
-                : "Offline · saved on this phone", Glass.CAPTION, ON_SEL, false));
         body.addView(overview);
         int count = 0;
         for (AcademicStudy.Item i : items) {
@@ -267,8 +265,7 @@ final class AcademicDashboard {
         action(body, "Offline files", () -> OfflineFiles.show(a));
         attendance();
         if (courses.isEmpty()) {
-            heading("Save your courses");
-            note("Open AUMS and visit Registration, Grades, Marks or your course sites. Saved details are available here offline.");
+            heading("Courses");
         } else {
             String previous = "";
             for (Course c : courses.values()) {
@@ -291,8 +288,7 @@ final class AcademicDashboard {
         if (json == null) return;
         try {
             JSONObject saved = new JSONObject(json);
-            if (term.isEmpty() ? !MainActivity.currentTermName().equals(saved.optString("term").trim())
-                    : !term.equals(AttendanceRefresh.selectedTermId(saved))) return;
+            if (!term.isEmpty() && !term.equals(AttendanceRefresh.selectedTermId(saved))) return;
             JSONArray rows = MainActivity.parse(saved.getJSONArray("rows"));
             boolean first = true;
             for (int i = 0; i < rows.length(); i++) {
@@ -324,7 +320,7 @@ final class AcademicDashboard {
                 body.addView(a.attendanceHero("Attendance", row.optInt("attended"), row.optInt("total"),
                         row.optInt("absent"), row.optInt("leave")));
             } else {
-                note("Attendance is saved separately by semester. Check the term on Home.");
+                note("No attendance for this term");
                 action(body, "View attendance", () -> a.setTab(POS_ATTENDANCE));
             }
         } else if (tab == 1) {
@@ -480,8 +476,7 @@ final class AcademicDashboard {
             if (courses.containsKey(item.courseId)) available.add(item);
         }
         if (available.isEmpty()) {
-            note(c == null ? "No saved materials yet. Open a course in AUMS to save its resources."
-                    : "Nothing saved for this course yet. Add a note, assignment or resource on this device.");
+            note(c == null ? "No saved materials yet" : "Nothing saved yet");
         }
         if (c != null) {
             String[] options = {"Assignment", "Note", "Resource"};
@@ -501,9 +496,8 @@ final class AcademicDashboard {
                 resourceRow(owner, item, c == null || owner != c);
                 count++;
             }
-            if (count == 0) note("No matching items. Choose All to see every saved item.");
+            if (count == 0) note("Nothing saved yet");
         }
-        note("Portal entries reflect pages you visited. Downloads require a connection.");
         action(body, "Offline files", () -> OfflineFiles.show(a));
         if (c == null) portal(null);
         scroll.post(() -> scroll.scrollTo(0, 0));

@@ -211,10 +211,23 @@ test('pageKind classifies the AUMS and Sakai page shapes', () => {
   assert.equal(Core.pageKind(at('/portal/site/~fake.user'), {}), 'portal-home');
   assert.equal(Core.pageKind(at('/portal/site/1001'), {}), 'course');
   assert.equal(Core.pageKind(at('/portal/site/1001/page/p1'), {}), 'course');
-  assert.equal(Core.pageKind(at('/portal/site/1001/tool/rsc-1001'), {}), 'other');
+  assert.equal(Core.pageKind(at('/portal/site/1001/tool/rsc-1001'), {}), 'tool');
+  assert.equal(Core.pageKind(at('/portal/site/1001/tool-reset/asn-1001'), {}), 'tool');
+  assert.equal(Core.pageKind(at('/portal/site/1001/page/p1/tool/asn-1001'), {}), 'tool');
   assert.equal(Core.pageKind(at('/portal/site/1001/tool/rsc-1001'), { hasShowForm: true, hasCollectionInput: true }), 'resources');
-  assert.equal(Core.pageKind(at('/portal/site/1001/tool/rsc-1001'), { hasShowForm: true, hasCollectionInput: false }), 'other');
+  assert.equal(Core.pageKind(at('/portal/site/1001/tool/rsc-1001'), { hasShowForm: true, hasCollectionInput: false }), 'tool');
   assert.equal(Core.pageKind(at('/unknown'), {}), 'other');
+});
+
+test('courseHomePath is the site root for course and tool URLs', () => {
+  assert.equal(Core.courseHomePath('/portal/site/1001'), '/portal/site/1001');
+  assert.equal(Core.courseHomePath('/portal/site/1001/tool/asn-1001'), '/portal/site/1001');
+  assert.equal(Core.courseHomePath('/portal/site/1001/tool-reset/asn-1001'), '/portal/site/1001');
+  assert.equal(Core.courseHomePath('/portal/site/1001/page/p1'), '/portal/site/1001');
+  assert.equal(Core.courseHomePath('/portal/site/~fake.user'), null);
+  assert.equal(Core.courseHomePath('/portal/site/%7Efake.user/tool/x'), null);
+  assert.equal(Core.courseHomePath('/portal'), null);
+  assert.equal(Core.courseHomePath('/aums/Jsp/Core_Common/index.jsp'), null);
 });
 
 test('shouldReloadFrame reloads a same-origin frame that shows a Document Expired page', () => {

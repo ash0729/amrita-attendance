@@ -36,9 +36,9 @@ final class Glass {
     static final int PAGE_WIDTH = 620, PAGE_TITLE = 26, RULE = 2;
     static final int META = 12, CAPTION = 13, LABEL = 14, BODY = 15, LEAD = 16,
             SECTION = 18, HERO = 22, DISPLAY = 34, NUMBER = 42;
-    static final int PRESS_MS = 80, ENTER_MS = 160;
+    static final int PRESS_MS = 90, ENTER_MS = 220;
     private static final DecelerateInterpolator EASE = new DecelerateInterpolator();
-    static final float RADIUS_CARD = 18, RADIUS_SHEET = 20, RADIUS_CONTROL = 12, RADIUS_TAG = 8, RADIUS_PILL = 99;
+    static final float RADIUS_CARD = 16, RADIUS_SHEET = 20, RADIUS_CONTROL = 12, RADIUS_TAG = 8, RADIUS_PILL = 18;
 
     static boolean narrow(Context c) {
         android.content.res.Configuration config = c.getResources().getConfiguration();
@@ -59,7 +59,7 @@ final class Glass {
     static Typeface display(Context c) { return c.getResources().getFont(R.font.dm_serif_display); }
 
     static void heading(TextView view, int size) {
-        view.setTypeface(display(view.getContext()));
+        view.setTypeface(semibold());
         view.setTextSize(size);
         view.setLineSpacing(0, 1);
         if (Build.VERSION.SDK_INT >= 28) view.setAccessibilityHeading(true);
@@ -112,7 +112,7 @@ final class Glass {
     }
 
     static Drawable surface(Context c, float radius) { return shape(c, radius, palette.control(), palette.edge()); }
-    static Drawable card(Context c, float radius) { return shape(c, radius, palette.card(), palette.edge()); }
+    static Drawable card(Context c, float radius) { return shape(c, radius, palette.card(), palette.card()); }
     static Drawable selected(Context c, float radius) { return shape(c, radius, fill, fill); }
     static Drawable paper(Context c) { return shape(c, RADIUS_CONTROL, ThemeColors.PAPER, ThemeColors.PAPER); }
     static Drawable input(Context c) { return surface(c, RADIUS_CONTROL); }
@@ -342,8 +342,8 @@ final class Glass {
         parent.setAlpha(1f);
         parent.setTranslationY(0);
         if (!android.animation.ValueAnimator.areAnimatorsEnabled()) return;
-        parent.setTranslationY(dp(parent.getContext(), XS));
-        parent.setAlpha(0.9f);
+        parent.setTranslationY(dp(parent.getContext(), GAP));
+        parent.setAlpha(0.86f);
         parent.animate().alpha(1f).translationY(0).setDuration(ENTER_MS).setInterpolator(EASE).start();
     }
 
@@ -428,7 +428,7 @@ final class Glass {
     static FrameLayout iconButton(Context c, int kind, int color, String description, View.OnClickListener onClick) {
         FrameLayout btn = new FrameLayout(c);
         btn.setContentDescription(description);
-        btn.setBackground(surface(c, RADIUS_CONTROL));
+        btn.setBackground(null);
         IconView iv = new IconView(c, kind, color, 19);
         FrameLayout.LayoutParams lp = new FrameLayout.LayoutParams(dp(c, Glass.ROOM), dp(c, Glass.ROOM), Gravity.CENTER);
         btn.addView(iv, lp);
@@ -437,34 +437,42 @@ final class Glass {
         return btn;
     }
 
+    static void setIcon(FrameLayout button, int kind, int color, String description) {
+        button.setContentDescription(description);
+        button.removeAllViews();
+        IconView iv = new IconView(button.getContext(), kind, color, 19);
+        button.addView(iv, new FrameLayout.LayoutParams(dp(button.getContext(), ROOM), dp(button.getContext(), ROOM), Gravity.CENTER));
+    }
+
     /**
-     * Clean docked bottom navigation bar with a subtle top hairline and soft active pill indicator.
-     * Avoids floating over scrolled content and clipping cards behind rounded corners.
+     * Floating dock inspired by media apps: rounded bar, selected icon in a soft well.
      */
     static final class NavBar extends LinearLayout {
         private final LinearLayout row;
-        private final View divider;
         private final java.util.List<LinearLayout> indicators = new java.util.ArrayList<>();
+        private final java.util.List<FrameLayout> wells = new java.util.ArrayList<>();
         private final java.util.List<IconView> icons = new java.util.ArrayList<>();
         private final java.util.List<TextView> labels = new java.util.ArrayList<>();
 
         NavBar(Context c) {
             super(c);
             setOrientation(VERTICAL);
-            setBackgroundColor(palette.card());
-            divider = new View(c);
-            divider.setBackgroundColor(palette.edge());
-            addView(divider, new LayoutParams(-1, 1));
+            setBackgroundColor(palette.base());
+            setPadding(dp(c, INSET), dp(c, GAP), dp(c, INSET), dp(c, GAP));
             row = new LinearLayout(c);
             row.setOrientation(HORIZONTAL);
             row.setBaselineAligned(false);
-            row.setPadding(dp(c, Glass.GAP), dp(c, TRACK), dp(c, Glass.GAP), dp(c, TRACK));
+            row.setPadding(dp(c, GAP), dp(c, GAP), dp(c, GAP), dp(c, GAP));
+            GradientDrawable dock = new GradientDrawable();
+            dock.setColor(palette.card());
+            dock.setCornerRadius(dp(c, 28));
+            row.setBackground(dock);
             addView(row, new LayoutParams(-1, -2));
         }
 
         void setBottomInset(int bottomPx) {
             Context c = getContext();
-            row.setPadding(dp(c, Glass.GAP), dp(c, TRACK), dp(c, Glass.GAP), dp(c, TRACK) + bottomPx);
+            setPadding(dp(c, INSET), dp(c, GAP), dp(c, INSET), dp(c, GAP) + bottomPx);
         }
 
         void add(String label, int kind, View.OnClickListener onClick) {
@@ -474,10 +482,10 @@ final class Glass {
             item.setGravity(Gravity.CENTER);
             item.setPadding(0, dp(c, Glass.XS), 0, dp(c, Glass.XS));
 
-            FrameLayout pill = new FrameLayout(c);
+            FrameLayout well = new FrameLayout(c);
             IconView icon = new IconView(c, kind, MainActivity.DIM, 20);
-            pill.addView(icon, new FrameLayout.LayoutParams(dp(c, Glass.ROOM), dp(c, Glass.ROOM), Gravity.CENTER));
-            item.addView(pill, new LinearLayout.LayoutParams(dp(c, 40), dp(c, 28)));
+            well.addView(icon, new FrameLayout.LayoutParams(dp(c, Glass.ROOM), dp(c, Glass.ROOM), Gravity.CENTER));
+            item.addView(well, new LinearLayout.LayoutParams(dp(c, 40), dp(c, 32)));
 
             TextView t = new TextView(c);
             t.setText(label);
@@ -497,6 +505,7 @@ final class Glass {
             pressable(item);
             row.addView(item, new LinearLayout.LayoutParams(0, -1, 1));
             indicators.add(item);
+            wells.add(well);
             icons.add(icon);
             labels.add(t);
         }
@@ -505,7 +514,7 @@ final class Glass {
             Context c = getContext();
             for (int k = 0; k < labels.size(); k++) {
                 boolean active = k == i;
-                int color = active ? ThemeColors.PAPER : MainActivity.DIM;
+                int color = active ? MainActivity.ACCENT : MainActivity.DIM;
                 LinearLayout item = indicators.get(k);
                 boolean compact = c.getResources().getConfiguration().screenWidthDp
                         / c.getResources().getConfiguration().fontScale < 210;
@@ -517,7 +526,17 @@ final class Glass {
                 labels.get(k).setTextColor(color);
                 labels.get(k).setTypeface(active ? semibold() : medium());
                 icons.get(k).setColor(color);
-                indicators.get(k).setBackground(active ? selected(c, RADIUS_SHEET) : null);
+                FrameLayout well = wells.get(k);
+                if (active) {
+                    GradientDrawable fillWell = new GradientDrawable();
+                    fillWell.setShape(GradientDrawable.OVAL);
+                    fillWell.setColor(withAlpha(MainActivity.ACCENT, 56));
+                    well.setBackground(fillWell);
+                    well.animate().scaleX(1.06f).scaleY(1.06f).setDuration(ENTER_MS).setInterpolator(EASE).start();
+                } else {
+                    well.setBackground(null);
+                    well.animate().scaleX(1f).scaleY(1f).setDuration(ENTER_MS).setInterpolator(EASE).start();
+                }
             }
         }
     }

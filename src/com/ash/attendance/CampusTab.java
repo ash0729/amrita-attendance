@@ -46,6 +46,7 @@ import java.util.TreeSet;
 /** The Campus tab: imported day attendance, hostel details, passes, and AUMS records. */
 final class CampusTab {
     static final String PORTAL = "https://" + MainActivity.HOST + "/";
+    static final String HOSTEL_PAGE = "https://" + MainActivity.HOST + "/hostel/index";
     static final String AUMS_ENTRY = "https://aumscb.amrita.edu/aums/Jsp/Core_Common/index.jsp?task=off";
     static final String AUMS_DIRECTORY = "https://www.amrita.edu/aums/";
     private static final String DAY_MONTH = "campus.day.month";
@@ -74,9 +75,9 @@ final class CampusTab {
     void render() {
         LinearLayout list = a.list;
         list.removeAllViews();
-        a.setTitle(aumsView ? "AUMS" : "Campus Hub");
+        a.setTitle(aumsView ? "AUMS" : "Campus");
         String offline = AcademicProfile.online(a) ? "" : "Offline · ";
-        a.status.setText(offline + (aumsView ? "Coimbatore · " + AcademicProfile.label(a) : "Student services and saved pages"));
+        a.setStatus(offline + (aumsView ? AcademicProfile.label(a) : ""));
         if (aumsView) aums(list);
         else hub(list);
     }
@@ -84,18 +85,23 @@ final class CampusTab {
     void refresh() { a.openCampusBrowser(aumsView ? AUMS_ENTRY : PORTAL); }
 
     private void hub(LinearLayout list) {
-        list.addView(a.heroLink("Open student portal", "Tap “Use this page” in the browser to keep a copy here.",
-                v -> a.openCampusBrowser(PORTAL)));
+        list.addView(a.link(Glass.IC_LINK, "Student portal", "", v -> a.openCampusBrowser(PORTAL)));
         LinearLayout classes = section(), hostel = section(), pages = section();
         classAttendance(classes);
         hostel(hostel);
         generic(pages);
-        tilePair(list, tile("Attendance", Glass.IC_ATTENDANCE, v -> jump(classes)),
-                tile("Hostel & passes", Glass.IC_HOME, v -> jump(hostel)));
-        tilePair(list, tile("Saved pages", Glass.IC_FILE, v -> jump(pages)),
-                tile("Offline files", Glass.IC_DOWNLOAD, v -> OfflineFiles.show(a)));
-        tilePair(list, tile("Academics", Glass.IC_BOOK, v -> AcademicDashboard.show(a)),
-                tile("Feedback", Glass.IC_FEEDBACK, v -> a.setTab(MainActivity.POS_FEEDBACK)));
+        boolean savedDays = hasSavedClassAttendance();
+        boolean savedHostel = hasSavedHostel();
+        list.addView(a.link(Glass.IC_ATTENDANCE, "Day attendance", savedDays ? "Saved" : "",
+                v -> { if (savedDays) jump(classes); else a.openCampusBrowser(a.absentPortalUrl()); }));
+        list.addView(a.link(Glass.IC_HOME, "Hostel and passes", savedHostel ? "Saved" : "",
+                v -> { if (savedHostel) jump(hostel); else a.openCampusBrowser(HOSTEL_PAGE); }));
+        list.addView(a.link(Glass.IC_CLOCK, "Timetable", "", v -> PlannerPages.timetable(a)));
+        list.addView(a.link(Glass.IC_GRAPH, "Marks", "", v -> PlannerPages.marks(a)));
+        list.addView(a.link(Glass.IC_FILE, "Saved pages", "", v -> jump(pages)));
+        list.addView(a.link(Glass.IC_DOWNLOAD, "Offline files", "", v -> OfflineFiles.show(a)));
+        list.addView(a.link(Glass.IC_BOOK, "Academics", "", v -> AcademicDashboard.show(a)));
+        list.addView(a.link(Glass.IC_FEEDBACK, "Feedback", "", v -> a.setTab(MainActivity.POS_FEEDBACK)));
         list.addView(classes);
         list.addView(hostel);
         filePass(list);
@@ -143,23 +149,21 @@ final class CampusTab {
     private void aums(LinearLayout list) {
         JSONObject records = AumsStore.load(a);
         list.addView(aumsCgpa(records));
+        list.addView(button("Open Coimbatore AUMS", true, v -> refresh()), gap(Glass.PAD));
         LinearLayout history = section();
         history.addView(header("Saved records", null));
         aumsRecords(history, records);
+        list.addView(history);
         String chosen = p.getString("attendance.term.name", "");
         list.addView(a.link(Glass.IC_ATTENDANCE, chosen.isEmpty() ? "Current Semester" : "Selected Semester",
-                chosen.isEmpty() ? "Attendance and semester selection" : AcademicFormat.term(chosen),
+                chosen.isEmpty() ? "" : AcademicFormat.term(chosen),
                 v -> a.setTab(MainActivity.POS_ATTENDANCE)));
-        list.addView(a.link(Glass.IC_CLOCK, "Academic History", "Saved registrations and semesters", v -> jump(history)));
-        list.addView(a.link(Glass.IC_GRAPH, "Grades & Results", "View saved marks and course details", v -> AcademicDashboard.show(a)));
+        list.addView(a.link(Glass.IC_GRAPH, "Grades & Results", "", v -> AcademicDashboard.show(a)));
+        list.addView(a.link(Glass.IC_FILE, "Notes & Resources", "", v -> AcademicDashboard.resources(a)));
         list.addView(a.link(Glass.IC_PERSON, "Student profile", AcademicProfile.label(a), v -> AcademicProfile.choose(a)));
-        list.addView(a.link(Glass.IC_FILE, "Notes & Resources", "Study materials and personal notes", v -> AcademicDashboard.resources(a)));
-        list.addView(button("Open Coimbatore AUMS", true, v -> refresh()), gap(Glass.PAD));
-        list.addView(secondaryCompact("Academic dashboard", v -> AcademicDashboard.show(a)), gap(Glass.GAP));
         list.addView(secondaryCompact("Course catalog", v -> showCourseCatalog()), gap(Glass.GAP));
-        list.addView(secondaryCompact("External browser", v -> openInBrowser(AUMS_ENTRY)), gap(Glass.GAP));
+        list.addView(secondaryCompact("Open in Chrome or Edge", v -> openInBrowser(AUMS_ENTRY)), gap(Glass.GAP));
         list.addView(secondaryCompact("Other campuses", v -> a.openCampusBrowser(AUMS_DIRECTORY)), gap(Glass.GAP));
-        list.addView(history);
         if (LoginVault.has(a)) list.addView(forgetLogin());
     }
 
@@ -169,8 +173,6 @@ final class CampusTab {
 
     private View forgetLogin() {
         LinearLayout c = a.card();
-        c.addView(a.text("Saved AUMS sign-in is encrypted on this device and filled when signing in.",
-                Glass.CAPTION, MainActivity.DIM, false));
         TextView forget = a.text("Forget saved sign-in", Glass.CAPTION, MainActivity.BAD, true);
         forget.setGravity(Gravity.CENTER);
         forget.setMinHeight(a.dp(Glass.TARGET));
@@ -201,11 +203,7 @@ final class CampusTab {
         Collections.sort(keys, (x, y) -> Integer.compare(order(y), order(x)));
         if (keys.isEmpty()) {
             LinearLayout empty = a.card();
-            empty.addView(a.text("No AUMS records saved yet", Glass.BODY, MainActivity.TXT, true));
-            TextView sub = a.text("Open Grades, Marks or Registration inside AUMS to save semesters locally.",
-                    Glass.CAPTION, MainActivity.DIM, false);
-            sub.setPadding(0, a.dp(Glass.XS), 0, 0);
-            empty.addView(sub);
+            empty.addView(a.text("No saved records", Glass.BODY, MainActivity.TXT, true));
             empty.addView(button("Open CGPA calculator", false, v -> CgpaDialog.show(a)), gap(Glass.PAD));
             list.addView(empty);
         } else {
@@ -227,7 +225,6 @@ final class CampusTab {
         c.addView(score, gap(Glass.XS));
         long at = root.optLong("cgpaAt", 0);
         if (published && at > 0) c.addView(a.text("Updated " + ago(at), Glass.CAPTION, MainActivity.ON_SEL, false));
-        else if (!published) c.addView(a.text("Open Grades in AUMS to save a published result.", Glass.CAPTION, MainActivity.ON_SEL, false));
         TextView calc = button("Estimate CGPA", false, v -> CgpaDialog.show(a));
         calc.setBackground(Glass.paper(a));
         calc.setTextColor(Glass.fill);
@@ -500,10 +497,7 @@ final class CampusTab {
 
     private View aumsUpdate(boolean any) {
         LinearLayout c = a.card();
-        TextView t = a.text("Open Grades, Marks or Registration in AUMS and select a semester to update saved records.",
-                Glass.CAPTION, MainActivity.DIM, false);
-        c.addView(t);
-        c.addView(button("Update records", false, v -> a.openCampusBrowser(AUMS_ENTRY)), gap(Glass.PAD));
+        c.addView(button("Update records", false, v -> a.openCampusBrowser(AUMS_ENTRY)));
         if (any) {
             TextView del = a.text("Delete saved AUMS records", Glass.CAPTION, MainActivity.BAD, true);
             del.setGravity(Gravity.CENTER);
@@ -561,7 +555,8 @@ final class CampusTab {
         List<Map<String, String>> monthly = CampusStore.records(p.getString("campus_monthly" + scope, null));
         list.addView(header("Class attendance · " + term, day.isEmpty() ? null : p.getLong("campus_day_time" + scope, 0)));
         if (day.isEmpty() && !p.contains(DAY_MONTH + scope)) {
-            list.addView(hint("No day-wise data yet. Open your day-wise or monthly attendance page and tap \u201CUse this page\u201D."));
+            list.addView(emptyAction("No day attendance yet", "",
+                    "Open absent report", v -> a.openCampusBrowser(a.absentPortalUrl())));
         } else {
             TreeSet<String> months = new TreeSet<>(Collections.reverseOrder());
             for (Map<String, String> m : day) months.add(m.get("date").substring(0, 7));
@@ -754,7 +749,8 @@ final class CampusTab {
 
         list.addView(header("Hostel and passes", null));
         if (info.isEmpty() && homePass.isEmpty() && att.isEmpty() && passes.isEmpty()) {
-            list.addView(hint("No hostel data yet. Open your hostel or pass page in the browser and tap \u201CUse this page\u201D."));
+            list.addView(emptyAction("No hostel details yet", "",
+                    "Open hostel page", v -> a.openCampusBrowser(HOSTEL_PAGE)));
             return;
         }
         if (!info.isEmpty()) {
@@ -862,7 +858,7 @@ final class CampusTab {
         try { tables = new JSONArray(p.getString("campus_generic", "[]")); } catch (Exception e) { tables = new JSONArray(); }
         list.addView(header("Other saved pages", null));
         if (tables.length() == 0) {
-            list.addView(hint("Any other portal table you save with \u201CUse this page\u201D appears here."));
+            list.addView(hint("Nothing saved yet"));
             return;
         }
         for (int i = 0; i < tables.length(); i++) {
@@ -930,6 +926,35 @@ final class CampusTab {
         t.setTextColor(MainActivity.TXT);
         t.setPadding(a.dp(Glass.XS), a.dp(Glass.INSET), 0, a.dp(Glass.XS));
         return t;
+    }
+
+    private boolean hasSavedClassAttendance() {
+        String scope = CampusStore.scope(p);
+        return !CampusStore.records(p.getString("campus_day" + scope, null)).isEmpty()
+                || !CampusStore.records(p.getString("campus_monthly" + scope, null)).isEmpty()
+                || p.contains(DAY_MONTH + scope);
+    }
+
+    private boolean hasSavedHostel() {
+        try {
+            JSONObject h = new JSONObject(p.getString("campus_hostel", "{}"));
+            if (h.optJSONObject("info") != null && h.optJSONObject("info").length() > 0) return true;
+            if (!h.optString("homePass", "").isEmpty()) return true;
+        } catch (Exception ignored) { }
+        return !CampusStore.records(p.getString("campus_hostel_att", null)).isEmpty()
+                || !CampusStore.records(p.getString("campus_passes", null)).isEmpty();
+    }
+
+    private LinearLayout emptyAction(String title, String body, String action, View.OnClickListener click) {
+        LinearLayout card = a.card();
+        card.addView(a.text(title, Glass.LEAD, MainActivity.TXT, true));
+        if (body != null && !body.isEmpty()) {
+            TextView copy = a.text(body, Glass.CAPTION, MainActivity.DIM, false);
+            copy.setPadding(0, a.dp(Glass.XS), 0, 0);
+            card.addView(copy);
+        }
+        card.addView(button(action, true, click), gap(Glass.PAD));
+        return card;
     }
 
     private TextView hint(String s) {

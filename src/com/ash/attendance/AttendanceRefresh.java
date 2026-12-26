@@ -71,6 +71,7 @@ final class AttendanceRefresh {
                 String selected = selectedTermId(data);
                 if (requestedTermId == null) {
                     String target = preferredTermId.isEmpty() ? currentTermId(data) : preferredTermId;
+                    if (target.isEmpty()) target = selected;
                     if (target.isEmpty()) return null;
                     requestedTermId = target;
                     if (!target.equals(selected)) {
@@ -80,7 +81,6 @@ final class AttendanceRefresh {
                 }
                 // A previous document can report its table again while the new page loads.
                 if (!requestedTermId.equals(selected)) return null;
-                if (preferredTermId.isEmpty() && !MainActivity.currentTermName().equals(data.optString("term").trim())) return null;
                 handler.post(() -> finish(data));
                 return null;
             }
@@ -127,7 +127,7 @@ final class AttendanceRefresh {
             String id = ids.optString(i).trim();
             if (!id.isEmpty()) return id;
         }
-        return "";
+        return selectedTermId(data);
     }
 
     static String currentTermUrl(JSONObject data) {

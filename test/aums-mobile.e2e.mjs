@@ -44,9 +44,12 @@ globalThis.__AUMS_TEST_HOSTS = ['127.0.0.1:${PORT}'];
   globalThis.browser = { runtime: {
       getURL: name => location.origin + "/__assets/" + name,
     sendNativeMessage: async (app, msg) => {
-      if (!msg || msg.type !== 'aumsTheme') throw new Error('unexpected native message');
-      const t = localStorage.getItem('aums-shim-theme');
-      return t === null ? undefined : t;
+      if (msg && msg.type === 'aumsTheme') {
+        const t = localStorage.getItem('aums-shim-theme');
+        return t === null ? undefined : t;
+      }
+      if (msg && msg.type === 'aumsAppearance') throw new Error('no appearance');
+      throw new Error('unexpected native message');
     }
   }, storage: {
     local: {
@@ -383,6 +386,23 @@ test('no answer from the app: course titles and the Resources chip keep the defa
   assert(bg === 'rgb(176, 16, 63)', 'default Resources chip background: ' + bg);
 });
 
+test('assignment page keeps course tool chips; Back returns to the course tool list (1001)', async () => {
+  await freshState(); await openTop(360, 780);
+  await clickTile('1001');
+  await waitFor('course page', () => inSakai(`return !!d.getElementById('aamx-course')`), 20000);
+  await inSakai(`[...d.querySelectorAll('#aamx-chips .aamx-chip')].find(function(x){return x.textContent==='Assignments'}).click(); return true;`);
+  await waitFor('assignment page', async () => (await sakaiPath()) === '/portal/site/1001/tool/asn-1001', 20000);
+  await waitFor('chips on assignment', () => inSakai(`return !!d.getElementById('aamx-chips') && !!d.getElementById('aamx-assignment-marker')`));
+  const onTool = await chipNames();
+  assert(onTool.includes('Resources') && onTool.includes('Assignments'), 'chips on assignment: ' + JSON.stringify(onTool));
+  assert(onTool.includes('Announcements'), 'other tools still listed: ' + JSON.stringify(onTool));
+  await inSakai(`d.defaultView.history.back(); return true;`);
+  await waitFor('course home after back', async () => (await sakaiPath()) === '/portal/site/1001', 15000);
+  await waitFor('chips after back', () => inSakai(`return !!d.getElementById('aamx-chips')`));
+  const home = await chipNames();
+  assert(home.includes('Assignments') && home.includes('Resources'), 'chips after back: ' + JSON.stringify(home));
+});
+
 test('course without a Resources tool shows no Resources chip (1004)', async () => {
   await freshState(); await openTop(360, 780);
   await clickTile('1004');
@@ -573,14 +593,14 @@ test('tiles, search box and Sakai body follow Editorial Contrast in light and da
   const light = await probe();
   assert(light.tile === 'rgb(255, 255, 255)', 'light tile: ' + JSON.stringify(light));
   assert(light.search === 'rgb(255, 255, 255)', 'light search: ' + JSON.stringify(light));
-  assert(light.body === 'rgb(250, 249, 247)', 'light body: ' + JSON.stringify(light));
+  assert(light.body === 'rgb(255, 255, 255)', 'light body: ' + JSON.stringify(light));
   await S('Emulation.setEmulatedMedia', { features: [{ name: 'prefers-color-scheme', value: 'dark' }] });
   try {
     await openTop(360, 780);
     const dark = await probe();
-    assert(dark.tile === 'rgb(25, 24, 26)', 'dark tile: ' + JSON.stringify(dark));
-    assert(dark.search === 'rgb(25, 24, 26)', 'dark search: ' + JSON.stringify(dark));
-    assert(dark.body === 'rgb(11, 11, 12)', 'dark body: ' + JSON.stringify(dark));
+    assert(dark.tile === 'rgb(0, 0, 0)', 'dark tile: ' + JSON.stringify(dark));
+    assert(dark.search === 'rgb(0, 0, 0)', 'dark search: ' + JSON.stringify(dark));
+    assert(dark.body === 'rgb(0, 0, 0)', 'dark body: ' + JSON.stringify(dark));
     await shot('courses-dark-360.png');
   } finally {
     await S('Emulation.setEmulatedMedia', { features: [] });

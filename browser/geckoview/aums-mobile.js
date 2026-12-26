@@ -29,6 +29,9 @@
   let frameTimer = null;      // runs in both layouts: it repairs Document Expired frames, which the phone layout does not own
   const frameState = new WeakMap(); // iframe -> {lastReloadAt, reloadCount}
   let scheduled = 0;
+  let barScrollLast = 0;
+  let barScrollTimer = 0;
+  let barScrollReadyAt = 0;
   let mainSrc0 = null;        // original src of #maincontentframe, used when the Sakai frame is gone
   let portalTitles = {};
   let courseDataReady = false;
@@ -47,6 +50,14 @@
   function siteIdFromHref(href) {
     try {
       const m = /^\/portal\/site\/([^/]+)\/?$/.exec(new URL(href, location.href).pathname);
+      if (!m) return null;
+      const id = decodeURIComponent(m[1]);
+      return id.startsWith('~') ? null : id;
+    } catch (e) { return null; }
+  }
+  function currentSiteId() {
+    try {
+      const m = /^\/portal\/site\/([^/]+)/.exec(location.pathname);
       if (!m) return null;
       const id = decodeURIComponent(m[1]);
       return id.startsWith('~') ? null : id;
@@ -98,7 +109,12 @@
     ensureStyle();
     // AUMS's own pages (not Sakai) get flat wrappers; the class scopes those rules away from Sakai's Bootstrap layouts.
     if (location.pathname.startsWith('/aums/')) document.documentElement.classList.add('aamx-aums');
-    if (isShell()) { ensureViewport(); ensureBar(); }
+    if (isShell()) {
+      ensureViewport();
+      ensureBar();
+      if (!barScrollReadyAt) barScrollReadyAt = Date.now() + 900;
+      if (!barScrollTimer) barScrollTimer = setInterval(pollBarScroll, 200);
+    }
     if (!observer && document.body) {
       observer = new MutationObserver(() => schedule());
       observer.observe(document.body, { childList: true, subtree: true });
@@ -114,6 +130,8 @@
 
   function teardown() {
     document.documentElement.classList.remove('aamx-aums');
+    if (barScrollTimer) { clearInterval(barScrollTimer); barScrollTimer = 0; }
+    barScrollReadyAt = 0;
     if (observer) { observer.disconnect(); observer = null; }
     if (timer) { removeEventListener('resize', schedule); removeEventListener('load', schedule); timer = null; }
     document.documentElement.classList.remove('aamx-fit');
@@ -227,6 +245,92 @@
     }, HOME_WAIT_MS);
   }
 
+  let barDirDown = false;
+  function updateBarScroll(y, down) {
+    barDirDown = !!down;
+    if (y > 12) barScrollLast = Math.max(barScrollLast, y);
+    applyBar();
+  }
+
+  function applyBar() {
+    const bar = document.getElementById('aamx-bar');
+    if (!bar) return;
+    if (!barScrollReadyAt) barScrollReadyAt = Date.now() + 900;
+    if (Date.now() < barScrollReadyAt) return;
+    const y = pageScrollY();
+    if (y <= 16 && !barDirDown) bar.classList.remove('aamx-bar-away');
+    else if (barDirDown && Math.max(y, barScrollLast) > 36) bar.classList.add('aamx-bar-away');
+    else if (!barDirDown) bar.classList.remove('aamx-bar-away');
+  }
+
+  function maxScrollIn(doc, depth) {
+    if (!doc || depth > 5) return 0;
+    let y = Math.max(doc.documentElement.scrollTop || 0, doc.body && doc.body.scrollTop || 0);
+    if (doc.scrollingElement) y = Math.max(y, doc.scrollingElement.scrollTop || 0);
+    doc.querySelectorAll('iframe').forEach((f) => {
+      try { y = Math.max(y, maxScrollIn(f.contentDocument, depth + 1)); } catch (e) { /* cross doc */ }
+    });
+    doc.querySelectorAll('#sakaiframeId, #Iframe1, #maincontentframe, .Mrphs-mainContent, #content').forEach((el) => {
+      if (el.scrollTop) y = Math.max(y, el.scrollTop);
+    });
+    return y;
+  }
+
+  function headingTop(doc, depth) {
+    if (!doc || depth > 5) return null;
+    const head = doc.querySelector('#aamx-courses h2, #aamx-res h2, #aamx-course h2, #aamx-courses input, #aamx-res input, #aamr-view');
+    if (head) return Math.round(head.getBoundingClientRect().top);
+    const frames = doc.querySelectorAll('iframe');
+    for (let i = 0; i < frames.length; i++) {
+      try {
+        const inner = headingTop(frames[i].contentDocument, depth + 1);
+        if (inner != null) return inner;
+      } catch (e) { /* nested frame not ready */ }
+    }
+    return null;
+  }
+
+  function pageScrollY() {
+    let y = Math.max(window.scrollY || 0, maxScrollIn(document, 0));
+    const top = headingTop(document, 0);
+    if (top != null) y = Math.max(y, Math.max(0, -top));
+    return y;
+  }
+
+  function listAtTop() {
+    return pageScrollY() <= 16;
+  }
+
+  let barTopHits = 0;
+  let barSawScroll = false;
+  function pollBarScroll() {
+    const y = pageScrollY();
+    if (y > 16) barSawScroll = true;
+    if (barSawScroll && y <= 16) barTopHits++;
+    else barTopHits = 0;
+    if (barTopHits >= 5 && barScrollLast > 36 && !barDirDown) {
+      barSawScroll = false;
+      barScrollLast = 0;
+      applyBar();
+    } else if (y > barScrollLast + 4) updateBarScroll(y, true);
+    else if (!barDirDown && y > 12 && y + 24 < barScrollLast) updateBarScroll(y, false);
+    else applyBar();
+    if (y > 12) barScrollLast = y;
+  }
+
+  function canvasColor() {
+    return document.documentElement.getAttribute('data-aamx-theme') === 'light' ? '#ffffff' : '#000000';
+  }
+  function paintCanvas() {
+    const bg = canvasColor();
+    document.documentElement.style.setProperty('background', bg, 'important');
+    if (document.body) document.body.style.setProperty('background', bg, 'important');
+    document.querySelectorAll('iframe').forEach((f) => f.style.setProperty('background', bg, 'important'));
+    document.querySelectorAll('footer, .Mrphs-footer, #footer, .Mrphs-footerArea, a[href="#"], a[href="#top"]').forEach((n) => {
+      n.classList.add('aamx-hide');
+    });
+  }
+
   function ensureBar() {
     if (document.getElementById('aamx-bar') || !document.body) return;
     const bar = mk('nav', { id: 'aamx-bar', class: 'aamx-el', 'aria-label': 'AUMS phone layout' });
@@ -239,14 +343,19 @@
     ];
     for (const [id, label, fn] of buttons) {
       const b = mk('button', { id, type: 'button', class: 'aamx-el' }, label);
-      b.addEventListener('click', fn);
+      b.addEventListener('click', () => {
+        row.querySelectorAll('button').forEach((x) => x.classList.toggle('aamx-on', x === b));
+        fn();
+      });
       row.appendChild(b);
     }
-    const toggle = mk('button', { id: 'aamx-toggle', type: 'button', class: 'aamx-el' }, 'Original layout');
+    const toggle = mk('button', { id: 'aamx-toggle', type: 'button', class: 'aamx-el aamx-quiet' }, 'Desktop');
+    toggle.setAttribute('aria-label', 'Original layout');
     toggle.addEventListener('click', () => { setMode('original'); storeSet('aumsLayout', 'original'); });
     row.appendChild(toggle);
     bar.appendChild(row);
     document.body.insertBefore(bar, document.body.firstChild);
+    document.getElementById('aamx-btn-courses').classList.add('aamx-on');
   }
 
   // ---------- AUMS frames: let every nested frame use the full width and its real height ----------
@@ -412,6 +521,7 @@
     const list = mk('div', { id: 'aamx-course-list', class: 'aamx-el' });
     panel.appendChild(list);
     target.insertBefore(panel, target.firstChild);
+    Array.from(target.children).forEach((n) => { if (n !== panel) n.classList.add('aamx-hide'); });
 
     let courses = [];
     let terms = [];
@@ -549,16 +659,25 @@
     return txt(c) || txt(a);
   }
 
-  function renderCourse() {
-    if (document.getElementById('aamx-course')) return;
-    const nav = document.querySelector('.Mrphs-toolsNav');
-    if (nav) nav.classList.add('aamx-hide');
+  function toolPathOf(a) {
+    try { return new URL(a.getAttribute('href'), location.href).pathname; } catch (e) { return ''; }
+  }
+  function renderCourse(kind) {
     const links = toolLinks();
     if (!links.length) return;
-    const siteId = siteIdFromHref(location.href);
+    const nav = document.querySelector('.Mrphs-toolsNav');
+    if (nav) nav.classList.add('aamx-hide');
+    const compact = kind === 'tool' || kind === 'resources';
+    const existing = document.getElementById('aamx-course');
+    if (existing) {
+      existing.classList.toggle('aamx-tools-bar', compact);
+      return;
+    }
+    const siteId = siteIdFromHref(location.href) || currentSiteId();
     const info = readClassInfo(siteId);
     const t = info ? Core.courseTitle(info.code, portalTitles) : null;
     const head = mk('section', { id: 'aamx-course', class: 'aamx-el', 'aria-label': 'Course', lang: 'en' });
+    if (compact) head.classList.add('aamx-tools-bar');
     const title = t ? t.title : (info ? info.code + (info.section ? ' · ' + info.section : '') : 'Course');
     const heading = mk('h2', { class: 'aamx-el' }, title);
     head.appendChild(heading);
@@ -576,6 +695,11 @@
       const label = linkLabel(a);
       const isRes = label === 'Resources';
       const chip = mk('button', { type: 'button', class: 'aamx-el aamx-chip' + (isRes ? ' aamx-primary' : '') }, label);
+      const hrefPath = toolPathOf(a);
+      if (hrefPath && (location.pathname === hrefPath || location.pathname.indexOf(hrefPath + '/') === 0)) {
+        chip.classList.add('aamx-on');
+        chip.setAttribute('aria-current', 'page');
+      }
       chip.addEventListener('click', () => a.click());
       chips.appendChild(chip);
     }
@@ -610,14 +734,34 @@
     };
   }
 
-  function saveFile(href, name) {
-    const a = document.createElement('a');
-    a.href = href;
-    a.setAttribute('download', name || '');
-    a.style.display = 'none';
-    document.body.appendChild(a);
-    a.click();
-    setTimeout(() => a.remove(), 0);
+  async function saveFile(href, name) {
+    const url = new URL(href, location.href);
+    const fail = () => { location.href = url.href; };
+    if (!HAS_EXT || !Core.isAumsHost(url)) { fail(); return; }
+    try {
+      const res = await fetch(url.href, { credentials: 'include' });
+      if (!res.ok) throw new Error('status');
+      const blob = await res.blob();
+      if (!blob.size || blob.size > 40 * 1024 * 1024) throw new Error('size');
+      const bytes = new Uint8Array(await blob.arrayBuffer());
+      const id = (crypto.randomUUID && crypto.randomUUID()) || String(Date.now());
+      const start = await browser.runtime.sendNativeMessage('browser', {
+        type: 'aumsSaveStart', id, name: name || 'download', mime: blob.type || '', size: bytes.length
+      });
+      if (start !== 'ok') throw new Error(String(start || 'start'));
+      const step = 180000;
+      for (let i = 0; i < bytes.length; i += step) {
+        const slice = bytes.subarray(i, Math.min(bytes.length, i + step));
+        let bin = '';
+        for (let j = 0; j < slice.length; j++) bin += String.fromCharCode(slice[j]);
+        const chunk = await browser.runtime.sendNativeMessage('browser', { type: 'aumsSaveChunk', id, data: btoa(bin) });
+        if (chunk !== 'ok') throw new Error(String(chunk || 'chunk'));
+      }
+      const end = await browser.runtime.sendNativeMessage('browser', { type: 'aumsSaveEnd', id });
+      if (end !== 'ok') throw new Error(String(end || 'end'));
+    } catch (e) {
+      fail();
+    }
   }
 
   function renderResources() {
@@ -630,6 +774,7 @@
     table.classList.add('aamx-hide');
     const origCrumbs = document.querySelector('ol.breadcrumb');
     if (origCrumbs) origCrumbs.classList.add('aamx-hide');
+    document.querySelectorAll('#content .navIntraTool, #content .Mrphs-hierarchy, .Mrphs-toolsNav, .sakai-showToolTitle ~ .navIntraTool').forEach((n) => n.classList.add('aamx-hide'));
 
     const res = mk('section', { id: 'aamx-res', class: 'aamx-el', 'aria-label': 'Resources', lang: 'en' });
     // Live Sakai nests its "All site files" tree panel (Collapse All, Expand All, Search) inside the first crumb, so a
@@ -795,8 +940,16 @@
     } catch (e) { /* storage blocked */ }
   }
   function onFrameMessage(e) {
-    if (e.origin !== location.origin || !e.data || typeof e.data !== 'object') return;
+    if (!e.data || typeof e.data !== 'object') return;
     const tag = e.data.aamx;
+    if (tag === 'scroll') {
+      const y = Number(e.data.y) || 0;
+      updateBarScroll(y, !!e.data.down);
+      barScrollLast = y;
+      fitFrames();
+      return;
+    }
+    if (e.origin !== location.origin) return;
     if (tag === 'ping') {
       try { e.source.postMessage({ aamx: 'alive', probe: String(e.data.probe || '') }, location.origin); } catch (err) { /* sender gone */ }
     } else if (tag === 'alive') {
@@ -807,6 +960,10 @@
       goHomeHere();
     } else if (tag === 'homed' && IS_TOP) {
       homeAnswered = true;
+    } else if (tag === 'courseBack') {
+      leaveToolForCourseHome(e.source);
+    } else if (tag === 'courseBacked' && IS_TOP) {
+      courseBackAnswered = true;
     }
   }
 
@@ -816,9 +973,46 @@
     takeIntent();
     const f = { hasShowForm: !!document.querySelector('form#showForm'), hasCollectionInput: !!document.querySelector('form#showForm input[name="collectionId"]') };
     const kind = Core.pageKind(location, f);
+    paintCanvas();
+    document.querySelectorAll('.Mrphs-container--footer, .Mrphs-footer, #footer, footer').forEach((n) => {
+      n.classList.add('aamx-hide');
+      n.style.setProperty('display', 'none', 'important');
+    });
+    document.querySelectorAll('body *').forEach((n) => {
+      if (n.closest && n.closest('#aamx-courses, #aamx-bar, #aamx-course, #aamx-res, #aamx-expired')) return;
+      const label = (n.textContent || '').replace(/\s+/g, '');
+      if (label === '#' || label === '#top') {
+        n.classList.add('aamx-hide');
+        const box = n.parentElement;
+        if (box && (box.textContent || '').replace(/\s+/g, '') === '#') {
+          box.classList.add('aamx-hide');
+          box.style.setProperty('display', 'none', 'important');
+        }
+      }
+    });
+    const dark = document.documentElement.getAttribute('data-aamx-theme') !== 'light';
+    const fill = dark ? '#000000' : '#ffffff';
+    const ink = dark ? '#f2f2f2' : '#19171a';
+    document.querySelectorAll('body *').forEach((n) => {
+      if (n.closest && n.closest('#aamx-courses, #aamx-bar, #aamx-course, #aamx-res, #aamx-expired, #aamr-view')) return;
+      const r = n.getBoundingClientRect();
+      if (r.height < 6 || r.bottom < innerHeight - 70 || r.top > innerHeight) return;
+      const bg = getComputedStyle(n).backgroundColor;
+      const m = /rgba?\((\d+),\s*(\d+),\s*(\d+)(?:,\s*([\d.]+))?/.exec(bg);
+      if (!m) return;
+      if (m[4] != null && Number(m[4]) < 0.2) return;
+      const v = (Number(m[1]) + Number(m[2]) + Number(m[3])) / 3;
+      if (dark && v < 170) return;
+      if (!dark && v > 40) return;
+      n.style.setProperty('background', fill, 'important');
+      n.style.setProperty('color', ink, 'important');
+    });
     if (kind === 'portal-home' && courseDataReady) renderPortal();
-    else if (kind === 'course' && courseDataReady) renderCourse();
-    else if (kind === 'resources') renderResources();
+    else if ((kind === 'course' || kind === 'tool') && courseDataReady) renderCourse(kind);
+    else if (kind === 'resources') {
+      if (courseDataReady) renderCourse(kind);
+      renderResources();
+    }
     renderExpired(kind);
   }
 
@@ -829,6 +1023,17 @@
       mainSrc0 = m ? m.getAttribute('src') : null;
     }
     addEventListener('message', onFrameMessage);
+    if (IS_TOP) {
+      let touchY = 0;
+      addEventListener('touchstart', (e) => { touchY = e.touches[0] ? e.touches[0].clientY : 0; }, { passive: true, capture: true });
+      addEventListener('touchmove', (e) => {
+        const y = e.touches[0] ? e.touches[0].clientY : touchY;
+        const dy = touchY - y;
+        if (Math.abs(dy) < 18) return;
+        updateBarScroll(Math.max(40, Math.abs(dy) * 3), dy > 0);
+        barScrollLast = Math.max(barScrollLast, Math.abs(dy) * 3);
+      }, { passive: true, capture: true });
+    }
     if (!frameTimer) frameTimer = setInterval(guardFrames, 1000);
     if (!IS_TOP) pendingHome();
     // The site-home Calendar's "Full details..." is a GET link (target=_parent) to the Schedule tool, but the calendar
@@ -849,24 +1054,128 @@
       if (mode === 'mobile') run();
     });
     storeGet('aumsLayout').then((v) => setMode(v === 'original' ? 'original' : 'mobile'));
+    applyAppearance();
+    listenAumsBack();
+    if (!IS_TOP) {
+      let last = 0;
+      const send = (e) => {
+        let y = window.scrollY || document.documentElement.scrollTop || document.body.scrollTop || 0;
+        if (document.scrollingElement) y = Math.max(y, document.scrollingElement.scrollTop || 0);
+        const t = e && e.target;
+        if (t && typeof t.scrollTop === 'number') y = Math.max(y, t.scrollTop);
+        const head = document.querySelector('#aamx-courses h2, #aamx-res h2, #aamx-course h2, #aamx-courses input, #aamx-res input, #aamr-view');
+        if (head) y = Math.max(y, Math.max(0, -Math.round(head.getBoundingClientRect().top)));
+        if (Math.abs(y - last) < 2) return;
+        const msg = { aamx: 'scroll', y, down: y > last };
+        let w = window;
+        for (let i = 0; i < 6 && w; i++) {
+          try { w.postMessage(msg, '*'); } catch (err) { /* frame gone */ }
+          if (w === w.parent) break;
+          w = w.parent;
+        }
+        last = y;
+      };
+      setInterval(() => send(), 250);
+      addEventListener('scroll', send, { passive: true, capture: true });
+      document.addEventListener('scroll', send, { passive: true, capture: true });
+      addEventListener('touchend', send, { passive: true });
+      let touchY = 0;
+      addEventListener('touchstart', (e) => { touchY = e.touches[0] ? e.touches[0].clientY : 0; }, { passive: true, capture: true });
+      addEventListener('touchmove', (e) => {
+        const y = e.touches[0] ? e.touches[0].clientY : touchY;
+        const dy = touchY - y;
+        if (Math.abs(dy) < 18) return;
+        const msg = { aamx: 'scroll', y: Math.max(40, Math.abs(dy) * 3), down: dy > 0 };
+        let w = window;
+        for (let i = 0; i < 6 && w; i++) {
+          try { w.postMessage(msg, '*'); } catch (err) { /* frame gone */ }
+          if (w === w.parent) break;
+          w = w.parent;
+        }
+      }, { passive: true, capture: true });
+    }
+  }
+
+  // The app's Back button asks the AUMS shell; the shell forwards to the Sakai frame (same pattern as Courses).
+  let courseBackAnswered = false;
+  function leaveToolForCourseHome(source) {
+    const home = Core.courseHomePath(location.pathname);
+    const f = { hasShowForm: !!document.querySelector('form#showForm'), hasCollectionInput: !!document.querySelector('form#showForm input[name="collectionId"]') };
+    const kind = Core.pageKind(location, f);
+    if (!((kind === 'tool' || kind === 'resources') && home && location.pathname !== home)) return false;
+    T('toolBack', home);
+    if (source) {
+      try { source.postMessage({ aamx: 'courseBacked' }, location.origin); } catch (e) { /* sender gone */ }
+    }
+    location.replace(home);
+    return true;
+  }
+  function listenAumsBack() {
+    if (!IS_TOP || !HAS_EXT) return;
+    try {
+      const rt = globalThis.browser && browser.runtime;
+      if (!rt || typeof rt.connectNative !== 'function') return;
+      const port = rt.connectNative('browser');
+      port.onMessage.addListener((m) => {
+        if (!m || m.type !== 'aumsBack') return;
+        courseBackAnswered = false;
+        eachFrame(window, (w) => { try { w.postMessage({ aamx: 'courseBack' }, location.origin); } catch (e) { /* closed */ } });
+        setTimeout(() => {
+          try { port.postMessage({ type: 'aumsBack', handled: courseBackAnswered }); } catch (e) { /* closed */ }
+        }, 80);
+      });
+    } catch (e) { /* no native port */ }
+  }
+
+  function applyAppearance() {
+    const paint = (dark) => {
+      document.documentElement.setAttribute('data-aamx-theme', dark ? 'dark' : 'light');
+      paintCanvas();
+    };
+    paint(matchMedia('(prefers-color-scheme: dark)').matches);
+    try {
+      const cached = sessionStorage.getItem('aamx-appearance');
+      if (cached === 'light' || cached === 'dark') paint(cached === 'dark');
+    } catch (e) { /* storage blocked */ }
+    try {
+      const rt = globalThis.browser && browser.runtime;
+      if (!rt || typeof rt.sendNativeMessage !== 'function') return;
+      Promise.resolve(rt.sendNativeMessage('browser', { type: 'aumsAppearance' })).then((v) => {
+        if (v && typeof v.dark === 'boolean') {
+          try { sessionStorage.setItem('aamx-appearance', v.dark ? 'dark' : 'light'); } catch (e) { /* storage blocked */ }
+          paint(v.dark);
+        }
+      }).catch(() => { /* older app */ });
+    } catch (e) { /* no native bridge */ }
   }
 
   const CSS = `
 :root {
-  --ec-base: #faf9f7; --ec-card: #fff; --ec-control: #f3f0ef; --ec-edge: #ded9d8;
+  --ec-base: #ffffff; --ec-card: #ffffff; --ec-control: #f3f0ef; --ec-edge: #ded9d8;
   --ec-ink: #19171a; --ec-muted: #5f585c; --ec-scheme: light;
   --ec-link: var(--aamx-accent, #8e1f3d);
 }
 @media (prefers-color-scheme: dark) {
-  :root {
-    --ec-base: #0b0b0c; --ec-card: #19181a; --ec-control: #252326; --ec-edge: #403b40;
-    --ec-ink: #faf9f7; --ec-muted: #c0b9be; --ec-scheme: dark;
+  :root:not([data-aamx-theme="light"]) {
+    --ec-base: #000000; --ec-card: #000000; --ec-control: #1c1c1c; --ec-edge: #2a2a2a;
+    --ec-ink: #f5f5f5; --ec-muted: #b3b3b3; --ec-scheme: dark;
     --ec-link: color-mix(in srgb, var(--aamx-accent, #8e1f3d) 36%, white);
   }
+}
+:root[data-aamx-theme="dark"] {
+  --ec-base: #000000; --ec-card: #000000; --ec-control: #1c1c1c; --ec-edge: #2a2a2a;
+  --ec-ink: #f5f5f5; --ec-muted: #b3b3b3; --ec-scheme: dark;
+  --ec-link: color-mix(in srgb, var(--aamx-accent, #8e1f3d) 36%, white);
+}
+:root[data-aamx-theme="light"] {
+  --ec-base: #ffffff; --ec-card: #ffffff; --ec-control: #f3f0ef; --ec-edge: #ded9d8;
+  --ec-ink: #19171a; --ec-muted: #5f585c; --ec-scheme: light;
+  --ec-link: var(--aamx-accent, #8e1f3d);
 }
 
 .aamx-hide { display: none !important; }
 html.aamx-fit, html.aamx-fit > body { overflow: hidden !important; }
+html.aamx-fit > body::after { content: ""; position: fixed; left: 0; right: 0; bottom: 0; height: 36px; background: var(--ec-base); pointer-events: none; z-index: 2147483001; }
 html.aamx-fit #maincontentframe { height: calc(100vh - var(--aamx-top-maincontentframe, 0px)) !important; min-height: 0 !important; }
 html.aamx-fit #Iframe1 { height: calc(100vh - var(--aamx-top-Iframe1, 0px)) !important; min-height: 0 !important; }
 html.aamx-fit #sakaiframeId { height: calc(100vh - var(--aamx-top-sakaiframeId, 0px)) !important; min-height: 0 !important; }
@@ -884,7 +1193,7 @@ html.aamx-aums .portlet-body { margin: 0 !important; padding: 0 !important; }
    the page, so Courses still works by clicking them. The breadcrumb and the phone-width skip bar ("Tools / Overview") go on
    the home page only: course and tool pages keep Sakai's Tools button. */
 .Mrphs-mainHeader { display: none !important; }
-body.workspace .Mrphs-siteHierarchy, body.workspace .Mrphs-skipNav { display: none !important; }
+.Mrphs-siteHierarchy, .Mrphs-skipNav, .Mrphs-classInfo { display: none !important; }
 /* Resources: Sakai's Copy toolbar and the line break under it sit above the phone list; the list replaces them. */
 #showForm > .container-fluid, #showForm > br { display: none !important; }
 .grid-stack, .grid-stack-item, .grid-stack-item-content { position: static !important; left: auto !important; top: auto !important; width: auto !important; height: auto !important; min-height: 0 !important; }
@@ -913,18 +1222,19 @@ body.Mrphs-portal, body:has(#aamx-bar, #aamx-res, #aamx-course, #aamx-courses, #
    portlet column draws over the last course tiles. */
 #aamx-courses, #aamx-course, #aamx-banner, #aamx-expired { flex: 0 0 auto !important; width: 100% !important; min-height: min-content !important; box-sizing: border-box; }
 .Mrphs-portalWrapper, .Mrphs-mainContent, .Mrphs-pageColumns, .Mrphs-pagebody, .Mrphs-container--main, #content, .Mrphs-toolBody { background: transparent !important; }
-#aamx-bar { position: sticky; top: 0; z-index: 2147483000; margin: 8px 8px 0; padding: 8px; box-sizing: border-box; border-radius: 18px; background: var(--ec-card); box-shadow: inset 0 0 0 1px var(--ec-edge); color-scheme: var(--ec-scheme); font: 14px/1.3 system-ui, -apple-system, "Segoe UI", sans-serif; }
-#aamx-bar-row { display: grid; grid-template-columns: repeat(auto-fill, minmax(96px, 1fr)); gap: 8px; }
+#aamx-bar { position: sticky; top: 0; z-index: 2147483000; margin: 0; padding: 0 8px; box-sizing: border-box; border-radius: 0; background: var(--ec-base); box-shadow: none; border-bottom: 1px solid var(--ec-edge); color-scheme: var(--ec-scheme); font: 14px/1.3 system-ui, -apple-system, "Segoe UI", sans-serif; transition: max-height .22s ease, opacity .22s ease, padding .22s ease; max-height: 72px; overflow: hidden; }
+#aamx-bar.aamx-bar-away { max-height: 0; opacity: 0; padding: 0; border: 0; pointer-events: none; }
+#aamx-bar-row { display: flex; align-items: stretch; gap: 0; overflow-x: auto; }
 #aamx-courses, #aamx-course, #aamx-res, #aamx-expired, #aamx-bar { font-family: system-ui, -apple-system, "Segoe UI", sans-serif; font-size: 16px; line-height: 1.4; color-scheme: var(--ec-scheme); }
-#aamx-courses, #aamx-res { box-sizing: border-box; margin: 0; padding: 16px; color: var(--ec-ink); background: transparent; }
+#aamx-courses, #aamx-res { box-sizing: border-box; margin: 0; padding: 16px; color: var(--ec-ink); background: var(--ec-base) !important; }
 #aamx-course, #aamx-expired { box-sizing: border-box; margin: 0 0 12px; padding: 16px; border-radius: 18px; background: var(--ec-card); color: var(--ec-ink); box-shadow: inset 0 0 0 1px var(--ec-edge); }
 #aamx-courses *, #aamx-course *, #aamx-res *, #aamx-expired *, #aamx-bar * { box-sizing: border-box; max-width: 100%; overflow-wrap: break-word; word-break: normal; hyphens: auto; }
 #aamx-courses h2, #aamx-course h2, #aamx-expired h2 { font-size: 22px; font-weight: 500; color: var(--ec-link); margin: 0 0 8px; }
 #aamx-courses p, #aamx-course p, #aamx-res p, #aamx-expired p { margin: 0; }
 #aamx-courses h2 { margin-bottom: 12px; }
 .aamx-term-h { font-size: 12px; font-weight: 600; text-transform: uppercase; letter-spacing: .06em; color: var(--ec-muted); margin: 16px 0 8px; }
-.aamx-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(104px, 1fr)); gap: 8px; }
-.aamx-tile { display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 4px; width: 100%; min-width: 0; min-height: 56px; padding: 12px 6px !important; margin: 0 !important; border: 0 !important; border-radius: 18px !important; background: var(--ec-card) !important; box-shadow: inset 0 0 0 1px var(--ec-edge) !important; color: var(--ec-link) !important; font: 14px/1.3 system-ui, -apple-system, "Segoe UI", sans-serif !important; text-transform: none !important; letter-spacing: .02em; text-align: center; cursor: pointer; color-scheme: var(--ec-scheme); }
+.aamx-grid { display: flex; flex-direction: column; gap: 0; }
+.aamx-tile { display: flex; flex-direction: column; align-items: flex-start; justify-content: center; gap: 2px; width: 100%; min-width: 0; min-height: 56px; padding: 14px 2px !important; margin: 0 !important; border: 0 !important; border-bottom: 1px solid var(--ec-edge) !important; border-radius: 0 !important; background: var(--ec-base) !important; box-shadow: none !important; color: var(--ec-ink) !important; font: 14px/1.3 system-ui, -apple-system, "Segoe UI", sans-serif !important; text-transform: none !important; letter-spacing: 0; text-align: start; cursor: pointer; color-scheme: var(--ec-scheme); }
 .aamx-tile:active { background: var(--ec-control) !important; }
 .aamx-course-tile-wrap { display: flex; flex-direction: column; min-width: 0; gap: 2px; }
 .aamx-course-tile-wrap .aamx-tile { flex: 1 1 auto; }
@@ -945,30 +1255,32 @@ body.Mrphs-portal, body:has(#aamx-bar, #aamx-res, #aamx-course, #aamx-courses, #
 .aamx-empty { color: var(--ec-muted); padding: 8px 0; }
 #aamx-search { display: block; width: 100%; min-height: 48px; margin: 0; border: 0; border-radius: 12px; padding: 10px 14px; font: 16px system-ui, sans-serif; background: var(--ec-card); color: var(--ec-ink); box-shadow: inset 0 0 0 1px var(--ec-edge); color-scheme: var(--ec-scheme); }
 #aamx-search::placeholder { color: var(--ec-muted); opacity: 1; }
-#aamx-terms { display: flex; flex-wrap: wrap; gap: 8px; margin: 12px 0 0; }
+#aamx-terms { display: flex; flex-wrap: nowrap; gap: 16px; margin: 12px 0 0; overflow-x: auto; border-bottom: 1px solid var(--ec-edge); }
 #aamx-courses [hidden] { display: none !important; }
-.aamx-chip-term { min-height: 48px; padding: 8px 14px !important; margin: 0 !important; border: 0 !important; border-radius: 999px !important; background: var(--ec-card) !important; color: var(--ec-link) !important; box-shadow: inset 0 0 0 1px var(--ec-edge) !important; font: 14px/1.3 system-ui, -apple-system, "Segoe UI", sans-serif; cursor: pointer; color-scheme: var(--ec-scheme); }
-.aamx-chip-term:active { background: var(--ec-control) !important; }
-/* !important: Sakai's button styles otherwise put a teal border and white fill on the chips. */
-.aamx-chip-term[aria-selected="true"] { background: var(--aamx-accent) !important; color: var(--aamx-on-accent) !important; }
-.aamx-chip-term.aamx-chip-dim { border-style: dashed !important; border-width: 1px !important; }
+.aamx-chip-term { min-height: 48px; padding: 8px 0 !important; margin: 0 !important; border: 0 !important; border-bottom: 2px solid transparent !important; border-radius: 0 !important; background: transparent !important; color: var(--ec-muted) !important; box-shadow: none !important; font: 14px/1.3 system-ui, -apple-system, "Segoe UI", sans-serif; cursor: pointer; color-scheme: var(--ec-scheme); }
+.aamx-chip-term:active { color: var(--ec-ink) !important; }
+.aamx-chip-term[aria-selected="true"] { color: var(--ec-ink) !important; border-bottom-color: var(--aamx-accent) !important; }
+.aamx-chip-term.aamx-chip-dim { opacity: .7; }
 #aamx-course-list p { padding: 8px 0; }
 #aamx-course .aamx-card-meta { margin-bottom: 0 !important; }
-#aamx-chips { display: grid; grid-template-columns: repeat(auto-fill, minmax(104px, 1fr)); gap: 8px; margin-top: 12px; }
-#aamx-chips .aamx-chip { font-size: 13px; padding: 8px 6px; overflow-wrap: anywhere; }
-#aamx-course button, #aamx-expired button, #aamx-res button, #aamx-bar button {
-  min-height: 48px; min-width: 48px; padding: 8px 12px; margin: 0; border: 1px solid var(--ec-edge); border-radius: 18px;
-  background: var(--ec-card); color: var(--ec-link); box-shadow: inset 0 0 0 1px var(--ec-edge); font: 500 14px system-ui, -apple-system, sans-serif; cursor: pointer; color-scheme: var(--ec-scheme); }
-#aamx-bar button { min-height: 48px; font-size: 13px; }
+#aamx-chips { display: flex; flex-direction: column; gap: 0; margin-top: 12px; }
+#aamx-chips .aamx-chip { font-size: 15px; padding: 12px 2px; overflow-wrap: anywhere; text-align: start; border: 0 !important; border-bottom: 1px solid var(--ec-edge) !important; border-radius: 0 !important; background: transparent !important; box-shadow: none !important; color: var(--ec-ink) !important; }
+#aamx-chips .aamx-primary { background: transparent !important; color: var(--ec-link) !important; }
+#aamx-course button, #aamx-expired button, #aamx-res button {
+  min-height: 48px; min-width: 48px; padding: 8px 12px; margin: 0; border: 1px solid var(--ec-edge); border-radius: 8px;
+  background: var(--ec-card); color: var(--ec-link); box-shadow: none; font: 500 14px system-ui, -apple-system, sans-serif; cursor: pointer; color-scheme: var(--ec-scheme); }
+#aamx-bar button { min-height: 48px; min-width: 0; padding: 0 12px; margin: 0; border: 0; border-bottom: 2px solid transparent; border-radius: 0; background: transparent; color: var(--ec-muted); box-shadow: none; font: 500 14px system-ui, -apple-system, sans-serif; cursor: pointer; }
+#aamx-bar button.aamx-on { color: var(--ec-ink); border-bottom-color: var(--aamx-accent); }
+#aamx-bar button.aamx-quiet { margin-left: auto; color: var(--ec-muted); font-weight: 400; }
 #aamx-course button:active, #aamx-expired button:active, #aamx-res button:active, #aamx-bar button:active { background: var(--ec-control); }
 .aamx-primary, #aamx-course .aamx-primary { background: var(--aamx-accent) !important; color: var(--aamx-on-accent) !important; border-color: transparent !important; }
 #aamx-res ul { list-style: none; padding: 0; margin: 0; display: flex; flex-direction: column; gap: 8px; }
 #aamx-crumbs { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; margin: 0 0 12px; }
 #aamx-crumbs .aamx-up { min-height: 48px; }
-.aamx-row { display: flex; gap: 12px; align-items: flex-start; list-style: none; padding: 12px; border-radius: 18px; background: var(--ec-card); box-shadow: inset 0 0 0 1px var(--ec-edge); color: var(--ec-ink); }
+.aamx-row { display: flex; gap: 12px; align-items: flex-start; list-style: none; padding: 14px 2px; border-radius: 0; background: transparent; box-shadow: none; border-bottom: 1px solid var(--ec-edge); color: var(--ec-ink); }
 .aamx-glyph { font-size: 20px; line-height: 1.4; flex: 0 0 auto; }
 .aamx-row-body { min-width: 0; flex: 1 1 auto; }
-.aamx-row-name { font-size: 16px; color: var(--ec-ink); font-weight: 500; }
+.aamx-row-name { font-size: 16px; color: var(--ec-ink) !important; font-weight: 500; }
 .aamx-row-meta { margin: 2px 0 0 !important; }
 .aamx-row .aamx-actions button { min-height: 48px; }
 .aamx-actions { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 8px; }
@@ -985,8 +1297,8 @@ body.Mrphs-portal, body:has(#aamx-bar, #aamx-res, #aamx-course, #aamx-courses, #
     transform: scale(.985); transition-duration: 80ms;
   }
 }
-.aamx-tile { padding: 16px 12px !important; align-items: flex-start; text-align: start; }
-.aamx-tile-title { font-size: 1rem; font-weight: 600; }
+.aamx-tile { padding: 14px 2px !important; align-items: flex-start; text-align: start; }
+.aamx-tile-title { font-size: 1rem; font-weight: 600; color: var(--ec-ink); }
 #aamx-title-dialog button, #aamx-restore, #aamx-banner {
   min-height: 48px; border: 1px solid var(--ec-edge); border-radius: 12px;
   background: var(--ec-card) !important; color: var(--ec-link) !important;
@@ -1013,6 +1325,47 @@ html.aamr-phone #aamr-view .aamr-name { color: var(--ec-link); }
 html.aamr-phone.aamx-aums .aamr-field, #aamr-view :is(.aamr-meta,.aamr-note,.aamr-np) { color: var(--ec-muted) !important; }
 html.aamr-phone #aamr-fetch-all:disabled { opacity: 1; color: var(--ec-muted) !important; }
 @media (max-height: 440px) { #aamx-bar { position: static; } }
+html[data-aamx-theme="dark"], html[data-aamx-theme="dark"] body { color-scheme: dark; background: var(--ec-base) !important; color: var(--ec-ink) !important; }
+html[data-aamx-theme="light"], html[data-aamx-theme="light"] body { color-scheme: light; background: var(--ec-base) !important; color: var(--ec-ink) !important; }
+html[data-aamx-theme="dark"] :is(.portlet, .portlet-body, .page-content, .Mrphs-toolBody, .Mrphs-mainContent, #content, #showForm, form, .container-fluid, table, td, th, .form-control, select, input, .panel, .well) {
+  background-color: var(--ec-base) !important; color: var(--ec-ink) !important; border-color: var(--ec-edge) !important;
+}
+html[data-aamx-theme="light"] :is(.portlet, .portlet-body, .page-content, .Mrphs-toolBody, .Mrphs-mainContent, #content, #showForm, form, .container-fluid, table, td, th, .form-control, select, input, .panel, .well, #aamx-res) {
+  background-color: var(--ec-base) !important; color: var(--ec-ink) !important; border-color: var(--ec-edge) !important;
+}
+html[data-aamx-theme="dark"] :is(.alert, .information, .instruction, .success, .messageSuccess, .portlet-msg, [class*="sak-banner"], [class*="portlet-msg"]) {
+  background: #1c1c1c !important; color: var(--ec-ink) !important; border-color: var(--ec-edge) !important;
+}
+html[data-aamx-theme="light"] :is(.alert, .information, .instruction, .success, .messageSuccess, .portlet-msg, [class*="sak-banner"], [class*="portlet-msg"]) {
+  background: #ffffff !important; color: var(--ec-ink) !important; border-color: var(--ec-edge) !important;
+}
+.navIntraTool, .Mrphs-toolTitleNav, #tool-help, .tool-help, a[title="Help"], a[title="Copy Link"] { display: none !important; }
+html, body, iframe, #maincontentframe, #Iframe1, #sakaiframeId, .Mrphs-mainContent, #content { min-height: 100%; background: var(--ec-base) !important; }
+footer, .Mrphs-footer, #footer, .Mrphs-footerArea, .Mrphs-container--footer, a[href="#"], a[href="#top"] { display: none !important; background: transparent !important; }
+#aamx-courses { min-height: calc(100vh - 72px) !important; }
+#aamx-courses ~ * { display: none !important; }
+html.aamr-phone.aamx-aums :is(blockquote, .portlet_msg, .portletBody > center) { display: none !important; }
+body.Mrphs-portal:has(#aamx-courses) :is(.portal-main, .portlet-empty) { display: none !important; }
+body.Mrphs-portal:has(#aamx-courses) .grid-stack-item:not(:has(#aamx-courses)) { display: none !important; }
+iframe, body { background: var(--ec-base) !important; }
+#aamx-res, #aamx-res .aamx-row { background: var(--ec-base) !important; color: var(--ec-ink) !important; }
+#aamx-course { border-radius: 0; box-shadow: none; background: var(--ec-base); padding: 8px 16px 0; }
+#aamx-course.aamx-tools-bar {
+  position: sticky; top: 0; z-index: 2147482999; margin: 0; padding: 8px 12px 4px;
+  background: var(--ec-base) !important;
+}
+#aamx-course.aamx-tools-bar h2, #aamx-course.aamx-tools-bar .aamx-card-meta { display: none; }
+#aamx-course.aamx-tools-bar #aamx-chips {
+  flex-direction: row; flex-wrap: nowrap; overflow-x: auto; gap: 8px; margin: 0 0 8px;
+}
+#aamx-course.aamx-tools-bar #aamx-chips .aamx-chip {
+  flex: 0 0 auto; padding: 8px 12px; border: 1px solid var(--ec-edge) !important; border-radius: 8px !important;
+  background: var(--ec-card) !important;
+}
+#aamx-course.aamx-tools-bar #aamx-chips .aamx-chip.aamx-on {
+  border-color: var(--aamx-accent) !important; color: var(--ec-link) !important;
+}
+#aamx-search { border-radius: 8px; }
 `;
 
   if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', start, { once: true });

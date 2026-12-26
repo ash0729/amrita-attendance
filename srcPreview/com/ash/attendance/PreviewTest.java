@@ -68,8 +68,10 @@ public class PreviewTest {
                 assertTrue(ThemeColors.contrast(selected.getCurrentTextColor(), MainActivity.BG) >= 4.5);
                 checkFill(find(root, "100.0%"), preset);
                 a.onBackPressed();
-                checkFill(find(root, "Home"), preset);
-                checkFill(a.chip("All", true), preset);
+                assertEquals(MainActivity.dark ? preset.darkAccent : preset.lightAccent,
+                        find(root, "Home").getCurrentTextColor());
+                assertEquals(MainActivity.dark ? preset.darkAccent : preset.lightAccent,
+                        a.chip("All", true).getCurrentTextColor());
                 assertEquals(preset.id, prefs.getString("accent", null));
             }
         }
@@ -88,7 +90,13 @@ public class PreviewTest {
         try (var controller = Robolectric.buildActivity(MainActivity.class).setup()) {
             MainActivity a = controller.get();
             View root = a.findViewById(android.R.id.content);
+            TextView skip = find(root, "Skip");
+            if (skip != null) skip.performClick();
             shot(root, mode + "-welcome");
+            assertNotNull(find(root, "Attendance"));
+            assertTrue(find(root, "Sign in") != null || find(root, "You’re offline") != null);
+            assertNotNull(find(root, "Timetable"));
+            assertNotNull(find(root, "Marks"));
             a.loadingAttendance();
             shot(root, mode + "-loading");
             JSONArray rows = new JSONArray();
@@ -131,11 +139,13 @@ public class PreviewTest {
             frame.recycle();
             assertFalse(pull.isRefreshing());
             assertNotNull(find(root, "Offline · Reconnect to refresh"));
-            assertNotNull(find(root, "View all"));
-            assertTrue(find(root, "View all").performClick());
             assertNotNull(find(root, "Laboratory"));
-            assertTrue(find(root, "Show less").performClick());
-            assertNull(find(root, "Laboratory"));
+            assertNotNull(findHint(root, "Search courses"));
+            click(root, "Below target · 1");
+            assertNotNull(find(root, "Laboratory"));
+            assertNull(find(root, "Design Studio"));
+            click(root, "All");
+            assertNotNull(find(root, "Design Studio"));
             assertNotNull(find(root, "90.0%"));
             AcademicDashboard.resources(a);
             assertNull(find(root, "All"));
@@ -144,7 +154,7 @@ public class PreviewTest {
             click(root, "Resources");
             shot(root, mode + "-empty-resources");
             assertNull(find(root, "All"));
-            TextView empty = find(root, "Nothing saved for this course yet. Add a note, assignment or resource on this device.");
+            TextView empty = find(root, "Nothing saved yet");
             assertNotNull(empty);
             assertTrue(empty.getBottom() <= find(root, "Add to this course").getTop());
             click(root, "Add to this course");
@@ -198,7 +208,7 @@ public class PreviewTest {
             shot(root, mode + "-resources");
             assertNotNull(find(root, "PPTX · TEST101"));
             click(root, "Links");
-            assertNotNull(find(root, "No matching items. Choose All to see every saved item."));
+            assertNotNull(find(root, "Nothing saved yet"));
             click(root, "All");
             click(root, "Studio notes");
             Dialog note = ShadowDialog.getLatestDialog();
@@ -245,6 +255,16 @@ public class PreviewTest {
         if (view instanceof TextView t && t.getText().toString().equals(text)) return t;
         if (view instanceof ViewGroup group) for (int i = 0; i < group.getChildCount(); i++) {
             TextView result = find(group.getChildAt(i), text);
+            if (result != null) return result;
+        }
+        return null;
+    }
+
+    private TextView findHint(View view, String hint) {
+        if (view.getVisibility() != View.VISIBLE) return null;
+        if (view instanceof TextView t && hint.equals(String.valueOf(t.getHint()))) return t;
+        if (view instanceof ViewGroup group) for (int i = 0; i < group.getChildCount(); i++) {
+            TextView result = findHint(group.getChildAt(i), hint);
             if (result != null) return result;
         }
         return null;

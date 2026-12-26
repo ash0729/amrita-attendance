@@ -52,16 +52,19 @@ final class CampusStore {
     // ------------------------------------------------------------------------------------------ write
 
     static String scope(SharedPreferences p) {
-        String current = MainActivity.currentTermName();
-        String id = "";
-        try {
-            JSONArray names = new JSONArray(p.getString("attendance.term.names", "[]"));
-            JSONArray ids = new JSONArray(p.getString("attendance.term.ids", "[]"));
-            for (int i = 0; i < names.length(); i++) {
-                if (current.equals(names.optString(i).trim())) { id = ids.optString(i).trim(); break; }
+        String preferredName = p.getString("attendance.term.name", "").trim();
+        String current = preferredName.isEmpty() ? MainActivity.currentTermName() : preferredName;
+        String id = p.getString("attendance.term.id", "").trim();
+        if (id.isEmpty()) {
+            try {
+                JSONArray names = new JSONArray(p.getString("attendance.term.names", "[]"));
+                JSONArray ids = new JSONArray(p.getString("attendance.term.ids", "[]"));
+                for (int i = 0; i < names.length(); i++) {
+                    if (current.equals(names.optString(i).trim())) { id = ids.optString(i).trim(); break; }
+                }
+            } catch (JSONException malformed) {
+                android.util.Log.w("Attendance", "Invalid local semester options");
             }
-        } catch (JSONException malformed) {
-            android.util.Log.w("Attendance", "Invalid local semester options");
         }
         String scope = AttendanceTerm.scope(p.getString("attendance.term.id", ""), id, current);
         if (!id.isEmpty() && scope.equals(".id." + id)) {

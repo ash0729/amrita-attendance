@@ -171,8 +171,21 @@
     if (f.hasShowForm && f.hasCollectionInput) return 'resources';
     if (path.startsWith('/aums/Jsp/') || path === '/index.jsp') return 'aums-frame';
     if (path === '/portal' || path === '/portal/' || /^\/portal\/site\/(~|%7e)/i.test(path)) return 'portal-home';
+    // Assignments and other Sakai tools: /portal/site/{id}/tool/{tool} or /portal/site/{id}/page/{page}/tool/{tool}.
+    if (/^\/portal\/site\/[^/]+\/(tool|tool-reset)\//.test(path)) return 'tool';
+    if (/^\/portal\/site\/[^/]+\/page\/[^/]+\/(tool|tool-reset)\//.test(path)) return 'tool';
     if (/^\/portal\/site\/[^/]+\/?(page\/.*)?$/.test(path)) return 'course';
     return 'other';
+  }
+
+  // Course home for a Sakai site URL (/portal/site/{id}/…), or null for My Workspace (~id) and non-site paths.
+  function courseHomePath(path) {
+    const m = /^(\/portal\/site\/[^/]+)/.exec(path || '');
+    if (!m) return null;
+    try {
+      if (decodeURIComponent(m[1].slice('/portal/site/'.length)).startsWith('~')) return null;
+    } catch (e) { return null; }
+    return m[1];
   }
 
   // Whether a same-origin iframe must be reloaded with a fresh GET. Firefox shows "Document Expired" (an about:
@@ -274,6 +287,7 @@
     classifyResourceRow,
     isAumsHost,
     pageKind,
+    courseHomePath,
     shouldReloadFrame,
     PING_WAIT_MS,
     ALIVE_TTL_MS,

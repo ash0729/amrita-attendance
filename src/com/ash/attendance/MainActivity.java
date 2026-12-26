@@ -1,16 +1,23 @@
 package com.ash.attendance;
 
 import android.app.Activity;
+import android.content.ActivityNotFoundException;
 import android.content.Context;
 import android.content.Intent;
 import android.content.SharedPreferences;
+import android.net.Uri;
 import android.os.Bundle;
+import android.text.Editable;
+import android.text.InputType;
+import android.text.TextWatcher;
 import android.view.Gravity;
 import android.view.View;
+import android.widget.EditText;
 import android.widget.FrameLayout;
 import android.widget.LinearLayout;
 import android.widget.ScrollView;
 import android.widget.TextView;
+import android.widget.Toast;
 
 import androidx.swiperefreshlayout.widget.SwipeRefreshLayout;
 
@@ -27,6 +34,9 @@ import java.util.List;
 public class MainActivity extends Activity {
     static final String URL = "https://students.amrita.edu/client/class-attendance";
     static final String HOST = "students.amrita.edu";
+    static final String TIMETABLE_URL = "https://students.amrita.edu/client/timetable";
+    static final String MARKS_URL = "https://students.amrita.edu/client/mark";
+    static final String ABSENT_URL = "https://students.amrita.edu/client/absent-report";
     static final String[] FEEDBACK_URLS = {
             "https://students.amrita.edu/client/course-feedback-list",
             "https://students.amrita.edu/client/class-feedback"
@@ -35,12 +45,18 @@ public class MainActivity extends Activity {
     static final String THEME_PREFS = "theme"; // key "accent" holds a ThemeColors preset id
     static final int PICK_ATTENDANCE = 41;
     static final int PICK_CAMPUS = 42;
+    static final int PICK_TIMETABLE = 43;
+    int planner; // 0 none, 1 timetable, 2 marks list, 3 one course
     static final long AUTO_REFRESH_MS = 5 * 60 * 1000; // avoid spamming every resume/focus flicker
     // Bottom bar positions, left to right.
     static final int POS_ATTENDANCE = 0, POS_CAMPUS = 1, POS_AUMS = 2, POS_MORE = 3, POS_FEEDBACK = 4;
     private int tab;
-    private boolean allCourses;
+    private int courseFilter = AttendanceHome.FILTER_ALL;
+    private String courseQuery = "";
+    private boolean attendanceStale;
     private FrameLayout refreshButton;
+    private EditText courseSearch;
+    static String portalTerm = "";
 
     // Palette, filled in by applyTheme() from the phone's light/dark setting.
     static int BG, TXT, DIM, TER, ACCENT, GOOD, WARN, BAD, ON_SEL;
@@ -83,12 +99,13 @@ public class MainActivity extends Activity {
     protected void onCreate(Bundle b) {
         super.onCreate(b);
         prefs = AcademicProfile.prefs(this, "att");
+        restorePortalTerm();
         TARGET = AcademicAlerts.prefs(this).getInt("target", 75);
         AcademicStudy.warm(this);
         updater = new AppUpdater(this);
         applyTheme(this);
         getWindow().setStatusBarColor(BG);
-        getWindow().setNavigationBarColor(Glass.palette.card());
+        getWindow().setNavigationBarColor(BG);
         if (!dark) { // dark icons on the light bars
             int f = getWindow().getDecorView().getSystemUiVisibility() | View.SYSTEM_UI_FLAG_LIGHT_STATUS_BAR;
             if (android.os.Build.VERSION.SDK_INT >= 26) f |= View.SYSTEM_UI_FLAG_LIGHT_NAVIGATION_BAR;
@@ -130,13 +147,14 @@ public class MainActivity extends Activity {
 
         FrameLayout menu = Glass.iconButton(this, Glass.IC_MORE, TXT,
                 getString(R.string.app_menu), anchor -> GlassDialog.menu(this,
-                        new String[]{"CGPA calculator", "Theme colour", "Student profile · " + AcademicProfile.label(this), "Offline files", "Notifications", getString(R.string.update_check)},
+                        new String[]{"CGPA calculator", "Theme colour", "Student profile · " + AcademicProfile.label(this), "Offline files", "Notifications", "How it works", getString(R.string.update_check)},
                         (d, i) -> {
                             if (i == 0) CgpaDialog.show(this);
                             else if (i == 1) pickThemeColour();
                             else if (i == 2) AcademicProfile.choose(this);
                             else if (i == 3) OfflineFiles.show(this);
                             else if (i == 4) AcademicAlerts.settings(this);
+                            else if (i == 5) Intro.show(this, null);
                             else updater.check();
                         }));
         LinearLayout.LayoutParams menuParams = new LinearLayout.LayoutParams(dp(Glass.TARGET), dp(Glass.TARGET));
@@ -150,7 +168,7 @@ public class MainActivity extends Activity {
         scroll.setClipToPadding(false);
         list = new LinearLayout(this);
         list.setOrientation(LinearLayout.VERTICAL);
-        list.setPadding(dp(Glass.INSET), dp(Glass.XS), dp(Glass.INSET), dp(Glass.ROOM));
+        list.setPadding(dp(Glass.INSET), dp(Glass.XS), dp(Glass.INSET), dp(Glass.ROOM + Glass.PAD));
         Glass.Column column = new Glass.Column(this, Glass.PAGE_WIDTH);
         LinearLayout page = new LinearLayout(this);
         page.setOrientation(LinearLayout.VERTICAL);
@@ -169,7 +187,6 @@ public class MainActivity extends Activity {
         pull.setOnRefreshListener(this::refreshAttendance);
         shell.addView(pull, new LinearLayout.LayoutParams(-1, 0, 1));
 
-        // Docked bottom bar: sits cleanly below the scroll viewport with a crisp top hairline.
         nav = new Glass.NavBar(this);
         String[] names = {"Home", "Campus", "AUMS", "More"};
         int[] icons = {Glass.IC_HOME, Glass.IC_CAMPUS, Glass.IC_BOOK, Glass.IC_MORE};
@@ -193,9 +210,11 @@ public class MainActivity extends Activity {
         campus = new CampusTab(this);
         if (b != null) {
             kind = b.getInt("kind");
-            allCourses = b.getBoolean("allCourses");
+            courseFilter = b.getInt("courseFilter");
+            courseQuery = b.getString("courseQuery", "");
         }
         setTab(b == null ? POS_ATTENDANCE : b.getInt("tab"));
+        Intro.showIfNeeded(this, () -> updater.checkQuiet());
     }
 
     @Override protected void onNewIntent(Intent intent) {
@@ -210,7 +229,7 @@ public class MainActivity extends Activity {
         if (id == null) return;
         intent.removeExtra("alertItem");
         if (!AcademicProfile.id(this).equals(intent.getStringExtra("alertProfile"))) {
-            status.setText("This alert belongs to another student profile");
+            setStatus("This alert belongs to another student profile");
             return;
         }
         if (id.isEmpty()) setTab(POS_ATTENDANCE);
@@ -224,7 +243,8 @@ public class MainActivity extends Activity {
     protected void onSaveInstanceState(Bundle out) {
         super.onSaveInstanceState(out);
         out.putInt("tab", tab);
-        out.putBoolean("allCourses", allCourses);
+        out.putInt("courseFilter", courseFilter);
+        out.putString("courseQuery", courseQuery);
         out.putInt("kind", kind);
     }
 
@@ -291,14 +311,16 @@ public class MainActivity extends Activity {
         if (dashboard != null) showDashboard(null);
         scrollTop();
         this.tab = tab;
+        planner = 0;
         campusMode = tab == POS_CAMPUS || tab == POS_AUMS;
         feedbackMode = tab == POS_FEEDBACK;
         pull.setEnabled(onHome());
         pull.setRefreshing(onHome() && attendanceRefresh != null);
         status.setMinimumHeight(0);
         refreshButton.setVisibility(tab == POS_MORE ? View.GONE : View.VISIBLE);
-        refreshButton.setContentDescription(tab == POS_AUMS ? "Open AUMS" : campusMode ? "Open student portal"
-                : feedbackMode ? "Open feedback" : "Refresh attendance");
+        Glass.setIcon(refreshButton, campusMode || feedbackMode ? Glass.IC_LINK : Glass.IC_REFRESH, TXT,
+                tab == POS_AUMS ? "Open AUMS" : campusMode ? "Open student portal"
+                        : feedbackMode ? "Open feedback" : "Refresh attendance");
         updateNav();
         if (campusMode) campus.show(tab == POS_AUMS);
         else if (feedbackMode) {
@@ -315,7 +337,14 @@ public class MainActivity extends Activity {
     boolean onHome() { return tab == POS_ATTENDANCE; }
 
     @Override public void onBackPressed() {
-        if (dashboard != null) dashboard.back();
+        if (Intro.showing()) {
+            getSharedPreferences("theme", 0).edit().putBoolean("intro.seen", true).apply();
+            Intro.dismiss();
+            updater.checkQuiet();
+        }
+        else if (dashboard != null) dashboard.back();
+        else if (planner == 3) PlannerPages.marks(this);
+        else if (planner != 0) { planner = 0; setTab(tab); }
         else if (feedbackMode) setTab(POS_MORE);
         else if (!onHome()) setTab(POS_ATTENDANCE);
         else super.onBackPressed();
@@ -324,21 +353,21 @@ public class MainActivity extends Activity {
     private void more() {
         list.removeAllViews();
         setTitle("More");
-        status.setText("Amrita Attendance · Independent student app");
-        list.addView(heroLink("Student profile", AcademicProfile.label(this), v -> AcademicProfile.choose(this)));
-        list.addView(link(Glass.IC_FEEDBACK, "Feedback", "Course and class evaluations", v -> setTab(POS_FEEDBACK)));
-        list.addView(link(Glass.IC_GRAPH, "CGPA calculator", "Estimates and saved scenarios", v -> CgpaDialog.show(this)));
-        list.addView(link(Glass.IC_DOWNLOAD, "Offline files", "Open, share or manage downloads", v -> OfflineFiles.show(this)));
+        setStatus("");
+        list.addView(link(Glass.IC_PERSON, "Student profile", AcademicProfile.label(this), v -> AcademicProfile.choose(this)));
+        list.addView(link(Glass.IC_FEEDBACK, "Feedback", "", v -> setTab(POS_FEEDBACK)));
+        list.addView(link(Glass.IC_GRAPH, "CGPA calculator", "", v -> CgpaDialog.show(this)));
+        list.addView(link(Glass.IC_DOWNLOAD, "Offline files", "", v -> OfflineFiles.show(this)));
         list.addView(link(Glass.IC_PALETTE, "Theme colour", currentPreset(this).name, v -> pickThemeColour()));
-        list.addView(link(Glass.IC_CLOCK, "Notifications", "Deadlines and attendance target", v -> AcademicAlerts.settings(this)));
-        list.addView(link(Glass.IC_REFRESH, getString(R.string.update_check), "App updates", v -> updater.check()));
+        list.addView(link(Glass.IC_CLOCK, "Notifications", "", v -> AcademicAlerts.settings(this)));
+        list.addView(link(Glass.IC_BOOK, "How it works", "", v -> Intro.show(this, null)));
+        list.addView(link(Glass.IC_REFRESH, getString(R.string.update_check), "", v -> updater.check()));
     }
 
-    private void greeting() {
-        int hour = java.util.Calendar.getInstance().get(java.util.Calendar.HOUR_OF_DAY);
-        String name = AcademicProfile.registry(this).getString("name" + AcademicProfile.id(this), "").trim();
-        String greeting = hour < 12 ? "Good morning" : hour < 17 ? "Good afternoon" : "Good evening";
-        setTitle(name.isEmpty() ? greeting : greeting + ", " + name);
+    void setStatus(String s) {
+        String text = s == null ? "" : s;
+        status.setText(text);
+        status.setVisibility(text.isEmpty() ? View.GONE : View.VISIBLE);
     }
 
     void setTitle(String s) {
@@ -361,7 +390,7 @@ public class MainActivity extends Activity {
         if (!AcademicProfile.online(this)) {
             pull.setRefreshing(false);
             status.setMinimumHeight(status.getHeight());
-            status.setText("Offline · Reconnect to refresh");
+            setStatus("Offline · Reconnect to refresh");
         } else if (!showingCurrentAttendance() || displayedAttendanceTerm == null) {
             pull.setRefreshing(false);
             openAttendanceBrowser(URL);
@@ -372,7 +401,7 @@ public class MainActivity extends Activity {
 
     // Reserve the first result's footprint without presenting placeholder academic values.
     void loadingAttendance() {
-        status.setText("Updating attendance…");
+        setStatus("Updating…");
         list.removeAllViews();
         try {
             addAttendanceTermPicker(new JSONArray(prefs.getString("attendance.term.names", "[]")),
@@ -400,35 +429,36 @@ public class MainActivity extends Activity {
     }
 
     void showAttendanceHome() {
-        greeting();
+        setTitle("Attendance");
         list.removeAllViews();
         String preferred = prefs.getString("attendance.term.name", "");
         displayedAttendanceTerm = null;
         displayedAttendanceId = null;
-        status.setText(preferred.isEmpty() ? "No attendance saved yet" : AcademicFormat.term(preferred) + " · no attendance saved");
+        setStatus(preferred.isEmpty() ? "" : AcademicFormat.term(preferred));
         try {
             addAttendanceTermPicker(new JSONArray(prefs.getString("attendance.term.names", "[]")),
                     new JSONArray(prefs.getString("attendance.term.ids", "[]")),
                     preferred.isEmpty() ? "Current semester (automatic)" : preferred);
         } catch (org.json.JSONException ignored) { }
         boolean online = AcademicProfile.online(this);
-        list.addView(heroLink(online ? "Connect your attendance" : "You’re offline",
-                online ? "Sign in to the student portal. Tap Use attendance to save your classes here."
-                        : "Reconnect to sign in and save your first semester.", v -> openAttendanceBrowser(URL)));
-        list.addView(link(Glass.IC_BOOK, "Explore AUMS", "Registration, grades and study materials", v -> setTab(POS_AUMS)));
+        list.addView(hero(online ? "Sign in" : "You’re offline"));
+        if (online) {
+            TextView start = action("Sign in", true);
+            start.setOnClickListener(v -> openAttendanceBrowser(URL));
+            LinearLayout.LayoutParams startLp = new LinearLayout.LayoutParams(-1, -2);
+            startLp.topMargin = dp(Glass.GAP);
+            list.addView(start, startLp);
+            addSignInFallbacks();
+        }
+        addHomeShortcuts();
         list.addView(link(Glass.IC_PERSON, "Student profile", AcademicProfile.label(this), v -> AcademicProfile.choose(this)));
     }
 
     void showFeedbackHome() {
         list.removeAllViews();
-        status.setText("Opens in the in-app browser with auto-fill");
-        list.addView(heroLink("Course feedback", "End-semester course evaluations", v -> openFeedback(0)));
-        list.addView(link(Glass.IC_FEEDBACK, "Class TLP feedback", "Teaching and learning by faculty member", v -> openFeedback(1)));
-
-        TextView note = text("Select a rating in the browser\u2019s feedback panel to fill all questions. "
-                + "You enter the email OTP and tap Finish yourself.", Glass.META, DIM, false);
-        note.setPadding(dp(Glass.XS), dp(Glass.PAD), dp(Glass.XS), 0);
-        list.addView(note);
+        setStatus("");
+        list.addView(link(Glass.IC_FEEDBACK, "Course feedback", "", v -> openFeedback(0)));
+        list.addView(link(Glass.IC_FEEDBACK, "Class TLP feedback", "", v -> openFeedback(1)));
     }
 
     LinearLayout heroLink(String title, String description, View.OnClickListener click) {
@@ -478,11 +508,31 @@ public class MainActivity extends Activity {
         startActivity(BrowserActivity.intent(this, FEEDBACK_URLS[which]));
     }
 
-    static String currentTermName() {
+    static String calendarTermName() {
         java.util.Calendar c = java.util.Calendar.getInstance();
         int y = c.get(java.util.Calendar.YEAR), m = c.get(java.util.Calendar.MONTH) + 1;
         int start = m >= 7 ? y : y - 1;                       // Jul-Dec: odd semester, Jan-Jun: even
         return start + "-" + String.format(java.util.Locale.ROOT, "%02d", (start + 1) % 100) + (m >= 7 ? " Odd Sem" : " Even Sem");
+    }
+
+    /** Prefer the portal’s last reported current term. The calendar guess is only a first-run fallback. */
+    static String currentTermName() {
+        return portalTerm.isEmpty() ? calendarTermName() : portalTerm;
+    }
+
+    private void restorePortalTerm() {
+        portalTerm = prefs.getString("attendance.portal.current", "").trim();
+        if (!portalTerm.isEmpty()) return;
+        try {
+            String json = prefs.getString("data", null);
+            if (json != null) portalTerm = new JSONObject(json).optString("term").trim();
+        } catch (Exception ignored) { }
+    }
+
+    void rememberPortalTerm(String term) {
+        if (term == null || term.trim().isEmpty()) return;
+        portalTerm = term.trim();
+        prefs.edit().putString("attendance.portal.current", portalTerm).apply();
     }
 
 
@@ -502,7 +552,6 @@ public class MainActivity extends Activity {
             if (json == null) return false;
             JSONObject j = new JSONObject(json);
             if (!j.has("terms") || !AttendanceTerm.accepts(preferred, AttendanceRefresh.selectedTermId(j))) return false;
-            if (preferred.isEmpty() && !currentTermName().equals(j.optString("term").trim())) return false;
             render(j, prefs.getLong(timeKey, 0));
             return true;
         } catch (Exception e) { return false; }
@@ -618,21 +667,18 @@ public class MainActivity extends Activity {
             String term = data.optString("term", "").trim();
             displayedAttendanceTerm = term;
             displayedAttendanceId = AttendanceRefresh.selectedTermId(data);
-            greeting();
-            status.setText((AcademicProfile.online(this) ? "" : "Offline · ") + (term.isEmpty() ? "" : AcademicFormat.term(term) + " · ")
-                    + (time > 0 ? "Updated " + CampusTab.ago(time) : "Saved on this phone"));
+            setTitle("Attendance");
+            String bits = AcademicProfile.online(this) ? "" : "Offline";
+            if (!term.isEmpty()) bits += (bits.isEmpty() ? "" : " · ") + AcademicFormat.term(term);
+            if (time > 0) bits += (bits.isEmpty() ? "" : " · ") + CampusTab.ago(time);
+            setStatus(bits);
 
             final JSONArray tn = data.optJSONArray("terms"), ti = data.optJSONArray("ids");
             addAttendanceTermPicker(tn, ti, term);
             if (courses.length() == 0) {
-                status.setText((term.isEmpty() ? "" : AcademicFormat.term(term) + " \u00B7 ") + "No attendance recorded yet");
+                setStatus(term.isEmpty() ? "" : AcademicFormat.term(term));
                 LinearLayout none = card();
-                none.addView(text("Nothing has been recorded for this semester yet.", Glass.LABEL, DIM, false));
-                if (tn != null && tn.length() > 1) {
-                    TextView hint = text("Pick another semester above.", Glass.CAPTION, DIM, false);
-                    hint.setPadding(0, dp(Glass.XS), 0, 0);
-                    none.addView(hint);
-                }
+                none.addView(text("No attendance yet", Glass.LABEL, DIM, false));
                 String termFetch = displayedAttendanceId.isEmpty() ? URL : AttendanceRefresh.termUrl(displayedAttendanceId);
                 TextView fetch = action("Fetch attendance in browser", true);
                 fetch.setOnClickListener(v -> openAttendanceBrowser(termFetch));
@@ -640,31 +686,59 @@ public class MainActivity extends Activity {
                 lp.topMargin = dp(Glass.PAD);
                 none.addView(fetch, lp);
                 list.addView(none);
+                addSignInFallbacks();
                 return;
             }
 
+            if (attendanceStale) list.addView(refreshRecovery());
             list.addView(attendanceHero("Overall attendance", A, T, absent, leave));
+            LinearLayout skip = PlannerPages.skipCard(this);
+            if (skip != null) list.addView(skip);
+
+            java.util.ArrayList<JSONObject> items = new java.util.ArrayList<>();
+            int below = 0;
+            for (int i = 0; i < courses.length(); i++) {
+                JSONObject c = courses.getJSONObject(i);
+                items.add(c);
+                if (AttendanceHome.belowTarget(c.getDouble("pct"), c.getInt("total"), TARGET)) below++;
+            }
+            items.sort((left, right) -> {
+                try {
+                    String leftTitle = campus.courseName("attendance:" + term + ":" + left.getString("code"),
+                            left.getString("code"), left.getString("name"));
+                    String rightTitle = campus.courseName("attendance:" + term + ":" + right.getString("code"),
+                            right.getString("code"), right.getString("name"));
+                    return AttendanceHome.compare(left.getDouble("pct"), left.getInt("total"), leftTitle,
+                            right.getDouble("pct"), right.getInt("total"), rightTitle, TARGET);
+                } catch (org.json.JSONException e) {
+                    return 0;
+                }
+            });
+
             LinearLayout section = new LinearLayout(this);
             section.setGravity(Gravity.CENTER_VERTICAL);
             TextView title = text("My Courses", Glass.SECTION, TXT, true);
             Glass.section(title);
             section.addView(title, new LinearLayout.LayoutParams(0, -2, 1));
-            if (courses.length() > 4) {
-                TextView toggle = text(allCourses ? "Show less" : "View all", Glass.LABEL, ACCENT, true);
-                toggle.setGravity(Gravity.CENTER);
-                Glass.pressable(toggle);
-                toggle.setOnClickListener(v -> { allCourses = !allCourses; render(data, time); });
-                section.addView(toggle);
-            }
+            TextView count = text(courses.length() + (courses.length() == 1 ? " course" : " courses"), Glass.CAPTION, DIM, false);
+            section.addView(count);
             section.setMinimumHeight(dp(Glass.TARGET));
             list.addView(section);
-            for (int i = 0; i < courses.length() && (allCourses || i < 4); i++) {
-                JSONObject c = courses.getJSONObject(i);
+
+            if (courses.length() > 4) addCourseSearch();
+            addCourseFilters(below);
+
+            int shown = 0;
+            for (JSONObject c : items) {
+                String code = c.getString("code");
+                String name = c.getString("name");
+                String courseTitle = campus.courseName("attendance:" + term + ":" + code, code, name);
                 int t = c.getInt("total"), attended = c.getInt("attended");
                 double pct = c.getDouble("pct");
-                String code = c.getString("code");
-                LinearLayout row = link(-1, campus.courseName("attendance:" + term + ":" + code, code, c.getString("name")),
-                        code + " · " + cardAdvice(attended, t), v -> AcademicDashboard.showAttendance(this, c, term));
+                if (!AttendanceHome.matches(code, name, courseTitle, pct, t, courseFilter, courseQuery, TARGET)) continue;
+                shown++;
+                String detail = t == 0 ? code + " · No classes yet" : code + " · " + attended + "/" + t + " · " + cardAdvice(attended, t);
+                LinearLayout row = link(-1, courseTitle, detail, v -> AcademicDashboard.showAttendance(this, c, term));
                 LinearLayout copy = (LinearLayout) row.getChildAt(0);
                 TextView value = Glass.tnum(text(t == 0 ? "—" : AcademicFormat.percent(pct),
                         Glass.LEAD, t == 0 ? DIM : colorFor(pct), true));
@@ -672,13 +746,21 @@ public class MainActivity extends Activity {
                 else row.addView(value, 1);
                 list.addView(row);
             }
+            if (shown == 0) {
+                LinearLayout empty = card();
+                empty.addView(text(courseFilter == AttendanceHome.FILTER_BELOW
+                        ? "No course is below your attendance target."
+                        : "No course matches that search.", Glass.LABEL, DIM, false));
+                list.addView(empty);
+            }
+            addHomeShortcuts();
             TextView fetch = action("Update from portal", false);
             fetch.setOnClickListener(v -> openAttendanceBrowser(URL));
             LinearLayout.LayoutParams fetchParams = new LinearLayout.LayoutParams(-1, -2);
             fetchParams.topMargin = dp(Glass.GAP);
             list.addView(fetch, fetchParams);
         } catch (Exception e) {
-            status.setText("Could not display this attendance record");
+            setStatus("Could not display this attendance record");
         }
     }
 
@@ -763,10 +845,156 @@ public class MainActivity extends Activity {
     }
 
     TextView chip(String label, boolean selected) {
-        TextView chip = new TextView(this);
-        chip.setText(label);
-        Glass.control(chip, selected, true);
+        TextView chip = text(label, Glass.LABEL, selected ? ACCENT : DIM, selected);
+        chip.setPadding(dp(Glass.XS), dp(Glass.GAP), dp(Glass.PAD), dp(Glass.GAP));
+        chip.setMinHeight(dp(Glass.TARGET));
+        chip.setGravity(Gravity.CENTER_VERTICAL);
+        chip.setBackground(null);
+        if (selected) chip.setPaintFlags(chip.getPaintFlags() | android.graphics.Paint.UNDERLINE_TEXT_FLAG);
+        Glass.pressable(chip);
         return chip;
+    }
+
+    private void addHomeShortcuts() {
+        list.addView(link(Glass.IC_CLOCK, "Timetable", "", v -> PlannerPages.timetable(this)));
+        list.addView(link(Glass.IC_GRAPH, "Marks", "", v -> PlannerPages.marks(this)));
+        list.addView(link(Glass.IC_BOOK, "AUMS", "", v -> setTab(POS_AUMS)));
+    }
+
+    JSONArray attendanceCourses() {
+        try {
+            String preferred = preferredAttendanceId();
+            String key = preferred.isEmpty() ? "data" : "attendance.data." + preferred;
+            String json = prefs.getString(key, null);
+            if (json == null) json = prefs.getString("data", null);
+            if (json == null) return new JSONArray();
+            return parse(new JSONObject(json).getJSONArray("rows"));
+        } catch (Exception e) {
+            return new JSONArray();
+        }
+    }
+
+    void pickTimetableImage() {
+        Intent pick = new Intent(Intent.ACTION_OPEN_DOCUMENT);
+        pick.addCategory(Intent.CATEGORY_OPENABLE);
+        pick.setType("image/*");
+        try { startActivityForResult(pick, PICK_TIMETABLE); }
+        catch (ActivityNotFoundException e) { setStatus("No image picker is available on this phone"); }
+    }
+
+    private void addSignInFallbacks() {
+        TextView chrome = action("Open in Chrome or Edge", false);
+        chrome.setOnClickListener(v -> openPortalExternally(URL));
+        LinearLayout.LayoutParams chromeLp = new LinearLayout.LayoutParams(-1, -2);
+        chromeLp.topMargin = dp(Glass.GAP);
+        list.addView(chrome, chromeLp);
+        if (getPackageManager().getLaunchIntentForPackage("com.myamrita.studentportal") != null) {
+            TextView official = action("Open official myAmrita", false);
+            official.setOnClickListener(v -> openOfficial());
+            LinearLayout.LayoutParams officialLp = new LinearLayout.LayoutParams(-1, -2);
+            officialLp.topMargin = dp(Glass.GAP);
+            list.addView(official, officialLp);
+        }
+    }
+
+    private LinearLayout refreshRecovery() {
+        LinearLayout card = card();
+        card.addView(text("Could not refresh", Glass.LEAD, TXT, true));
+        TextView retry = action("Try again", true);
+        retry.setOnClickListener(v -> {
+            attendanceStale = false;
+            refreshAttendance();
+        });
+        card.addView(retry, gapTop(Glass.PAD));
+        TextView chrome = action("Open in Chrome or Edge", false);
+        chrome.setOnClickListener(v -> openPortalExternally(URL));
+        card.addView(chrome, gapTop(Glass.GAP));
+        return card;
+    }
+
+    private LinearLayout.LayoutParams gapTop(int top) {
+        LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(-1, -2);
+        lp.topMargin = dp(top);
+        return lp;
+    }
+
+    private void addCourseSearch() {
+        boolean restore = courseSearch != null && courseSearch.hasFocus();
+        int start = restore ? courseSearch.getSelectionStart() : courseQuery.length();
+        int end = restore ? courseSearch.getSelectionEnd() : courseQuery.length();
+        courseSearch = new EditText(this);
+        courseSearch.setSingleLine(true);
+        courseSearch.setInputType(InputType.TYPE_CLASS_TEXT | InputType.TYPE_TEXT_FLAG_NO_SUGGESTIONS);
+        courseSearch.setHint("Search courses");
+        Glass.field(courseSearch, "Search courses");
+        courseSearch.setText(courseQuery);
+        LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(-1, -2);
+        lp.bottomMargin = dp(Glass.GAP);
+        list.addView(courseSearch, lp);
+        courseSearch.addTextChangedListener(new TextWatcher() {
+            @Override public void beforeTextChanged(CharSequence s, int start, int count, int after) { }
+            @Override public void onTextChanged(CharSequence s, int start, int before, int count) { }
+            @Override public void afterTextChanged(Editable s) {
+                String next = s == null ? "" : s.toString();
+                if (next.equals(courseQuery)) return;
+                int cursor = courseSearch == null ? next.length() : courseSearch.getSelectionStart();
+                courseQuery = next;
+                if (showSaved() && courseSearch != null) {
+                    courseSearch.requestFocus();
+                    int length = courseSearch.getText().length();
+                    courseSearch.setSelection(Math.min(Math.max(cursor, 0), length));
+                }
+            }
+        });
+        if (restore) {
+            courseSearch.requestFocus();
+            int length = courseSearch.getText().length();
+            courseSearch.setSelection(Math.min(Math.max(start, 0), length), Math.min(Math.max(end, 0), length));
+        }
+    }
+
+    private void addCourseFilters(int below) {
+        LinearLayout row = new LinearLayout(this);
+        row.setGravity(Gravity.CENTER_VERTICAL);
+        TextView all = chip("All", courseFilter == AttendanceHome.FILTER_ALL);
+        all.setOnClickListener(v -> {
+            courseFilter = AttendanceHome.FILTER_ALL;
+            showSaved();
+        });
+        TextView shortage = chip(below == 0 ? "Below target" : "Below target · " + below,
+                courseFilter == AttendanceHome.FILTER_BELOW);
+        shortage.setOnClickListener(v -> {
+            courseFilter = AttendanceHome.FILTER_BELOW;
+            showSaved();
+        });
+        LinearLayout.LayoutParams chipLp = new LinearLayout.LayoutParams(-2, -2);
+        chipLp.setMarginEnd(dp(Glass.GAP));
+        chipLp.bottomMargin = dp(Glass.GAP);
+        row.addView(all, chipLp);
+        row.addView(shortage);
+        list.addView(row);
+    }
+
+    void openPortalExternally(String url) {
+        java.util.ArrayList<Intent> browsers = new java.util.ArrayList<>();
+        Uri target = Uri.parse(url);
+        for (String pkg : new String[]{"com.android.chrome", "com.microsoft.emmx"}) {
+            Intent intent = new Intent(Intent.ACTION_VIEW, target).addCategory(Intent.CATEGORY_BROWSABLE).setPackage(pkg);
+            if (intent.resolveActivity(getPackageManager()) != null) browsers.add(intent);
+        }
+        try {
+            if (browsers.isEmpty()) {
+                startActivity(new Intent(Intent.ACTION_VIEW, target).addCategory(Intent.CATEGORY_BROWSABLE));
+            } else if (browsers.size() == 1) {
+                startActivity(browsers.get(0));
+            } else {
+                Intent chooser = Intent.createChooser(browsers.get(0), "Open Amrita");
+                chooser.putExtra(Intent.EXTRA_INITIAL_INTENTS, new Intent[]{browsers.get(1)});
+                startActivity(chooser);
+            }
+        } catch (ActivityNotFoundException e) {
+            Toast.makeText(this, "No browser available", Toast.LENGTH_SHORT).show();
+        }
     }
 
     void openOfficial() {
@@ -807,12 +1035,17 @@ public class MainActivity extends Activity {
             attendanceRefresh = null;
             pull.setRefreshing(false);
             if (data != null && saveAttendance(data, true)) {
+                attendanceStale = false;
                 if (showingCurrentAttendance()) showSaved();
             } else if (showingCurrentAttendance()) {
                 if (displayedAttendanceTerm == null) {
                     showAttendanceHome();
-                    status.setText("Sign in to refresh attendance");
-                } else status.setText("Refresh failed · Showing saved attendance");
+                    setStatus("Sign in to refresh attendance");
+                } else {
+                    attendanceStale = true;
+                    showSaved();
+                    setStatus("Refresh failed · Showing saved attendance");
+                }
             }
         });
         attendanceRefresh.start(this);
@@ -822,8 +1055,7 @@ public class MainActivity extends Activity {
         if (!onHome()) return false;
         if (displayedAttendanceTerm == null) return true; // Empty home can accept the first result.
         String preferred = preferredAttendanceId();
-        return preferred.isEmpty() ? currentTermName().equals(displayedAttendanceTerm)
-                : preferred.equals(displayedAttendanceId);
+        return preferred.isEmpty() || preferred.equals(displayedAttendanceId);
     }
 
     private boolean saveAttendance(JSONObject data, boolean automatic) {
@@ -838,8 +1070,15 @@ public class MainActivity extends Activity {
         }
         long now = System.currentTimeMillis();
         if (!id.isEmpty()) edit.putString("attendance.data." + id, data.toString()).putLong("attendance.time." + id, now);
-        boolean savedDefault = term.equals(currentTermName()) || (preferred.isEmpty() && !automatic && !prefs.contains("data"));
-        if (savedDefault) edit.putString("data", data.toString()).putLong("time", now);
+        boolean savedDefault = preferred.isEmpty() || term.equals(currentTermName())
+                || (!automatic && !prefs.contains("data"));
+        if (savedDefault) {
+            edit.putString("data", data.toString()).putLong("time", now);
+            if (!term.isEmpty()) {
+                portalTerm = term;
+                edit.putString("attendance.portal.current", portalTerm);
+            }
+        }
         edit.apply();
         AcademicAlerts.attendance(this, data);
         return savedDefault || !preferred.isEmpty() || (!automatic && !id.isEmpty());
@@ -855,6 +1094,37 @@ public class MainActivity extends Activity {
         }
     }
 
+    String attendanceTermId() {
+        String preferred = preferredAttendanceId();
+        if (!preferred.isEmpty()) return preferred;
+        if (displayedAttendanceId != null && !displayedAttendanceId.isEmpty()) return displayedAttendanceId;
+        try {
+            String json = prefs.getString("data", null);
+            if (json != null) return AttendanceRefresh.selectedTermId(new JSONObject(json));
+        } catch (Exception ignored) { }
+        return "";
+    }
+
+    String attendancePortalUrl() {
+        String id = attendanceTermId();
+        return id.isEmpty() ? URL : AttendanceRefresh.termUrl(id);
+    }
+
+    String absentPortalUrl() {
+        String id = attendanceTermId();
+        return id.isEmpty() ? ABSENT_URL : ABSENT_URL + "?academic_term_id=" + Uri.encode(id);
+    }
+
+    String marksPortalUrl() {
+        String id = attendanceTermId();
+        return id.isEmpty() ? MARKS_URL : MARKS_URL + "?academic_term_id=" + Uri.encode(id);
+    }
+
+    String timetablePortalUrl() {
+        String id = attendanceTermId();
+        return id.isEmpty() ? TIMETABLE_URL : TIMETABLE_URL + "?academic_term_id=" + Uri.encode(id);
+    }
+
     void openCampusBrowser(String url) {
         startActivityForResult(BrowserActivity.intent(this, url), PICK_CAMPUS);
     }
@@ -867,14 +1137,16 @@ public class MainActivity extends Activity {
             Campus.Result r = Campus.classify(page);
             if (!r.day.isEmpty() || !r.monthly.isEmpty()) {
                 String term = prefs.getString("attendance.term.name", currentTermName());
+                String seen = page.path.isEmpty() ? "the portal page" : page.path;
                 GlassDialog.show(this, new android.app.AlertDialog.Builder(this)
                         .setTitle("Save attendance for " + AcademicFormat.term(term) + "?")
-                        .setMessage("Check that the portal page belongs to this semester and profile (" + AcademicProfile.label(this) + ").")
+                        .setMessage("Opened " + seen + ".\n\nSave only if that page is " + AcademicFormat.term(term)
+                                + " for " + AcademicProfile.label(this) + ".")
                         .setNegativeButton("Cancel", null)
                         .setPositiveButton("Save", (d, w) -> {
                             String saved = CampusStore.save(prefs, page, r, System.currentTimeMillis());
                             setTab(POS_CAMPUS);
-                            status.setText(saved);
+                            setStatus(saved);
                         }));
                 return;
             }
@@ -883,12 +1155,19 @@ public class MainActivity extends Activity {
             note = "Couldn't read that page";
         }
         setTab(POS_CAMPUS);
-        status.setText(note);
+        setStatus(note);
     }
 
     @Override protected void onActivityResult(int requestCode, int resultCode, Intent data) {
         super.onActivityResult(requestCode, resultCode, data);
         if (updater.onActivityResult(requestCode)) return;
+        if (requestCode == PICK_TIMETABLE) {
+            if (resultCode == RESULT_OK && data != null && data.getData() != null) {
+                if (TimetableStore.saveImage(this, data.getData())) PlannerPages.timetable(this);
+                else setStatus("Could not save that timetable image");
+            }
+            return;
+        }
         if (requestCode == PICK_CAMPUS) {
             if (campusMode) campus.render();
             if (dashboard != null) dashboard.reload();
@@ -896,7 +1175,7 @@ public class MainActivity extends Activity {
         if (resultCode != RESULT_OK || data == null) {
             if (requestCode == PICK_ATTENDANCE && onHome()) {
                 if (!showSaved()) showAttendanceHome();
-                else status.append(" · Saved on device");
+                else setStatus((status.getText() == null ? "" : status.getText().toString()) + " · Saved");
             }
             return;
         }
@@ -906,12 +1185,12 @@ public class MainActivity extends Activity {
         try {
             JSONObject attendance = new JSONObject(data.getStringExtra(BrowserActivity.EXTRA_ATTENDANCE_JSON));
             if (parse(attendance.getJSONArray("rows")).length() == 0) {
-                status.setText("No attendance table found in the browser page");
+                setStatus("No attendance table found in the browser page");
                 return;
             }
             String preferred = preferredAttendanceId();
             if (!AttendanceTerm.accepts(preferred, AttendanceRefresh.selectedTermId(attendance))) {
-                status.setText("That page is not the default semester. Change it in Semester to import another term.");
+                setStatus("That page is not the default semester. Change it in Semester to import another term.");
                 return;
             }
             String term = attendance.optString("term", "").trim();
@@ -920,11 +1199,12 @@ public class MainActivity extends Activity {
             if (!attendance.has("ids")) attendance.put("ids", new JSONArray().put(""));
             long now = System.currentTimeMillis();
             boolean saved = saveAttendance(attendance, false);
+            attendanceStale = false;
             if (!onHome()) setTab(POS_ATTENDANCE);
             render(attendance, now);
-            status.setText("Attendance " + (saved ? "saved" : "loaded") + " from Firefox \u00B7 " + AcademicFormat.term(term));
+            setStatus((saved ? "Saved" : "Loaded") + " · " + AcademicFormat.term(term));
         } catch (Exception e) {
-            status.setText("Couldn't read attendance from the browser page");
+            setStatus("Couldn't read attendance from the browser page");
         }
     }
 
@@ -964,6 +1244,7 @@ public class MainActivity extends Activity {
     protected void onResume() {
         super.onResume();
         updater.onResume();
+        if (!Intro.showing()) updater.checkQuiet();
         AcademicAlerts.check(this);
         if (refreshAfterOfficial || (prefs.contains("attendance.term.names") || prefs.contains("data"))
                 && System.currentTimeMillis() - prefs.getLong("attendance.lastAttempt", 0) >= AUTO_REFRESH_MS)

@@ -57,6 +57,11 @@ final class BrowserDownloads {
         if (stream != null) offer(stream, name, mime, -1, false);
     }
 
+    /** Ask before writing an AUMS resource the page fetched for the student. */
+    void receiveAsk(InputStream stream, String name, String mime) {
+        if (stream != null) offer(stream, name, mime, -1, true);
+    }
+
     private void offer(InputStream stream, String name, String mime, long size, boolean confirm) {
         if (current != null || closed()) {
             discard(stream);

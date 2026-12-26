@@ -6,6 +6,8 @@ import android.content.Context;
 import android.content.Intent;
 import android.net.Uri;
 import android.os.Bundle;
+import android.os.Handler;
+import android.os.Looper;
 import android.text.InputType;
 import android.view.Gravity;
 import android.view.KeyEvent;
@@ -59,6 +61,8 @@ public final class BrowserActivity extends Activity {
     private GeckoView browser;
     private final BrowserPrompts prompts = new BrowserPrompts(this);
     private final BrowserDownloads downloads = new BrowserDownloads(this);
+    private final AumsSave aumsSave = new AumsSave(this);
+    BrowserDownloads downloads() { return downloads; }
     private final ArrayDeque<Opener> openers = new ArrayDeque<>();
 
     private GeckoSession session;
@@ -78,6 +82,9 @@ public final class BrowserActivity extends Activity {
     private boolean canGoBack;
     private boolean canGoForward;
     private WebExtension.Port tidyPort;
+    private final java.util.ArrayList<WebExtension.Port> aumsPorts = new java.util.ArrayList<>();
+    private boolean awaitingAumsBack;
+    private final Handler mainHandler = new Handler(Looper.getMainLooper());
     private int hiddenCount;
     private boolean picking;
     private String requestedAttendanceUrl;
@@ -237,6 +244,7 @@ public final class BrowserActivity extends Activity {
         root.addView(progress, new LinearLayout.LayoutParams(-1, dp(Glass.RULE)));
 
         browser = new GeckoView(this);
+        paintGecko(null);
         root.addView(browser, new LinearLayout.LayoutParams(-1, 0, 1));
         setContentView(root);
         updateNavigationButtons();
@@ -300,6 +308,7 @@ public final class BrowserActivity extends Activity {
                 AumsTrace.event(current == session ? "pageStart" : "pageStart(bg)", uri, null);
                 if (current != session) return;
                 pageUrl = uri;
+                paintGecko(uri);
                 progress.setProgress(0);
                 progress.setVisibility(View.VISIBLE);
                 pageData = null;
@@ -344,6 +353,7 @@ public final class BrowserActivity extends Activity {
                 else if (purgeAfterSignIn == current) purgeAfterSignIn = null;
                 if (current != session) return;
                 pageUrl = uri;
+                paintGecko(uri);
                 updateExternal();
                 setAddress(uri);
             }
@@ -434,6 +444,19 @@ public final class BrowserActivity extends Activity {
                             && "aumsTheme".equals(((JSONObject) message).optString("type")) && isAumsPage(sender.url)) {
                         return GeckoResult.fromValue(ThemeColors.webHex(MainActivity.currentPreset(BrowserActivity.this)));
                     }
+                    if ("browser".equals(nativeApp) && sender.session == session && message instanceof JSONObject
+                            && "aumsAppearance".equals(((JSONObject) message).optString("type")) && isAumsPage(sender.url)) {
+                        try {
+                            return GeckoResult.fromValue(new JSONObject().put("dark", MainActivity.dark)
+                                    .put("accent", ThemeColors.webHex(MainActivity.currentPreset(BrowserActivity.this))));
+                        } catch (Exception e) {
+                            return GeckoResult.fromValue(null);
+                        }
+                    }
+                    if ("browser".equals(nativeApp) && sender.session == session && message instanceof JSONObject
+                            && ((JSONObject) message).optString("type").startsWith("aumsSave") && isAumsPage(sender.url)) {
+                        return GeckoResult.fromValue(aumsSave.handle((JSONObject) message));
+                    }
                     // The AUMS shell asks once whether the app wants a page opened; the answer is given only once.
                     if ("browser".equals(nativeApp) && sender.session == session && sender.isTopLevel()
                             && message instanceof JSONObject && "aumsIntent".equals(((JSONObject) message).optString("type"))
@@ -486,10 +509,25 @@ public final class BrowserActivity extends Activity {
                     return null;
                 }
 
-                /** The tidy script on each portal page connects a port; keep the top-level one for menu commands. */
+                /** The tidy script on each portal page connects a port; keep the top-level one for menu commands.
+                 *  AUMS frames (including nested Sakai) connect so Back can return to the course tool list. */
                 @Override public void onConnect(WebExtension.Port port) {
-                    if (port.sender.session != session || !port.sender.isTopLevel()
-                            || !isPortalPage(port.sender.url)) { port.disconnect(); return; }
+                    if (port.sender.session != session) { port.disconnect(); return; }
+                    if (isAumsPage(port.sender.url)) {
+                        AumsTrace.event("aumsPort", port.sender.url, port.sender.isTopLevel() ? "top" : "frame");
+                        aumsPorts.add(port);
+                        port.setDelegate(new WebExtension.PortDelegate() {
+                            @Override public void onPortMessage(Object m, WebExtension.Port p) {
+                                if (m instanceof JSONObject
+                                        && "aumsBack".equals(((JSONObject) m).optString("type"))) {
+                                    onAumsBackReply(((JSONObject) m).optBoolean("handled", false));
+                                }
+                            }
+                            @Override public void onDisconnect(WebExtension.Port p) { aumsPorts.remove(p); }
+                        });
+                        return;
+                    }
+                    if (!port.sender.isTopLevel() || !isPortalPage(port.sender.url)) { port.disconnect(); return; }
                     tidyPort = port;
                     port.setDelegate(new WebExtension.PortDelegate() {
                         @Override public void onPortMessage(Object m, WebExtension.Port p) {
@@ -524,6 +562,8 @@ public final class BrowserActivity extends Activity {
         attendanceData = null;
         pageData = null;
         tidyPort = null;
+        aumsPorts.clear();
+        awaitingAumsBack = false;
         hiddenCount = 0;
         picking = false;
         downloadDenied = false;
@@ -536,6 +576,7 @@ public final class BrowserActivity extends Activity {
         next.setActive(true);
         next.setFocused(true);
         address.setText(pageUrl);
+        paintGecko(pageUrl);
         updateNavigationButtons();
         updateExternal();
     }
@@ -796,13 +837,12 @@ public final class BrowserActivity extends Activity {
         // On AUMS the hint and button only take space on the sign-in page; afterwards the ⋮ menu has the same action.
         boolean aums = !canSavePass && isAumsPage(pageUrl) && "/cas/login".equals(uri.getPath());
         saveBusPass.setVisibility(canSavePass ? View.VISIBLE : View.GONE);
-        externalHint.setVisibility(signIn || downloadDenied || aums ? View.VISIBLE : View.GONE);
+        externalHint.setVisibility(signIn || downloadDenied ? View.VISIBLE : View.GONE);
         external.setVisibility(!canSavePass && (signIn || downloadDenied || downloadPage || aums) ? View.VISIBLE : View.GONE);
         external.setText(aums ? "Open in browser" : "Open in Chrome or Edge");
         external.setContentDescription(external.getText());
         if (signIn) externalHint.setText("If the passkey prompt doesn’t open, choose another sign-in method or open the portal in Chrome or Edge. That browser uses its own sign-in session.");
         else if (downloadDenied) externalHint.setText("Amrita rejected this download session. Try signing in to the portal in Chrome or Edge.");
-        else if (aums) externalHint.setText("If sign-in or a page doesn’t work here, open AUMS in your browser. It signs in separately.");
     }
 
     private void saveBusPass() {
@@ -869,7 +909,43 @@ public final class BrowserActivity extends Activity {
         if (url != null && !address.hasFocus()) address.setText(url);
     }
 
+    /** AUMS canvas is true black in dark appearance and true white in light; other sites follow the app palette. */
+    private void paintGecko(String url) {
+        if (browser == null) return;
+        browser.setBackgroundColor(isAumsPage(url)
+                ? (MainActivity.dark ? 0xFF000000 : 0xFFFFFFFF)
+                : MainActivity.BG);
+    }
+
     private void goBack() {
+        if (askAumsToolBack()) return;
+        finishGoBack();
+    }
+
+    /** Ask AUMS frames to leave a tool (Assignments, …) for the course tool list. True if a question was sent. */
+    private boolean askAumsToolBack() {
+        if (aumsPorts.isEmpty()) return false;
+        JSONObject msg;
+        try { msg = new JSONObject().put("type", "aumsBack"); }
+        catch (Exception e) { return false; }
+        awaitingAumsBack = true;
+        for (WebExtension.Port p : new java.util.ArrayList<>(aumsPorts)) {
+            try { p.postMessage(msg); } catch (Exception e) { /* closed */ }
+        }
+        mainHandler.postDelayed(() -> {
+            if (!awaitingAumsBack) return;
+            awaitingAumsBack = false;
+            finishGoBack();
+        }, 220);
+        return true;
+    }
+
+    private void onAumsBackReply(boolean handled) {
+        if (!awaitingAumsBack) return;
+        if (handled) awaitingAumsBack = false;
+    }
+
+    private void finishGoBack() {
         if (canGoBack && session != null) session.goBack();
         else closeCurrentPage();
     }
